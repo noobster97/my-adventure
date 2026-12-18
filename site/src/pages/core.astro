@@ -7,34 +7,78 @@ import { url, partColor } from '../lib';
 const parts = await getCollection('parts');
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const lab = await getCollection('lab');
+const where: Record<string, string> = { '01': 'The logic board', '02': 'The jacks', '03': 'The light bars', '04': 'The dial', '05': 'The faders', '06': 'The lens' };
 ---
 <Base title="Core" current="core/" description="Six parts, one way of building: engineering, integration, data, intelligence, experiments and what comes next.">
   <Intro eyebrow="01 · Core · exploded view">
     <Fragment slot="title">What I'm <em>made of.</em></Fragment>
-    <Fragment slot="lead">Six parts, one way of building. Each part of the instrument is one thing I do, with the projects and experiments that prove it.</Fragment>
+    <Fragment slot="lead">Six parts, one way of building. Scroll through them: each part lifts out of the instrument, with the projects and experiments that prove it.</Fragment>
   </Intro>
-  <Instrument view="core" priority />
-  <section class="wrap" style="margin-top:48px" aria-label="Bill of materials">
-    <table class="register">
-      <thead><tr><th>Part</th><th>Capability</th><th class="hide-sm">On the instrument</th><th>Proof</th></tr></thead>
-      <tbody>
-        {parts.map((p) => {
-          const proofs = projects.filter((x) => x.data.parts.includes(p.id));
-          const labs = lab.filter((x) => x.data.parts.includes(p.id));
-          return (
-            <tr id={`part-${p.id}`}>
-              <td class="num"><span class="dot" style={`background:${partColor[p.id]}`}></span>{p.id}</td>
-              <td><span class="title">{p.data.name}</span>{p.data.summary && <p class="soft" style="font-size:14px;margin-top:4px;max-width:46ch">{p.data.summary}</p>}<div style="margin-top:10px">{p.data.tools.map((t) => <span class="chip">{t}</span>)}</div></td>
-              <td class="hide-sm soft">{p.data.control}</td>
-              <td style="font-size:14px">
-                {proofs.map((x) => <a style="display:block;margin-bottom:4px" href={url(`work/${x.id}/`)}>{x.data.title}</a>)}
-                {labs.map((x) => <a style="display:block;margin-bottom:4px" class="soft" href={url('lab/')}>Lab · {x.data.title}</a>)}
-                {proofs.length + labs.length === 0 && <span class="soft">To be written</span>}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+  <section class="wrap scrolly" aria-label="The six parts">
+    <div class="stick">
+      <Instrument view="core" priority live>
+        <button type="button" class="assemble" hidden aria-pressed="false">Put it back together</button>
+      </Instrument>
+    </div>
+    <ol class="parts">
+      {parts.map((p) => {
+        const proofs = projects.filter((x) => x.data.parts.includes(p.id));
+        const labs = lab.filter((x) => x.data.parts.includes(p.id));
+        return (
+          <li id={`part-${p.id}`} data-part={p.id} tabindex="-1">
+            <p class="mono soft"><span class="dot" style={`background:${partColor[p.id]}`}></span>Part {p.id} · {where[p.id]}</p>
+            <h2>{p.data.name}</h2>
+            {p.data.summary && <p class="soft sum">{p.data.summary}</p>}
+            {p.data.tools.length > 0 && <div class="tools">{p.data.tools.map((t) => <span class="chip">{t}</span>)}</div>}
+            {proofs.length + labs.length > 0 && (
+              <div class="proof"><span class="mono soft">Proof</span>
+                {proofs.map((x) => <a href={url(`work/${x.id}/`)}>{x.data.title}</a>)}
+                {labs.map((x) => <a href={url('lab/')}>Lab · {x.data.title}</a>)}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
   </section>
+  <script>
+    // Tell the instrument which part is being read, and let visitors take it apart or put it back together.
+    const fig = document.querySelector<HTMLElement>('.scrolly figure');
+    const items = [...document.querySelectorAll<HTMLElement>('.parts li')];
+    const btn = document.querySelector<HTMLButtonElement>('.assemble');
+    if (fig) {
+      const send = (type: string, detail: unknown) => fig.dispatchEvent(new CustomEvent(type, { detail }));
+      let current = '';
+      const activate = (id: string) => { if (id === current) return; current = id; items.forEach((li) => li.classList.toggle('on', li.dataset.part === id)); send('part', id); };
+      const io = new IntersectionObserver((entries) => { for (const en of entries) if (en.isIntersecting) activate((en.target as HTMLElement).dataset.part!); }, { rootMargin: '-45% 0px -50% 0px' });
+      items.forEach((li) => { io.observe(li); li.addEventListener('pointerenter', () => activate(li.dataset.part!)); li.addEventListener('focusin', () => activate(li.dataset.part!)); });
+      let together = false;
+      btn?.addEventListener('click', () => { together = !together; send('explode', together ? 0 : 1); btn.setAttribute('aria-pressed', String(together)); btn.textContent = together ? 'Take it apart' : 'Put it back together'; });
+      new MutationObserver(() => { if (btn) btn.hidden = fig.dataset.scene !== 'live'; }).observe(fig, { attributes: true, attributeFilter: ['data-scene'] });
+    }
+  </script>
 </Base>
+<style>
+  .scrolly { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); margin-top: 40px; align-items: start; }
+  .stick { position: sticky; top: 84px; }
+  .stick :global(.instrument) { margin: 0; padding: 0; }
+  .assemble { display: block; margin: 10px auto 0; font: 500 14px var(--font); color: var(--ink); background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0 0 3px; cursor: pointer; }
+  .parts { list-style: none; margin: 0; padding: 0 0 30vh; }
+  .parts li { position: relative; padding: 32px 0 40px; border-top: 1px solid var(--line-strong); min-height: 46vh; outline: none; }
+  .parts li::before { content: ''; position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--peach); transition: width 0.4s ease; }
+  .parts li.on::before { width: 96px; }
+  .parts li:not(.on) h2 { color: var(--soft); }
+  .parts li h2 { font-size: clamp(30px, 3.4vw, 42px); margin: 10px 0 12px; }
+  .parts li .sum { max-width: 44ch; }
+  .tools { margin-top: 14px; }
+  .proof { display: grid; gap: 6px; margin-top: 18px; font-size: 15px; }
+  .proof a { text-decoration: none; border-bottom: 1px solid var(--line-strong); justify-self: start; }
+  .proof a:hover { color: var(--accent); border-color: currentColor; }
+  @media (prefers-reduced-motion: reduce) { .parts li::before { transition: none; } }
+  @media (max-width: 900px) {
+    .scrolly { grid-template-columns: 1fr; }
+    .stick { top: 96px; z-index: 1; background: var(--bg); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+    .stick :global(.instrument img) { max-height: 26vh; width: auto; margin: 0 auto; }
+    .parts li { min-height: 0; }
+  }
+</style>

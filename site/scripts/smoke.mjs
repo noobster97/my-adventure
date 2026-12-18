@@ -92,8 +92,17 @@ for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motio
   const st = await pg.evaluate(() => [document.querySelector('figure.instrument').dataset.scene, getComputedStyle(document.querySelector('figure.instrument img')).opacity]);
   if (st[0] !== 'failed' || st[1] !== '1') fail('scene', `blocked download should keep the still (got ${st.join(', ')})`);
   await ctx.close(); }
+{ // Core page: live exploded view, the part list drives it, and the assemble button toggles.
+  const r = await sceneState('core/?scene=full');
+  if (r.state.scene !== 'live') fail('core scene', `expected live, got ${r.state.scene}`);
+  if (r.errors.length) fail('core scene', `console: ${r.errors.join(' | ')}`);
+  await r.pg.evaluate(() => document.getElementById('part-03').scrollIntoView({ block: 'center' })); await r.pg.waitForTimeout(600);
+  if (!(await r.pg.evaluate(() => document.getElementById('part-03').classList.contains('on')))) fail('core scene', 'scrolling to part 03 did not select it');
+  await r.pg.focus('.assemble'); await r.pg.keyboard.press('Enter');
+  if ((await r.pg.getAttribute('.assemble', 'aria-pressed')) !== 'true') fail('core scene', 'assemble button did not toggle');
+  await r.ctx.close(); }
 await gl.close();
-console.log('  checked live, keyboard, off, reduced motion, failed download');
+console.log('  checked live, keyboard, off, reduced motion, failed download, core');
 await browser.close(); server.close();
 console.log(failures ? `\n${failures} problem(s)` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

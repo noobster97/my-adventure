@@ -1,7 +1,7 @@
 // Renders the live instrument over its still image. Loaded only when capability.ts says the device can take it.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildInstrument, screenTexture, addTrace, PAL, CELLS, type Instrument } from './instrument';
+import { buildInstrument, screenTexture, addTrace, PAL, CELLS, W, D, TOP, type Instrument } from './instrument';
 import type { Tier } from './capability';
 
 type Target = { label: string; sub?: string; href?: string; action?: 'idea'; obj: THREE.Object3D };
@@ -43,17 +43,56 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
 
   // Camera: exactly the camera the still was rendered with (study frame 1600 x 1000, lens 17°), showing the same
   // crop window, so the canvas lands pixel-for-pixel on the still and the handover has no jump.
+  // Each view has the camera and crop its still was rendered with (docs/planning/studies/origin-machine-v5.html, ?bare=1).
+  const VIEWS = {
+    arrival: { dir: [2.6, 6.2, 10.7], look: [0, 0, 0.1], crop: [702, 550, 2517, 1392] },
+    core: { dir: [2.4, 6.0, 14.5], look: [0, 1.6, 0], crop: [831, 442, 2466, 1543] },
+  } as const;
+  const view = figure.dataset.view === 'core' ? VIEWS.core : VIEWS.arrival;
   const camera = new THREE.PerspectiveCamera(17, 1.6, 0.1, 200);
-  const look = new THREE.Vector3(0, 0, 0.1);
-  camera.position.copy(look).add(new THREE.Vector3(2.6, 6.2, 10.7).multiplyScalar(2.15)); camera.lookAt(look);
-  const CROP = { x: 702 / 3200, y: 550 / 2000, w: (2517 - 702) / 3200, h: (1392 - 550) / 2000 }; // where the still was cut from that frame
+  const look = new THREE.Vector3(...view.look);
+  camera.position.copy(look).add(new THREE.Vector3(...view.dir).sub(look).multiplyScalar(2.15)); camera.lookAt(look);
+  const [cx0, cy0, cx1, cy1] = view.crop;
+  const CROP = { x: cx0 / 3200, y: cy0 / 2000, w: (cx1 - cx0) / 3200, h: (cy1 - cy0) / 2000 }; // where the still was cut from that frame
   function fit() {
     const w = img.clientWidth, h = img.clientHeight; if (!w || !h) return; // the canvas covers the still exactly
     renderer.setSize(w, h); // also sets the canvas's CSS size, so it covers the still exactly
+    canvas.style.left = img.offsetLeft + 'px'; canvas.style.top = img.offsetTop + 'px';
     const fullW = w / CROP.w, fullH = h / CROP.h;
     camera.aspect = fullW / fullH; camera.setViewOffset(fullW, fullH, CROP.x * fullW, CROP.y * fullH, w, h); camera.updateProjectionMatrix();
     invalidate();
   }
+
+  // Exploded view (Core page): layers separate along one axis; the active part lifts a little further.
+  const LIFT = { board: 1.2, inserts: 2.1, plate: 3.15 } as const;
+  const PART_OBJ: Record<string, THREE.Object3D> = { '01': I.layers.board, '02': I.parts.integ, '03': I.parts.data, '04': I.parts.intel, '05': I.parts.exp, '06': I.parts.next };
+  const explode = { now: figure.dataset.view === 'core' ? 1 : 0, goal: figure.dataset.view === 'core' ? 1 : 0 };
+  const lift: Record<string, { now: number; goal: number }> = {}; for (const id in PART_OBJ) lift[id] = { now: 0, goal: 0 };
+  const baseY = new Map<THREE.Object3D, number>(); for (const o of Object.values(PART_OBJ)) baseY.set(o, o.position.y);
+  // While a part is selected the top plate fades to a ghost so the part is never hidden behind it. The part lifts 0.3 in
+  // place: the tallest insert (the dial, top 2.1 + 0.635 + 0.3 = 3.04) stays clear of the plate (3.44); the board
+  // (top 1.2 + 0.245 + 0.3 = 1.75) stays clear of the inserts (2.38).
+  const ghost = { now: 0, goal: 0 };
+  const plateMats: THREE.Material[] = [];
+  I.layers.plate.traverse((o) => { if ((o as THREE.Mesh).isMesh) { const m = o as THREE.Mesh; m.material = (m.material as THREE.Material).clone(); (m.material as THREE.Material).transparent = true; plateMats.push(m.material as THREE.Material); } });
+  figure.addEventListener('explode', (e) => { explode.goal = Math.max(0, Math.min(1, (e as CustomEvent).detail)); invalidate(); });
+  figure.addEventListener('part', (e) => { const id = (e as CustomEvent).detail; for (const k in lift) lift[k].goal = k === id ? 1 : 0; ghost.goal = id ? 1 : 0; invalidate(); });
+  function applyExplode() {
+    const e = explode.now;
+    I.layers.board.position.y = e * LIFT.board; I.layers.inserts.position.y = e * LIFT.inserts; I.layers.plate.position.y = e * LIFT.plate;
+    for (const id in PART_OBJ) { const o = PART_OBJ[id]; const b = id === '01' ? e * LIFT.board : baseY.get(o)!; o.position.y = b + lift[id].now * 0.3 * e; (halos[id]?.material as THREE.MeshBasicMaterial | undefined)?.setValues({ opacity: 0.55 * lift[id].now * e }); }
+  }
+  // A soft peach glow in the slot a part lifts out of.
+  const glowMat = () => new THREE.MeshBasicMaterial({ color: PAL.c.orange, transparent: true, opacity: 0, depthWrite: false });
+  const halos: Record<string, THREE.Mesh> = {};
+  for (const id in PART_OBJ) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat()); m.rotation.x = -Math.PI / 2; m.renderOrder = 1;
+    if (id === '01') { m.scale.set(W - 0.4, D - 0.4, 1); m.position.y = 0.305; I.layers.base.add(m); }
+    else { const k = ({ '02': 'integ', '03': 'data', '04': 'intel', '05': 'exp', '06': 'next' } as Record<string, string>)[id]; const c = CELLS[k];
+      m.scale.set(c.w - 0.12, c.d - 0.12, 1); m.position.set(c.x, TOP - 0.13, c.z); I.layers.inserts.add(m); }
+    halos[id] = m;
+  }
+  applyExplode();
 
   // Interaction targets.
   const targets: Target[] = [];
@@ -116,6 +155,11 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     raf = 0; let moving = false;
     tilt.lerp(tiltGoal, 0.08); if (tilt.distanceTo(tiltGoal) > 0.0005) moving = true;
     I.root.rotation.y = REST_Y + tilt.x * 0.12; I.root.rotation.x = tilt.y * 0.05;
+    explode.now += (explode.goal - explode.now) * 0.18; if (Math.abs(explode.goal - explode.now) > 0.001) moving = true; else explode.now = explode.goal;
+    for (const id in lift) { const l = lift[id]; l.now += (l.goal - l.now) * 0.16; if (Math.abs(l.goal - l.now) > 0.002) moving = true; else l.now = l.goal; }
+    const g = ghost.goal * explode.now; ghost.now += (g - ghost.now) * 0.14; if (Math.abs(g - ghost.now) > 0.002) moving = true;
+    for (const m of plateMats) { m.opacity = 1 - 0.78 * ghost.now; m.depthWrite = ghost.now < 0.05; }
+    applyExplode();
     if (ideaT >= 0) {
       const k = Math.min(1, (now - ideaT) / 700), e = k * k * (3 - 2 * k);
       I.ball.position.y = I.ball.userData.rest - 0.11 * e; I.dial.rotation.y = -e * 1.2;

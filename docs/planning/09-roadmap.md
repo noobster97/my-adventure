@@ -24,7 +24,7 @@ your sign-off on screenshots or a preview link before the next phase starts. Eff
 
 ## Phase 2 · The ORIGIN part and arrival (3–4 sessions)
 
-> **Status (18 Dec 2026): built, awaiting your review.** The live SYAFIQ MS-06 is on the home page.
+> **Status (18 Dec 2026): approved by you after trying the preview.** The live SYAFIQ MS-06 is on the home page.
 > - Built procedurally in code (no 3D model file), identical to the approved study; the Blender pipeline in doc 06 is not needed for this design.
 > - Loads after first paint, only on capable devices (`src/scene/capability.ts`): full quality on desktops, lighter (smaller shadows, lower resolution) on phones and low-memory devices; still image for reduced motion, Data Saver, no WebGL 2, a failed download or a lost GPU context.
 > - The canvas uses the exact camera and crop the still was rendered from, so the swap from still to live has no visible jump (checked by overlaying both).
@@ -41,6 +41,8 @@ your sign-off on screenshots or a preview link before the next phase starts. Eff
 - **Gate:** side-by-side review of screenshots/video against study A; frame-rate and payload budgets met; you approve the look.
 
 ## Phase 3 · Core: assembly, explode, view switch (2–3 sessions)
+
+> **Status (18 Dec 2026): built, awaiting your review.** The Core page pins the live instrument (exploded, matching its still) beside the six parts. Reading a part selects it: the top plate fades to a ghost, the part lifts in place and its slot glows peach; the list marks it with a peach line. "Put it back together" / "Take it apart" toggles the assembly (keyboard accessible, `aria-pressed`). Clearances were worked out so no part ever touches another layer. Scroll position is read with an IntersectionObserver instead of GSAP (no extra dependency; GSAP stays available if a later phase needs scrubbed timelines). The rendered → drawn view switch from round 1 no longer applies to the approved design. Reduced motion and no-WebGL keep the exploded still and the full list. Tests: live Core scene without errors, scrolling selects a part, keyboard toggle.
 - GSAP master timeline, pinning, part stepping, DOM labels with leader lines, the rendered → drawn shader transition, BOM end state.
 - Reduced-motion and mobile variants.
 - **Gate:** the sequence is smooth at 60 fps on desktop and passes the reduced-motion and keyboard tests; you approve the transition.

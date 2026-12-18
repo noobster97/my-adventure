@@ -10,11 +10,12 @@ const alt = view === 'core'
   ? 'Exploded view of the SYAFIQ MS-06 instrument: top plate, six module inserts, logic board and base shell'
   : 'The SYAFIQ MS-06, a slim aluminium instrument with a screen, six navigation keys and six coloured modules';
 ---
-<figure class="instrument" data-scene={live ? 'ready' : undefined} data-base={import.meta.env.BASE_URL}>
+<figure class="instrument" data-view={view} data-scene={live ? 'ready' : undefined} data-base={import.meta.env.BASE_URL}>
   <Image src={src} alt={alt} widths={[640, 1100, 1600]} sizes="(max-width: 1240px) 92vw, 1100px"
     loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} />
-  {live && <button type="button" class="idea-btn" hidden>Press the idea<span aria-hidden="true"> ●</span></button>}
-  {live && <p class="idea-status visually-hidden" role="status"></p>}
+  {live && view === 'arrival' && <button type="button" class="idea-btn" hidden>Press the idea<span aria-hidden="true"> ●</span></button>}
+  {live && view === 'arrival' && <p class="idea-status visually-hidden" role="status"></p>}
+  <slot />
 </figure>
 {live && <script>
   import { bootScenes } from '../scene/boot';
