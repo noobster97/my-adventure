@@ -1,6 +1,16 @@
 # 01c · Round 3: The Origin Machine
 
-Status: **v5 palette choice, awaiting your pick.** Same layout as v4; only the colours change.
+Status: **palette chosen: B · Powder & Peach** (your choice, 18 Dec 2026). Applied to all six frames; awaiting final approval of the direction.
+
+| | |
+| --- | --- |
+| ![Home](studies/img/v5b-arrival.webp) | ![Core](studies/img/v5b-core.webp) |
+| ![Work](studies/img/v5b-work.webp) | ![Lab](studies/img/v5b-lab.webp) |
+| ![Services](studies/img/v5b-services.webp) | ![Path](studies/img/v5b-path.webp) |
+
+![Phone](studies/img/v5b-arrivalm.webp)
+
+The logic board and shell also take the palette (slate `#56606B` with peach traces), so no colour sits outside the family.
 
 ## v5 · Soft palettes
 

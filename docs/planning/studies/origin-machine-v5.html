@@ -84,7 +84,7 @@
 <div class="ui">
   <header><div class="wm">SYAFIQ <small>MS-06</small></div><nav id="nav"></nav><div class="right"><span>Contact</span></div></header>
   <div id="content"></div>
-  <div id="labels"></div><div id="ptag" class="mono" style="position:absolute;right:44px;top:70px;color:var(--soft)"></div>
+  <div id="labels"></div>
 </div>
 
 <script type="importmap">
@@ -114,7 +114,7 @@ const PALETTES = {
   c: { name: 'Blush & Stone', bg: '#f0e2da', ink: '#3a2c28', soft: 'rgba(58,44,40,.6)', line: 'rgba(58,44,40,.12)', hot: '#b8664e', shadow: '#5a3a30', ground: '#e2cfc4', shell: '#6a5c57',
        c: { orange: '#d48c74', cobalt: '#7fa0a0', sun: '#e6c07c', mint: '#a6b58c', lilac: '#b9a0c4', key: '#fbf6f1' } },
 };
-const PAL = PALETTES[new URLSearchParams(location.search).get('p')] || PALETTES.a;
+const PAL = PALETTES[new URLSearchParams(location.search).get('p')] || PALETTES.b;
 { const r = document.documentElement.style; r.setProperty('--bg', PAL.bg); r.setProperty('--ink', PAL.ink); r.setProperty('--soft', PAL.soft); r.setProperty('--line', PAL.line); r.setProperty('--hot', PAL.hot); }
 const FRAMES = ['arrival', 'core', 'work', 'lab', 'services', 'path'];
 const q = new URLSearchParams(location.search);
@@ -124,7 +124,7 @@ const MOBILE = innerWidth < 760;
 const ASSET = (n) => new URL(`../../../assets/${n}`, location.href).href;
 const NAV = [['01', 'Core', 'core'], ['02', 'Work', 'work'], ['03', 'Lab', 'lab'], ['04', 'Services', 'services'], ['05', 'Path', 'path']];
 document.getElementById('nav').innerHTML = NAV.map(([n, l, f]) => `<span class="${f === F ? 'on' : ''}">${l}<b>${n}</b></span>`).join('');
-document.getElementById('ptag').textContent = 'Palette · ' + PAL.name;
+
 await Promise.all([document.fonts.load('300 60px Geist'), document.fonts.load('500 30px "Geist Mono"'), document.fonts.load('600 30px "Geist Mono"')]).catch(() => {});
 
 /* ---------------- Studio ---------------- */
@@ -191,10 +191,10 @@ function buildInstrument() {
   // Layer 2: the logic board (01 Engineering): what everything runs on.
   // Layer heights never overlap: shell 0–0.30, board 0.16–0.25 (inside the shell), inserts 0.28–0.38, plate 0.29–0.40.
   const board = new THREE.Group(); board.position.y = 0.16;
-  board.add(put(mesh(rb(W - 0.3, 0.035, D - 0.3, 0.02), new THREE.MeshStandardMaterial({ color: '#1d2a24', roughness: 0.6 })), 0, 0.018, 0));
+  board.add(put(mesh(rb(W - 0.3, 0.035, D - 0.3, 0.02), new THREE.MeshStandardMaterial({ color: PAL.shell, roughness: 0.6 })), 0, 0.018, 0));
   const chips = [[-1.8, -0.5, 1.2, 0.6], [0.0, -0.4, 0.5, 0.5], [1.4, 0.5, 0.6, 0.4], [-0.6, 0.6, 0.4, 0.3], [2.3, -0.5, 0.5, 0.5]];
   chips.forEach(([x, z, w, d]) => board.add(put(mesh(rb(w, 0.05, d, 0.01), black), x, 0.06, z)));
-  board.add(put(print(W - 0.4, D - 0.4, (g, w, h) => { g.strokeStyle = '#c9a24a'; g.globalAlpha = 0.6; g.lineWidth = 2; for (let k = 0; k < 40; k++) { const y = 20 + k * (h - 40) / 40; g.beginPath(); g.moveTo(20, y); g.lineTo(w * (0.3 + 0.6 * ((k * 37) % 10) / 10), y); g.lineTo(w * (0.3 + 0.6 * ((k * 37) % 10) / 10) + 20, y + 14); g.stroke(); } g.globalAlpha = 1; g.fillStyle = '#e9e4d6'; g.font = '500 22px "Geist Mono"'; g.fillText('01 ENGINEERING · MS-06 LOGIC BOARD · REV E', 30, h - 26); }), 0, 0.037, 0));
+  board.add(put(print(W - 0.4, D - 0.4, (g, w, h) => { g.strokeStyle = PAL.c.orange; g.globalAlpha = 0.6; g.lineWidth = 2; for (let k = 0; k < 40; k++) { const y = 20 + k * (h - 40) / 40; g.beginPath(); g.moveTo(20, y); g.lineTo(w * (0.3 + 0.6 * ((k * 37) % 10) / 10), y); g.lineTo(w * (0.3 + 0.6 * ((k * 37) % 10) / 10) + 20, y + 14); g.stroke(); } g.globalAlpha = 1; g.fillStyle = '#e9e4d6'; g.font = '500 22px "Geist Mono"'; g.fillText('01 ENGINEERING · MS-06 LOGIC BOARD · REV E', 30, h - 26); }), 0, 0.037, 0));
   I.root.add(board); I.layers.board = board;
   // Layer 3: the module inserts, one per cell.
   const inserts = new THREE.Group(); inserts.position.y = 0; I.root.add(inserts); I.layers.inserts = inserts;

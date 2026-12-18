@@ -69,7 +69,9 @@ Round 3 v3 feedback: bigger instrument, more premium, coloured backdrop, your na
 
 v4 feedback: the colour combination isn't nice; use soft colours in a harmonious palette. Three soft palettes in [01c](01c-origin-machine.md) (v5).
 
-Still open: D1 (pick palette A, B or C and approve), D5–D10 below.
+Palette chosen: **B · Powder & Peach**.
+
+Still open: D1 (approve the SYAFIQ MS-06 direction in Powder & Peach), D5–D10 below.
 
 ## 5. Decisions that need your approval (original list)
 
