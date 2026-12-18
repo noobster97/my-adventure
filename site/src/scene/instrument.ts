@@ -182,3 +182,26 @@ export function productTexture(img: HTMLImageElement, title: string, index: stri
     g.fillStyle = status === 'live' ? PAL.c.mint : '#8b8984'; g.textAlign = 'right'; g.fillText(status === 'live' ? 'LIVE' : 'DELIVERED', w - pad, 64);
   });
 }
+
+/** A text screen: a heading line and up to ~9 mono lines. Lines starting with "!" are amber, "+" mint, "-" peach. */
+export function textScreen(head: string, lines: string[]) {
+  return texCanvas(2040, 860, (g, w, h) => {
+    g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
+    g.fillStyle = PAL.hot; g.font = `600 44px ${MONO}`; g.fillText(head, 60, 92);
+    lines.slice(0, 10).forEach((l, i) => {
+      const c = l[0] === '!' ? '#ffcf7a' : l[0] === '+' ? PAL.c.mint : l[0] === '-' ? PAL.c.orange : l[0] === '~' ? '#8b8984' : '#efede8';
+      const t = /^[!+\-~]/.test(l) ? l.slice(1) : l;
+      g.fillStyle = c; g.font = `500 38px ${MONO}`; g.fillText(t, 60, 172 + i * 66);
+    });
+  });
+}
+/** The year screen for the Path page. */
+export function yearScreen(year: string, role: string, org: string, note: string) {
+  return texCanvas(2040, 860, (g, w, h) => {
+    g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#efede8'; g.font = `200 220px ${SANS}`; g.fillText(year, 60, 280);
+    g.font = `500 46px ${MONO}`; g.fillText(role.toUpperCase(), 66, 420);
+    g.fillStyle = '#8b8984'; g.font = `500 38px ${MONO}`; g.fillText(org.toUpperCase(), 66, 490);
+    g.fillStyle = PAL.c.mint; g.fillText(note.toUpperCase(), 66, 760);
+  });
+}

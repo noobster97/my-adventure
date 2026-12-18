@@ -16,7 +16,7 @@ const path = await getCollection('experience');
     <Fragment slot="lead">I'm Syafiq. I build the business systems, payment integrations and AI-assisted tools that real businesses run on.</Fragment>
     <div class="links"><a class="primary" href={url('work/')}>See my work</a><a href={url('services/')}>Start a project</a></div>
   </Intro>
-  <Instrument priority live />
+  <Instrument priority live idea />
   <div class="wrap" style="margin-top:40px">
     <div class="row">
       <div><span class="mono">Building since</span>2019</div>
@@ -59,7 +59,7 @@ const path = await getCollection('experience');
     <div class="wrap">
       <div class="section-head"><p class="mono">03 · Lab</p><h2 id="lab-h">How things <em>really</em> work.</h2></div>
       <div class="row" style="--cols:3">
-        {lab.map((l) => (<div><span class="mono">0{l.data.order} · {l.data.status === 'ready' ? 'Open' : l.data.status === 'building' ? 'In the workshop' : 'Planned'}</span><b style="font-weight:500">{l.data.title}</b><p class="soft" style="margin-top:6px;font-size:14px">{l.data.summary}</p></div>))}
+        {lab.map((l) => (<div><span class="mono">0{l.data.order} · {l.data.status === 'ready' ? 'Open' : l.data.status === 'building' ? 'In the workshop' : 'Planned'}</span>{l.data.status === 'ready' ? <a style="font-weight:500" href={url(`lab/${l.id}/`)}>{l.data.title}</a> : <b style="font-weight:500">{l.data.title}</b>}<p class="soft" style="margin-top:6px;font-size:14px">{l.data.summary}</p></div>))}
       </div>
     </div>
   </section>

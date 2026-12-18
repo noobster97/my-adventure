@@ -1,4 +1,7 @@
 # Roles and highlights from the current site. OutSystems experience still to be placed.
+# `adds`: which instrument parts each role added, derived from `did` (to confirm with Syafiq):
+#   Applink (APIs, faster databases) → 02 Integration, 03 Data. GEITNA (today) → 04 Intelligence, 05 Experiments,
+#   06 Next, for the AI-assisted work and side projects that are part of how Syafiq works now.
 - id: rev-a
   rev: A
   from: "2019"
@@ -20,7 +23,7 @@
   role: Back End Developer
   org: Applink Solutions
   did: [APIs for web and apps, Faster databases, Mobile apps]
-  module: "02"
+  adds: ["02", "03"]
 - id: rev-d
   rev: D
   from: "2024"
@@ -35,3 +38,4 @@
   role: Software Developer
   org: GEITNA Network Sdn Bhd
   did: [Clinic queue system, Sales team system, Online payments]
+  adds: ["04", "05", "06"]

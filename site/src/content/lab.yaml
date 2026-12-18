@@ -2,7 +2,7 @@
   order: 1
   title: Anatomy of a payment
   kind: simulation
-  status: building
+  status: ready
   summary: Step through a hosted payment from "Pay" to "paid, once", then break it with a duplicate callback, a closed tab or a bad signature. Simulated in your browser; no payment provider is contacted.
   parts: ["02", "03"]
 - id: schema-bench

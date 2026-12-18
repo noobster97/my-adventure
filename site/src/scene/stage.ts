@@ -1,7 +1,7 @@
 // Renders the live instrument over its still image. Loaded only when capability.ts says the device can take it.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildInstrument, screenTexture, productTexture, addTrace, PAL, CELLS, W, D, TOP, type Instrument } from './instrument';
+import { buildInstrument, screenTexture, productTexture, textScreen, yearScreen, addTrace, PAL, CELLS, W, D, TOP, type Instrument } from './instrument';
 import type { Tier } from './capability';
 
 type Target = { label: string; sub?: string; href?: string; action?: 'idea'; obj: THREE.Object3D };
@@ -168,6 +168,27 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
 
   figure.addEventListener('idea', () => runIdea());
 
+  // Screen content from the page (Lab steps, Path years).
+  figure.addEventListener('screen', (e) => {
+    const d = (e as CustomEvent).detail as { head?: string; lines?: string[]; year?: string; role?: string; org?: string; note?: string };
+    I.screen.material.map?.dispose();
+    I.screen.material.map = d.year ? yearScreen(d.year, d.role || '', d.org || '', d.note || '') : textScreen(d.head || '', d.lines || []);
+    I.screen.material.needsUpdate = true; invalidate();
+  });
+  // Lit traces from the page: a list of routes of grid points; replaces the previous ones.
+  figure.addEventListener('traces', (e) => {
+    I.traces.clear(); for (const r of (e as CustomEvent).detail as [number, number][][]) addTrace(I, r); invalidate();
+  });
+  // Path page: which parts were installed by the selected year. Controls of the others sink into their insert and
+  // disappear (never above it), leaving blank covers.
+  const CELL_ID: Record<string, string> = { integ: '02', data: '03', intel: '04', exp: '05', next: '06', idea: '00', keys: 'keys', screen: 'screen' };
+  const install: Record<string, { now: number; goal: number; kids: { o: THREE.Object3D; y: number }[] }> = {};
+  for (const k of ['integ', 'data', 'intel', 'exp', 'next']) install[CELL_ID[k]] = { now: 1, goal: 1, kids: I.parts[k].children.slice(1).map((o) => ({ o, y: o.position.y })) };
+  figure.addEventListener('install', (e) => { const on = new Set((e as CustomEvent).detail as string[]); for (const id in install) install[id].goal = on.has(id) ? 1 : 0; invalidate(); });
+  function applyInstall() {
+    for (const id in install) { const s = install[id]; for (const k of s.kids) { k.o.visible = s.now > 0.5; k.o.position.y = k.y - (1 - s.now) * 0.25; } }
+  }
+
   // Render on demand: only while something is moving.
   let raf = 0, running = true;
   function invalidate() { if (!raf && running) raf = requestAnimationFrame(frame); }
@@ -180,6 +201,8 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     const g = ghost.goal * explode.now; ghost.now += (g - ghost.now) * 0.14; if (Math.abs(g - ghost.now) > 0.002) moving = true;
     for (const m of plateMats) { m.opacity = 1 - 0.78 * ghost.now; m.depthWrite = ghost.now < 0.05; }
     applyExplode();
+    for (const id in install) { const s = install[id]; s.now += (s.goal - s.now) * 0.25; if (Math.abs(s.goal - s.now) > 0.003) moving = true; else s.now = s.goal; }
+    applyInstall();
     if (ideaT >= 0) {
       const k = Math.min(1, (now - ideaT) / 700), e = k * k * (3 - 2 * k);
       I.ball.position.y = I.ball.userData.rest - 0.11 * e; I.dial.rotation.y = -e * 1.2;

@@ -3,8 +3,8 @@ import { Image } from 'astro:assets';
 import arrival from '../assets/instrument/arrival.webp';
 import core from '../assets/instrument/core.webp';
 // A still of the SYAFIQ MS-06. Phase 2 replaces it with the live 3D instrument; this still stays as the fallback.
-interface Props { view?: 'arrival' | 'core'; priority?: boolean; live?: boolean; project?: { title: string; index: string; status: string; parts: string[]; screen?: string } }
-const { view = 'arrival', priority = false, live = false, project } = Astro.props;
+interface Props { view?: 'arrival' | 'core'; priority?: boolean; live?: boolean; idea?: boolean; project?: { title: string; index: string; status: string; parts: string[]; screen?: string } }
+const { view = 'arrival', priority = false, live = false, idea = false, project } = Astro.props;
 const src = view === 'core' ? core : arrival;
 const alt = view === 'core'
   ? 'Exploded view of the SYAFIQ MS-06 instrument: top plate, six module inserts, logic board and base shell'
@@ -13,8 +13,8 @@ const alt = view === 'core'
 <figure class="instrument" data-parts={project?.parts.join(',')} data-screen={project?.screen} data-title={project?.title} data-index={project?.index} data-status={project?.status} data-view={view} data-scene={live ? 'ready' : undefined} data-base={import.meta.env.BASE_URL}>
   <Image src={src} alt={alt} widths={[640, 1100, 1600]} sizes="(max-width: 1240px) 92vw, 1100px"
     loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} />
-  {live && view === 'arrival' && !project && <button type="button" class="idea-btn" hidden>Press the idea<span aria-hidden="true"> ●</span></button>}
-  {live && view === 'arrival' && !project && <p class="idea-status visually-hidden" role="status"></p>}
+  {live && idea && <button type="button" class="idea-btn" hidden>Press the idea<span aria-hidden="true"> ●</span></button>}
+  {live && idea && <p class="idea-status visually-hidden" role="status"></p>}
   <slot />
 </figure>
 {live && <script>

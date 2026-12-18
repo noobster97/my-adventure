@@ -108,8 +108,29 @@ for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motio
   const parts = await r.pg.getAttribute('figure.instrument', 'data-parts');
   if (parts !== '01,02,03,04') fail('project scene', `unexpected parts ${parts}`);
   await r.ctx.close(); }
+{ // Path: the year buttons and slider change the role shown.
+  const r = await sceneState('path/?scene=full');
+  if (r.state.scene !== 'live') fail('path scene', `expected live, got ${r.state.scene}`);
+  await r.pg.click('.ticks button[data-i="0"]');
+  const shown = await r.pg.locator('.now article:not([hidden]) h2').textContent();
+  if (shown?.trim() !== 'Mobile App Developer') fail('path', `year 2019 shows "${shown}"`);
+  await r.pg.focus('#year'); await r.pg.keyboard.press('End');
+  if ((await r.pg.locator('.now article:not([hidden]) h2').textContent())?.trim() !== 'Software Developer') fail('path', 'slider End key did not reach today');
+  if (r.errors.length) fail('path scene', `console: ${r.errors.join(' | ')}`);
+  await r.ctx.close(); }
+{ // Lab: every fault walks to a sensible end state, by keyboard.
+  const r = await sceneState('lab/payment/?scene=full');
+  if (r.state.scene !== 'live') fail('lab scene', `expected live, got ${r.state.scene}`);
+  for (const [fault, end] of [['none', 'paid'], ['duplicate', 'paid'], ['closed-tab', 'paid'], ['bad-signature', 'pending']]) {
+    await r.pg.check(`input[value="${fault}"]`);
+    for (let k = 0; k < 12; k++) { if (await r.pg.isDisabled('#next')) break; await r.pg.focus('#next'); await r.pg.keyboard.press('Enter'); }
+    const got = await r.pg.textContent('#order');
+    if (got !== end) fail('lab', `${fault}: order ended "${got}", expected "${end}"`);
+  }
+  if (r.errors.length) fail('lab scene', `console: ${r.errors.join(' | ')}`);
+  await r.ctx.close(); }
 await gl.close();
-console.log('  checked live, keyboard, off, reduced motion, failed download, core, project');
+console.log('  checked live, keyboard, off, reduced motion, failed download, core, project, path, lab');
 await browser.close(); server.close();
 console.log(failures ? `\n${failures} problem(s)` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

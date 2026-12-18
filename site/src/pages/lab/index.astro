@@ -2,7 +2,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Intro from '../../components/Intro.astro';
-import { partColor } from '../../lib';
+import { partColor, url } from '../../lib';
 const lab = (await getCollection('lab')).sort((a, b) => a.data.order - b.data.order);
 const steps = ['Customer clicks Pay', 'Server creates the bill', 'Redirect to the gateway', 'Customer pays', 'Gateway calls back (webhook)', 'Verify the signature', 'Mark the order paid, once'];
 ---
@@ -18,7 +18,7 @@ const steps = ['Customer clicks Pay', 'Server creates the bill', 'Redirect to th
         {lab.map((l) => (
           <tr>
             <td class="num">0{l.data.order}</td>
-            <td><span class="title">{l.data.title}</span><p class="soft" style="font-size:14px;margin-top:4px;max-width:60ch">{l.data.summary}</p><div style="margin-top:8px">{l.data.parts.map((x) => <span class="chip"><span class="dot" style={`background:${partColor[x]}`}></span>{x}</span>)}</div></td>
+            <td>{l.data.status === 'ready' ? <a class="title" href={url(`lab/${l.id}/`)}>{l.data.title}</a> : <span class="title">{l.data.title}</span>}<p class="soft" style="font-size:14px;margin-top:4px;max-width:60ch">{l.data.summary}</p><div style="margin-top:8px">{l.data.parts.map((x) => <span class="chip"><span class="dot" style={`background:${partColor[x]}`}></span>{x}</span>)}</div></td>
             <td class="hide-sm soft">{l.data.kind}</td>
             <td>{l.data.status === 'ready' ? 'Open' : l.data.status === 'building' ? 'In the workshop' : 'Planned'}</td>
           </tr>
@@ -27,7 +27,7 @@ const steps = ['Customer clicks Pay', 'Server creates the bill', 'Redirect to th
     </table>
   </section>
   <section class="wrap" style="margin-top:72px" aria-labelledby="pay-h">
-    <p class="mono soft">Experiment 01 · the steps it will walk through</p>
+    <p class="mono soft">Experiment 01 · <a href={url('lab/payment/')}>open it</a></p>
     <h2 id="pay-h" style="margin:12px 0 20px;font-size:24px;letter-spacing:-0.02em;font-weight:400">Anatomy of a payment</h2>
     <ol class="row" style="--cols:7;list-style:none;padding:0;margin:0">
       {steps.map((s, i) => <li><span class="mono">0{i + 1}</span>{s}</li>)}

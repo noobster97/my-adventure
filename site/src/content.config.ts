@@ -53,7 +53,8 @@ const experience = defineCollection({
     role: z.string(),
     org: z.string(),
     did: z.array(z.string()),
-    module: z.string().optional(),
+    // Parts of the instrument this role added (shown on the Path page). Derived from `did`; Syafiq to confirm.
+    adds: z.array(z.enum(['02', '03', '04', '05', '06'])).default([]),
   }),
 });
 
