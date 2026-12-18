@@ -1,0 +1,111 @@
+# 09 · Implementation roadmap
+
+Work proceeds in phases. Each phase ends with a **gate**: a review against its acceptance criteria and, for visual phases,
+your sign-off on screenshots or a preview link before the next phase starts. Effort is estimated in working sessions
+(one focused agent session plus your review), not calendar dates, because the pace depends on content arriving.
+
+## Phase 0 · Content and approvals (you, with support)
+- Answer decisions D1–D10 (doc 10).
+- Provide the content checklist (doc 10 §3): confirmed facts, project details, screenshots, links, résumé text.
+- **Gate:** decisions recorded in doc 10; flagship projects' content complete enough to write their sheets.
+
+## Phase 1 · Foundation: the drawn site works without any 3D (2–3 sessions)
+- Astro + TypeScript scaffold, `base`/`site` config, GitHub Actions deploy to a preview.
+- Design tokens (both views), type scale, grid, self-hosted fonts.
+- Content collections + schemas (projects, parts, experience, lab, site), with the `verified` rule.
+- Pages: home (static), `/core` (BOM), `/work`, one project sheet template, `/path`, `/contact`, `/404`.
+- Drawing components: TitleBlock, Leader, Dimension, ArchitectureDiagram (SVG from data), RevisionTable, Register.
+- SEO basics, sitemap, OG image template, hash-link redirects.
+- Tests: Playwright smoke, axe, Lighthouse CI.
+- **Gate:** the full site is usable and good-looking with JS off. Lighthouse ≥ 95 perf, 100 a11y, 100 SEO. You approve the typography and layout.
+
+## Phase 2 · The ORIGIN part and arrival (3–4 sessions)
+- Profiles JSON → Blender script → GLB with named parts and line geometry → optimisation pipeline → stills.
+- Scene: stage, lighting, materials, room, capability tiers, governor, still → canvas handoff.
+- Arrival interactions: cursor/tilt parallax, hover readout, click to Core.
+- Real-device test: a mid-range Android phone and an iPhone (you will need to open a preview link and report, or share a screen recording).
+- **Gate:** side-by-side review of screenshots/video against study A; frame-rate and payload budgets met; you approve the look.
+
+## Phase 3 · Core: assembly, explode, view switch (2–3 sessions)
+- GSAP master timeline, pinning, part stepping, DOM labels with leader lines, the rendered → drawn shader transition, BOM end state.
+- Reduced-motion and mobile variants.
+- **Gate:** the sequence is smooth at 60 fps on desktop and passes the reduced-motion and keyboard tests; you approve the transition.
+
+## Phase 4 · Work (2–3 sessions, plus content)
+- Register with specimen previews; sheet layout; DecisionLog; interactive architecture diagrams (play one request).
+- Write 3 flagship sheets with you; the rest as short register entries.
+- View Transitions between register and sheet.
+- **Gate:** a technical reader can find architecture + decisions for each flagship in under two clicks; every outcome is verified.
+
+## Phase 5 · Path (1–2 sessions)
+- Revision table + progressively detailed drawing per revision (SVG, animated with reduced-motion alternative).
+- **Gate:** content confirmed by you; accessible as a plain table.
+
+## Phase 6 · Lab (2–4 sessions)
+- L1 Anatomy of a payment (state machine, fault toggles, live region, transcript).
+- L2 Schema bench with PGlite (on demand) if time allows in v1; otherwise v1.1.
+- L3 Agent replay once a sanitised recording exists.
+- **Gate:** each experiment works by keyboard, explains itself, and loads nothing until opened.
+
+## Phase 7 · Contact, services, polish (1–2 sessions)
+- Title block contact, résumé flow, `/services` (if kept), micro-interactions, the 404 page.
+- Full design review against doc 01 §5 rules, screen by screen.
+
+## Phase 8 · QA and launch (1–2 sessions)
+- Cross-browser (Chrome, Safari, Firefox; iOS Safari; Android Chrome), tiers, fallbacks, link check on the public URL.
+- Switch Pages source to Actions (you), domain setup (you, if D4 = C), merge, verify the live URL.
+- **Gate:** launch checklist (below) fully green.
+
+**Estimated total:** about 14–23 sessions for version 1, depending mainly on content and on how many lab experiments ship in v1.
+
+## Dependencies
+
+```
+P0 content ──▶ P1 foundation ──▶ P2 part ──▶ P3 core
+                     │                        │
+                     ├──▶ P4 work (needs P0 project content)
+                     ├──▶ P5 path
+                     └──▶ P6 lab (independent of 3D)
+P2–P6 ──▶ P7 polish ──▶ P8 launch
+```
+P4–P6 can run in parallel with P2–P3 once P1 is done, because the information layer never depends on the 3D.
+
+## Testing strategy
+
+| Level | What | When |
+| --- | --- | --- |
+| Static | TypeScript, `astro check`, content schemas (including `verified`) | Every commit |
+| E2E | Playwright: navigation, every route 200, deep links, hash redirects, lab flows | Every PR |
+| Fallbacks | JS off, WebGL blocked, reduced motion, Save-Data, model 404 | Every PR |
+| Accessibility | axe on every page; manual keyboard pass and VoiceOver/NVDA spot checks per phase | Every PR + each gate |
+| Visual | Screenshot snapshots of key states (arrival, exploded, drawn, sheet, lab) at 3 widths | Every PR (diff reviewed) |
+| Performance | Lighthouse CI budgets; bundle and asset size checks; frame-time log on devices | Every PR + each visual gate |
+| Production | Same e2e suite against the public URL after deploy | After each deploy |
+
+## Acceptance criteria (quality gates from the brief, made measurable)
+
+### Visual quality
+- [ ] Every screen passes the 7 design rules in doc 01 §5 (review checklist signed off per page).
+- [ ] Three type families only; type scale tokens only (no ad-hoc sizes in components).
+- [ ] At most one accent element per viewport (checked on snapshots).
+- [ ] Rendered view matches or exceeds study A in your side-by-side review.
+
+### Interaction quality
+- [ ] Every interactive control changes something visible and has a keyboard equivalent (e2e test per control).
+- [ ] No animation longer than 1.2 s except scroll-linked sequences.
+- [ ] No dropped transitions: page transitions complete or fall back cleanly (e2e).
+- [ ] Reduced-motion mode has no scrubbing, pinning or idle motion (e2e).
+
+### Engineering quality
+- [ ] No unverified claims rendered (schema rule; build warning count = 0 at launch).
+- [ ] No dependency beyond the approved list in doc 05 without a documented reason.
+- [ ] Scene code has no imports from UI frameworks; islands have no imports from the scene.
+- [ ] Adding a project requires only a content file and media (verified by adding a test fixture project).
+
+### Production quality
+- [ ] Lighthouse mobile: Performance ≥ 90, Accessibility 100, Best Practices ≥ 95, SEO 100 on `/`, `/work`, one sheet, one lab page.
+- [ ] Zero console errors on all routes in Chrome, Safari, Firefox (e2e on the public URL).
+- [ ] Zero 404 requests in the network log on all routes (public URL).
+- [ ] Works at 320 px wide and at 200 % zoom.
+- [ ] Full keyboard journey from arrival to contact.
+- [ ] 3D payload ≤ 1 MB full tier; critical path ≤ 150 KB.
