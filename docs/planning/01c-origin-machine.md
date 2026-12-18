@@ -1,6 +1,46 @@
 # 01c · Round 3: The Origin Machine
 
-Status: **proposed, awaiting your approval.** Supersedes rounds 1 (doc 01) and 2 (doc 01b).
+Status: **v2, awaiting your approval.** Supersedes rounds 1 (doc 01) and 2 (doc 01b). v1 of this round is kept below for the record.
+
+## v2 · What changed after your feedback
+
+You kept the idea (a machine whose modules come apart and reassemble) and asked for changes to its look, colour, layout and every section:
+
+| You asked for | v2 does |
+| --- | --- |
+| Machine: **more premium and realistic** | Anodised-aluminium modules, a powder-coated chassis with a **brushed** top plate, panel seams, vents, screws, **knurled** knob, real glass dome, clear acrylic tubes, soft-box lighting, soft shadows and ambient occlusion. A **display** on the machine shows real work. |
+| Colours: **warm light studio** | One warm paper-coloured studio for the whole site. Colour lives only on the machine's modules, slightly deeper and more refined. No more per-section backgrounds. |
+| Layout: **more refined, less heavy** | Light **Fraunces** serif headlines (with italic accents) instead of heavy blocky type. |
+| **More cinematic, less text** | The machine is the hero on every screen; copy is one headline, one or two lines and two text links. |
+| **Fewer boxes and cards** | No cards, chips or button boxes. Labels are hairline leader lines; navigation is plain text; the section index is six small dots. |
+| **Different fonts** | Fraunces (display) + Geist (text) + Geist Mono (labels). All free (OFL). |
+| Opening | Calmer and more confident: the machine idles, its screen reads *waiting for an idea*, two hairline labels show where the idea goes in and where *what comes next* comes out. |
+| Work | The machine **reconfigures on its own chassis** into the project's architecture, and its screen shows the **real product** (MaiGambar screenshot from your repo). A plain-text project switcher replaces the carousel. |
+| Lab | The flow runs **on the machine**; the actual HTTP request and the server's handling appear **on the machine's screen**. A fine step timeline replaces the step card. |
+| Path / Services | Path is **one machine and a timeline you drag**: modules install themselves year by year, future modules wait as ghosts. Services prints the estimate on a paper ticket; real starting prices from `data/rate-card.json` sit beside it as plain text. |
+
+Study: [`studies/origin-machine-v2.html`](studies/origin-machine-v2.html) (`?f=arrival|core|work|lab|services|path`, ← / →). It loads real screenshots from `/assets`, so open it through a local web server (e.g. `npx serve` or `python3 -m http.server` from the repo root), not straight from the file system.
+
+| | |
+| --- | --- |
+| ![Arrival](studies/img/v2-arrival.webp) | ![Core](studies/img/v2-core.webp) |
+| ![Work](studies/img/v2-work.webp) | ![Lab](studies/img/v2-lab.webp) |
+| ![Services](studies/img/v2-services.webp) | ![Path](studies/img/v2-path.webp) |
+
+![Phone](studies/img/v2-arrival-mobile.webp)
+
+### v2 design system (replaces §6 below)
+- **Studio:** warm paper `#E9E3D8` sweep, two soft boxes, one soft sun for contact shadows, ambient occlusion.
+- **Machine colours (only on the object):** orange `#D9542B`, cobalt `#2C4CC9`, sun `#E5A83A`, mint `#3AA985`, lilac `#9C88E0`, body `#EBE5D9`. UI accent: the orange of the idea, used once per screen.
+- **Type:** Fraunces 300 (display, italic for emphasis), Geist 400/500 (text), Geist Mono (labels, small caps).
+- **UI:** text links with a 1 px underline, hairline leader labels, a six-dot index, fine timelines. No cards, no pills, no filled buttons.
+
+### Still to improve in production (known from these renders)
+The glass and the printed ticket text need higher-resolution textures. The screen should be brighter and sharper. Label placement should be automatic so labels never cross the machine. The machine needs modelled bevels and seams rather than code boxes. These are production-polish items, not concept changes.
+
+---
+
+# v1 (superseded by v2 above)
 
 ## 1. Why a third round
 

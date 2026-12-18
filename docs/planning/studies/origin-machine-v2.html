@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORIGIN · The Origin Machine v2 · storyboard (Stage 1, not the website)</title>
+<!--
+  Stage 1 design study, round 3 v2. NOT production code.
+  Changes from v1 (your feedback): warm light studio, a more premium and realistic machine,
+  lighter and more refined type, more cinematic with less text, fewer boxes, reworked sections.
+    ?f=arrival | core | work | lab | services | path      (← / → to step)
+  Must be served over http (it loads real project screenshots from /assets).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,200..500,0..100;1,9..144,200..500,0..100&family=Geist:wght@300..600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#e9e3d8; --ink:#1c1a17; --soft:#6f685e; --line:rgba(28,26,23,.18); --hot:#d9542b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; background:var(--bg); color:var(--ink); overflow:hidden; font-family:"Geist",system-ui,sans-serif; font-weight:400; -webkit-font-smoothing:antialiased; }
+  canvas { position:fixed; inset:0; display:block; }
+  .ui { position:fixed; inset:0; pointer-events:none; }
+  .mono { font-family:"Geist Mono",monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; }
+  .serif { font-family:"Fraunces",serif; font-weight:300; font-variation-settings:"opsz" 144, "SOFT" 40; letter-spacing:-.025em; }
+  .serif i { font-style:italic; font-variation-settings:"opsz" 144, "SOFT" 100; }
+  header { position:absolute; top:30px; left:44px; right:44px; display:flex; justify-content:space-between; align-items:baseline; }
+  .wm { font-family:"Geist Mono"; font-weight:500; font-size:12px; letter-spacing:.42em; display:flex; align-items:center; gap:12px; }
+  .wm i { width:7px; height:7px; border-radius:50%; background:var(--hot); }
+  nav { display:flex; gap:30px; font-size:13.5px; color:var(--soft); }
+  nav .on { color:var(--ink); }
+  nav .c { color:var(--ink); border-bottom:1px solid var(--ink); padding-bottom:2px; }
+  .copy { position:absolute; left:44px; bottom:64px; }
+  .copy h1, .copy h2 { font-size:58px; line-height:1.02; }
+  .copy p { margin-top:18px; font-size:15.5px; line-height:1.55; color:var(--soft); max-width:36ch; }
+  .copy p b { color:var(--ink); font-weight:500; }
+  .links { margin-top:26px; display:flex; gap:28px; font-size:14.5px; font-weight:500; }
+  .links span { border-bottom:1px solid var(--ink); padding-bottom:3px; }
+  .links span.hot { color:var(--hot); border-color:var(--hot); }
+  .corner { position:absolute; right:44px; bottom:64px; text-align:right; color:var(--soft); line-height:1.9; }
+  .foot { position:absolute; left:44px; right:44px; bottom:28px; display:flex; justify-content:space-between; color:var(--soft); }
+  .dots { display:flex; gap:14px; align-items:center; }
+  .dots s { width:6px; height:6px; border-radius:50%; background:var(--line); display:block; text-decoration:none; }
+  .dots s.on { background:var(--ink); }
+  .pin { position:absolute; left:0; top:0; white-space:nowrap; font-size:12px; color:var(--ink); }
+  .pin .l { position:absolute; left:0; top:0; height:1px; background:var(--ink); opacity:.55; transform-origin:0 0; }
+  .pin .d { position:absolute; left:-3px; top:-3px; width:6px; height:6px; border-radius:50%; background:var(--ink); }
+  .pin .t { position:absolute; transform:translate(10px,-50%); display:flex; gap:8px; align-items:baseline; }
+  .pin.left .t { transform:translate(calc(-100% - 10px),-50%); }
+  .pin .t em { font-style:normal; font-family:"Geist Mono"; font-size:10px; color:var(--soft); letter-spacing:.06em; }
+  .pin .t b { font-weight:500; }
+  .facts { margin-top:22px; display:grid; grid-template-columns:90px 1fr; gap:8px 16px; font-size:13.5px; }
+  .facts dt { color:var(--soft); font-family:"Geist Mono"; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; padding-top:3px; }
+  .timeline { position:absolute; left:50%; transform:translateX(-50%); bottom:60px; width:min(760px,70vw); }
+  .timeline .bar { position:relative; height:1px; background:var(--line); margin-top:16px; }
+  .timeline .fill { position:absolute; left:0; top:0; height:1px; background:var(--ink); }
+  .timeline .ticks { display:flex; justify-content:space-between; margin-top:-4px; }
+  .timeline .ticks span { position:relative; padding-top:16px; font-size:12px; color:var(--soft); text-align:center; width:0; display:flex; justify-content:center; white-space:nowrap; }
+  .timeline .ticks span::before { content:""; position:absolute; top:0; left:-3.5px; width:7px; height:7px; border-radius:50%; background:var(--bg); border:1px solid var(--soft); }
+  .timeline .ticks span.done::before { background:var(--ink); border-color:var(--ink); }
+  .timeline .ticks span.on { color:var(--ink); font-weight:500; }
+  .timeline .ticks span.on::before { background:var(--hot); border-color:var(--hot); box-shadow:0 0 0 4px rgba(217,84,43,.18); }
+  @media (max-width:760px){ .copy{bottom:84px!important} .foot span:first-child{display:none}  nav span:not(.c){display:none} header{left:22px;right:22px} .copy{left:22px;right:22px;bottom:56px} .copy h1{font-size:42px} .foot{left:22px;right:22px} .corner{display:none} }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div class="ui">
+  <header><div class="wm"><i></i>ORIGIN</div><nav id="nav"></nav></header>
+  <div id="content"></div>
+  <div id="pins"></div>
+  <div class="foot mono" id="foot"></div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const FRAMES = ['arrival', 'core', 'work', 'lab', 'services', 'path'];
+const q = new URLSearchParams(location.search);
+const F = FRAMES.includes(q.get('f')) ? q.get('f') : 'arrival';
+addEventListener('keydown', (e) => {
+  const i = FRAMES.indexOf(F);
+  if (e.key === 'ArrowRight') { q.set('f', FRAMES[(i + 1) % 6]); location.search = q; }
+  if (e.key === 'ArrowLeft') { q.set('f', FRAMES[(i + 5) % 6]); location.search = q; }
+});
+const MOBILE = innerWidth < 760;
+const ASSET = (n) => new URL(`../../../assets/${n}`, location.href).href;
+
+const NAV = [['Core', 'core'], ['Work', 'work'], ['Lab', 'lab'], ['Services', 'services'], ['Path', 'path']];
+document.getElementById('nav').innerHTML = NAV.map(([l, f]) => `<span class="${f === F ? 'on' : ''}">${l}</span>`).join('') + '<span class="c">Contact</span>';
+document.getElementById('foot').innerHTML = `<span>Muhammad Syafiq · Kedah, Malaysia</span><span class="dots">${FRAMES.map((f) => `<s class="${f === F ? 'on' : ''}"></s>`).join('')}</span>`;
+await Promise.all([document.fonts.load('300 60px Fraunces'), document.fonts.load('400 30px "Geist Mono"'), document.fonts.load('500 30px Geist')]).catch(() => {});
+
+/* ---------------- Studio: warm light, soft boxes, a seamless paper sweep ---------------- */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.VSMShadowMap;
+RectAreaLightUniformsLib.init();
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#e9e3d8');
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.02).texture;
+scene.environmentIntensity = 0.55;
+
+(function sweep() {
+  const prof = [];
+  for (let z = 16; z > -1; z -= 1) prof.push([z, 0]);
+  for (let a = -Math.PI / 2; a >= -Math.PI; a -= Math.PI / 32) prof.push([-1 + 6 * Math.cos(a), 6 + 6 * Math.sin(a)]);
+  prof.push([-7, 30]);
+  const pos = [], idx = [];
+  prof.forEach(([z, y], i) => { pos.push(-40, y, z, 40, y, z); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#d9d1c3', roughness: 0.96, side: THREE.DoubleSide }));
+  m.receiveShadow = true; scene.add(m);
+})();
+// Two large soft boxes (the key from above left, a strip from the right) and one sun for crisp contact shadows.
+const box1 = new THREE.RectAreaLight('#fff3e2', 5.5, 7, 4); box1.position.set(-4, 7, 4); box1.lookAt(0, 0.6, 0); scene.add(box1);
+const box2 = new THREE.RectAreaLight('#ffffff', 3.2, 1.6, 6); box2.position.set(6, 3, 2); box2.lookAt(0, 0.8, 0); scene.add(box2);
+const sun = new THREE.DirectionalLight('#fff1dc', 1.35); sun.position.set(-3, 10, 5); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 18; sun.shadow.blurSamples = 24; sun.shadow.bias = -0.0004;
+Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
+scene.add(sun, new THREE.HemisphereLight('#fffaf2', '#b9ad99', 0.35));
+
+/* ---------------- Materials: anodised aluminium, powder coat, steel, rubber, glass ---------------- */
+const COL = { body: '#ebe5d9', orange: '#d9542b', cobalt: '#2c4cc9', sun: '#e5a83a', mint: '#3aa985', lilac: '#9c88e0', ink: '#1c1a17' };
+const anod = (c) => new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.55, roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+const powder = new THREE.MeshPhysicalMaterial({ color: COL.body, metalness: 0, roughness: 0.62, clearcoat: 0.08 });
+const brushed = new THREE.MeshPhysicalMaterial({ color: '#cfcdc8', metalness: 1, roughness: 0.36, anisotropy: 0.7 });
+const steel = new THREE.MeshStandardMaterial({ color: '#d5d6d8', metalness: 1, roughness: 0.22 });
+const graphite = new THREE.MeshPhysicalMaterial({ color: '#2a2826', metalness: 0.6, roughness: 0.42 });
+const rubber = new THREE.MeshStandardMaterial({ color: '#1e1c1a', roughness: 0.82 });
+const gap = new THREE.MeshStandardMaterial({ color: '#141210', roughness: 0.9 });
+const glass = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.02, transmission: 1, thickness: 0.3, ior: 1.5, transparent: true, specularIntensity: 1 });
+const acrylic = new THREE.MeshPhysicalMaterial({ color: '#f6f2ea', roughness: 0.06, metalness: 0, transparent: true, opacity: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide, depthWrite: false });
+const glow = (c, i = 1.6) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 });
+const rb = (w, h, d, r = 0.06, s = 6) => new RoundedBoxGeometry(w, h, d, s, r);
+const mesh = (g, m, sh = true) => { const o = new THREE.Mesh(g, m); o.castShadow = sh; o.receiveShadow = true; return o; };
+const put = (o, p, r) => { o.position.set(...p); if (r) o.rotation.set(...r); return o; };
+function knurl(r, h, teeth = 72) { const g = new THREE.CylinderGeometry(r, r, h, teeth * 2, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), rr = Math.hypot(x, z); if (rr > r * 0.9) { const k = 1 + 0.025 * Math.sign(Math.sin(a * teeth)); p.setX(i, x * k); p.setZ(i, z * k); } } g.computeVertexNormals(); return g; }
+// Engraved/printed text as a decal: small, precise, like real hardware markings.
+function marking(text, w, h, { size = 58, color = '#1c1a17', font = '500 {s}px "Geist Mono"', align = 'left', bg = null } = {}) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d');
+  if (bg) { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
+  g.fillStyle = color; g.font = font.replace('{s}', size); g.textBaseline = 'middle'; g.textAlign = align; g.fillText(text, align === 'left' ? 20 : c.width / 2, c.height / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6 }), false);
+}
+const texCanvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+
+/* ---------------- The machine ---------------- */
+function buildMachine() {
+  const M = { root: new THREE.Group(), mods: [] };
+  const add = (i, g, h, slot) => { Object.assign(g.userData, { i, h, slot: slot.clone() }); g.position.copy(slot); M.root.add(g); M.mods[i] = g; };
+
+  // 01 Engineering: a powder-coated chassis with a brushed top plate, panel seams, vents and feet.
+  const ch = new THREE.Group();
+  ch.add(put(mesh(rb(4.8, 0.5, 2.7, 0.1), powder), [0, 0.31, 0]));
+  ch.add(put(mesh(rb(4.62, 0.03, 2.52, 0.012), brushed), [0, 0.572, 0]));
+  ch.add(put(mesh(rb(4.795, 0.01, 2.695, 0.004), gap, false), [0, 0.2, 0]));
+  for (const [x, z] of [[-2.1, -1.1], [2.1, -1.1], [-2.1, 1.1], [2.1, 1.1]]) ch.add(put(mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.06, 32), rubber), [x, 0.03, z]));
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) ch.add(put(mesh(rb(0.09, 0.022, 0.02, 0.008, 2), gap, false), [-2.15 + k * 0.13, 0.42 - r * 0.07, 1.352]));
+  for (const x of [-2.28, 2.28]) for (const y of [0.18, 0.46]) { const s = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 20), steel, false); s.rotation.x = Math.PI / 2; s.position.set(x, y, 1.352); ch.add(s); }
+  const mk = marking('ORIGIN · MK VII · KEDAH MY', 1.5, 0.08, { size: 40, color: '#6f685e' }); mk.position.set(-0.55, 0.3, 1.353); ch.add(mk);
+  ch.add(put(mesh(rb(1.3, 0.09, 0.1, 0.03), gap, false), [1.45, 0.36, 1.32]));
+  // The display: an angled screen at the front left, the machine's window onto what it is doing.
+  const disp = new THREE.Group(); disp.position.set(-1.05, 0.62, 0.72); disp.rotation.x = -0.78; ch.add(disp);
+  disp.add(mesh(rb(2.0, 1.05, 0.1, 0.05), graphite));
+  const screen = mesh(new THREE.PlaneGeometry(1.84, 0.9), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), false);
+  screen.position.z = 0.052; disp.add(screen); M.screen = screen;
+  add(0, ch, 0.6, new THREE.Vector3(0, 0, 0));
+
+  // 02 Integration: anodised orange block, four steel-ringed ports.
+  const it = new THREE.Group();
+  it.add(put(mesh(rb(1.0, 0.9, 1.1, 0.07), anod(COL.orange)), [0, 0.45, 0]));
+  it.add(put(mesh(rb(1.02, 0.01, 1.12, 0.004), gap, false), [0, 0.7, 0]));
+  it.userData.ports = [];
+  [[-0.22, 0.5], [0.22, 0.5], [-0.22, 0.24], [0.22, 0.24]].forEach(([x, y]) => {
+    it.add(put(mesh(new THREE.TorusGeometry(0.085, 0.018, 16, 48), steel, false), [x, y, 0.552]));
+    const h = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 32), gap, false); h.rotation.x = Math.PI / 2; h.position.set(x, y, 0.548); it.add(h);
+    it.userData.ports.push(new THREE.Vector3(x, y, 0.57));
+  });
+  const m2 = marking('02 INTEGRATION', 0.7, 0.06, { size: 44, color: '#fff3e6' }); m2.position.set(-0.08, 0.79, 0.552); it.add(m2);
+  add(1, it, 0.9, new THREE.Vector3(-1.55, 0.6, -0.55));
+
+  // 03 Data: four anodised cobalt trays with status lights and steel pulls.
+  const dt = new THREE.Group();
+  for (let k = 0; k < 4; k++) {
+    const tray = new THREE.Group(); tray.position.y = 0.08 + k * 0.18; tray.userData.k = k;
+    tray.add(mesh(rb(0.96, 0.15, 1.1, 0.04), anod(COL.cobalt)));
+    tray.add(put(mesh(new THREE.SphereGeometry(0.022, 16, 12), glow(k === 2 ? '#ff9b5c' : '#7ef0c4', 2), false), [0.38, 0, 0.552]));
+    tray.add(put(mesh(rb(0.3, 0.03, 0.035, 0.012), steel, false), [-0.12, 0, 0.565]));
+    dt.add(tray);
+  }
+  add(2, dt, 0.8, new THREE.Vector3(-0.45, 0.6, -0.6));
+
+  // 04 Intelligence: sun-anodised base, steel ring, real glass dome, a warm core.
+  const ai = new THREE.Group();
+  ai.add(put(mesh(rb(1.0, 0.5, 1.05, 0.07), anod(COL.sun)), [0, 0.25, 0]));
+  ai.add(put(mesh(new THREE.TorusGeometry(0.4, 0.03, 20, 80), steel), [0, 0.51, 0], [Math.PI / 2, 0, 0]));
+  ai.add(put(mesh(new THREE.SphereGeometry(0.39, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), glass, false), [0, 0.51, 0]));
+  ai.add(put(mesh(new THREE.IcosahedronGeometry(0.14, 3), glow('#ffcf8a', 1.2), false), [0, 0.66, 0]));
+  const kn = mesh(knurl(0.13, 0.09), graphite); kn.rotation.x = Math.PI / 2; kn.position.set(0.27, 0.25, 0.56); ai.add(kn);
+  ai.add(put(mesh(rb(0.016, 0.08, 0.012, 0.004), steel, false), [0.27, 0.3, 0.61]));
+  add(3, ai, 0.9, new THREE.Vector3(0.65, 0.6, -0.55));
+
+  // 05 Experiments: a mint control deck: three toggles, two faders.
+  const ex = new THREE.Group();
+  const deck = new THREE.Group(); deck.rotation.x = -0.28; deck.position.set(0, 0.17, 0); ex.add(deck);
+  deck.add(mesh(rb(1.1, 0.2, 0.85, 0.05), anod(COL.mint)));
+  for (let k = 0; k < 3; k++) {
+    deck.add(put(mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.03, 24), steel, false), [-0.34 + k * 0.17, 0.11, -0.2]));
+    const lever = mesh(new THREE.CylinderGeometry(0.013, 0.018, 0.15, 16), steel); lever.position.set(-0.34 + k * 0.17, 0.18, -0.2); lever.rotation.x = k === 1 ? 0.45 : -0.45; deck.add(lever);
+  }
+  for (let k = 0; k < 2; k++) {
+    deck.add(put(mesh(rb(0.7, 0.012, 0.03, 0.006), gap, false), [0, 0.104, 0.05 + k * 0.16]));
+    deck.add(put(mesh(rb(0.09, 0.05, 0.09, 0.02), powder), [k ? 0.15 : -0.12, 0.13, 0.05 + k * 0.16]));
+  }
+  add(4, ex, 0.4, new THREE.Vector3(1.6, 0.6, 0.75));
+
+  // 06 Next: a lilac periscope on a steel mast.
+  const nx = new THREE.Group();
+  nx.add(put(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.25, 32), steel), [0, 0.62, 0]));
+  nx.add(put(mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.05, 32), graphite), [0, 0.025, 0]));
+  nx.add(put(mesh(rb(0.46, 0.3, 0.38, 0.07), anod(COL.lilac)), [0, 1.38, 0.04]));
+  const lens = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 48), glass, false); lens.rotation.x = Math.PI / 2; lens.position.set(0, 1.38, 0.26); nx.add(lens);
+  nx.add(put(mesh(new THREE.TorusGeometry(0.1, 0.016, 12, 48), graphite, false), [0, 1.38, 0.27]));
+  add(5, nx, 1.55, new THREE.Vector3(1.95, 0.6, -0.75));
+
+  // The idea path: glass hopper and tube; the idea is a small glowing bead.
+  const path = new THREE.Group(); M.root.add(path); M.path = path;
+  path.add(put(mesh(new THREE.LatheGeometry([[0.06, 0], [0.08, 0.05], [0.42, 0.5], [0.44, 0.54]].map(([x, y]) => new THREE.Vector2(x, y)), 64), acrylic, false), [-2.05, 1.85, -0.75]));
+  const curve = new THREE.CatmullRomCurve3([[-2.05, 1.87, -0.75], [-2.0, 1.66, -0.8], [-1.2, 1.7, -0.85], [-0.45, 1.6, -0.85], [0.3, 1.62, -0.75], [0.62, 1.35, -0.55]].map((p) => new THREE.Vector3(...p)));
+  path.add(mesh(new THREE.TubeGeometry(curve, 160, 0.06, 24), acrylic, false));
+  const idea = mesh(new THREE.SphereGeometry(0.13, 48, 32), glow('#ff7a3d', 2.2), false); idea.position.set(-2.05, 2.06, -0.75); path.add(idea);
+  const il = new THREE.PointLight('#ff8a4a', 1.6, 2.2, 2); il.position.copy(idea.position); path.add(il);
+  M.idea = idea; M.curve = curve;
+  M.root.updateMatrixWorld(true);
+  return M;
+}
+function cable(a, b, sag = 0.35) {
+  const mid = a.clone().lerp(b, 0.5); mid.y -= sag; mid.z += 0.25;
+  const c = new THREE.CatmullRomCurve3([a, a.clone().add(new THREE.Vector3(0, -0.04, 0.16)), mid, b.clone().add(new THREE.Vector3(0, -0.04, 0.16)), b]);
+  return mesh(new THREE.TubeGeometry(c, 100, 0.024, 12), rubber);
+}
+function pipe(a, b, lift, tokens = [], col = '#ff7a3d') {
+  const m = a.clone().lerp(b, 0.5); m.y += lift; const c = new THREE.QuadraticBezierCurve3(a, m, b); const g = new THREE.Group();
+  g.add(mesh(new THREE.TubeGeometry(c, 120, 0.045, 20), acrylic, false)); g.add(mesh(new THREE.TubeGeometry(c, 120, 0.008, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }), false));
+  tokens.forEach((t) => { const s = mesh(new THREE.SphereGeometry(t.big ? 0.085 : 0.045, 32, 20), glow(col, t.big ? 2.4 : 1.8), false); s.position.copy(c.getPoint(t.t ?? t)); g.add(s); if (t.big) { const l = new THREE.PointLight(col, 1.4, 1.8, 2); l.position.copy(s.position); g.add(l); } });
+  scene.add(g); return g;
+}
+const wp = (g, v) => g.localToWorld(v.clone());
+
+// The machine's screen content per frame.
+function screenTex(kind, img) {
+  return texCanvas(1840, 900, (g, w, h) => {
+    g.fillStyle = '#121212'; g.fillRect(0, 0, w, h);
+    if (img) { const r = Math.max(w / img.width, h / img.height); g.drawImage(img, 0, 0, img.width, img.height, 0, 0, img.width * r, img.height * r); }
+    if (kind === 'boot') {
+      g.fillStyle = '#f2ece2'; g.font = '300 150px Fraunces'; g.fillText('origin', 90, 430);
+      g.fillStyle = '#ff7a3d'; g.beginPath(); g.arc(560, 400, 18, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#9b9388'; g.font = '400 40px "Geist Mono"'; g.fillText('WAITING FOR AN IDEA_', 95, 560);
+      g.fillText('6 MODULES · READY', 95, 620);
+    }
+    if (kind === 'lab') {
+      g.font = '500 44px "Geist Mono"'; const L = (y, s, c = '#e8e2d8') => { g.fillStyle = c; g.fillText(s, 80, y); };
+      L(110, 'POST /payments/callback', '#ff8a4a'); L(180, 'order_id   INV-1042'); L(240, 'status     paid'); L(300, 'amount     180.00'); L(360, 'signature  9f2c…e71a');
+      L(470, '✓ signature verified', '#7ef0c4'); L(530, '! second callback for INV-1042', '#ffb36b'); L(590, '✓ already paid → ignored', '#7ef0c4'); L(650, '→ 200 OK · charged once', '#9b9388');
+      g.fillStyle = '#5c564e'; g.font = '400 32px "Geist Mono"'; g.fillText('SIMULATED · NO PROVIDER IS CONTACTED', 80, 800);
+    }
+  });
+}
+const loadImg = (src) => new Promise((res) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+
+/* ---------------- Frames ---------------- */
+const camera = new THREE.PerspectiveCamera(26, innerWidth / innerHeight, 0.1, 200);
+let shiftX = 0;
+const pins = [];
+const pin = (pos, html, cls = '', dx = 60, dy = -30) => pins.push({ pos, html, cls, dx, dy });
+const content = document.getElementById('content');
+const M = buildMachine(); scene.add(M.root);
+M.root.rotation.y = -0.42; M.root.updateMatrixWorld(true);
+const it = M.mods[1];
+const addCables = () => { const ports = it.userData.ports.map((p) => wp(it, p)); [wp(M.mods[2], new THREE.Vector3(-0.3, 0.2, 0.56)), wp(M.mods[3], new THREE.Vector3(-0.35, 0.1, 0.53)), wp(M.mods[4], new THREE.Vector3(-0.5, 0.1, 0.1)), wp(M.mods[0], new THREE.Vector3(-0.1, 0.58, 0.3))].forEach((e, k) => scene.add(cable(ports[k], e))); };
+
+if (F === 'arrival') {
+  M.screen.material.map = screenTex('boot'); M.screen.material.needsUpdate = true;
+  addCables();
+  camera.position.set(5.4, 3.9, 11.6); camera.lookAt(0.15, 0.85, 0); shiftX = MOBILE ? 0 : 0.12;
+  pin(wp(M.path, M.idea.position), '<b>Your idea</b><em>drop it in</em>', '', 70, -40);
+  pin(wp(M.mods[0], new THREE.Vector3(1.45, 0.36, 1.36)), '<b>What comes next</b>', '', 80, 46);
+  content.innerHTML = `<section class="copy" style="max-width:520px">
+    <h1 class="serif">Everything begins<br>with an <i>idea.</i></h1>
+    <p><b>I'm Syafiq, a software engineer.</b> I build what comes next: business systems, payment integrations and AI-assisted tools.</p>
+    <div class="links"><span class="hot">Hire me as an engineer</span><span>Start a project</span></div></section>
+    <div class="corner mono">Drop the idea to begin ↓</div>`;
+  if (MOBILE) { camera.position.set(3.4, 6.4, 27); camera.lookAt(0, -2.6, 0); pins.length = 0; }
+}
+
+if (F === 'core') {
+  // Lift every module straight up out of its slot, then label each with a hairline.
+  const lift = [[0, 0, 0], [-0.3, 1.25, 0], [0, 1.95, 0], [0.3, 1.35, 0], [0.4, 0.8, 0.35], [0.5, 1.7, 0]];
+  M.mods.forEach((g, i) => g.position.add(new THREE.Vector3(...lift[i])));
+  M.mods[2].children.forEach((t) => { if (t.userData.k !== undefined) t.position.y += t.userData.k * 0.1; });
+  M.path.position.set(-0.2, 1.75, 0); M.path.children[1].visible = false;
+  M.screen.material.map = screenTex('boot'); M.screen.material.needsUpdate = true;
+  M.root.updateMatrixWorld(true);
+  const L = [['01', 'Engineering', 2.4, 0.3, 1.0], ['02', 'Integration', -0.5, 0.6, 0], ['03', 'Data', 0.5, 0.45, 0], ['04', 'Intelligence', 0.5, 0.6, 0], ['05', 'Experiments', 0.55, 0.15, 0], ['06', 'Next', 0.25, 1.38, 0]];
+  L.forEach(([n, name, x, y, z], i) => pin(wp(M.mods[i], new THREE.Vector3(x, y, z)), `<em>${n}</em><b>${name}</b>`, i === 1 ? 'left' : '', i === 1 ? -50 : 50, i === 3 ? 0 : -14));
+  camera.position.set(4.6, 4.5, 15.2); camera.lookAt(0.2, 1.55, 0); shiftX = 0.14;
+  content.innerHTML = `<section class="copy" style="max-width:430px;bottom:96px">
+    <div class="mono" style="color:var(--soft);margin-bottom:18px">01 — The core</div>
+    <h2 class="serif">Six parts,<br>one way of <i>building.</i></h2>
+    <p style="margin-top:26px"><b>04 · Intelligence.</b> AI features with the Gemini API, everyday work with Claude Code and Codex, agents and local models. Seen in maispend and Design Web Visualizer.</p>
+    <div class="links"><span>See the proof</span></div></section>`;
+}
+
+if (F === 'work') {
+  // The machine reconfigures itself as the project: modules slide to new slots, glass pipes carry requests,
+  // the screen shows the real product.
+  const img = await loadImg(ASSET('maigambar-discovery.webp'));
+  M.screen.material.map = screenTex('img', img); M.screen.material.needsUpdate = true;
+  M.mods[3].visible = false; M.path.visible = false;
+  M.mods[1].position.set(-0.55, 0.6, -0.6); M.mods[2].position.set(0.75, 0.6, -0.65); M.mods[5].position.set(1.95, 0.6, -0.75); M.mods[4].position.set(1.6, 0.6, 0.75);
+  M.root.updateMatrixWorld(true);
+  const api = M.mods[1], db = M.mods[2], pay = M.mods[5], scr = M.mods[0];
+  pipe(wp(scr, new THREE.Vector3(-1.05, 1.1, 0.4)), wp(api, new THREE.Vector3(-0.3, 0.9, 0)), 0.55, [0.35, { t: 0.7, big: true }]);
+  pipe(wp(api, new THREE.Vector3(0.3, 0.9, 0)), wp(db, new THREE.Vector3(-0.2, 0.8, 0)), 0.45, [0.5]);
+  pipe(wp(api, new THREE.Vector3(0.2, 0.9, 0.2)), wp(pay, new THREE.Vector3(0, 1.22, 0.05)), 0.85, [0.6], '#a693ec');
+  pin(wp(scr, new THREE.Vector3(-1.9, 0.95, 0.9)), '<b>Booking page</b><em>React · TypeScript</em>', 'left', -50, -10);
+  pin(wp(api, new THREE.Vector3(0, 0.95, 0)), '<b>Booking API</b><em>Laravel</em>', '', -10, -70);
+  pin(wp(db, new THREE.Vector3(0.48, 0.3, 0.3)), '<b>Bookings & clients</b><em>MySQL</em>', '', 70, 40);
+  pin(wp(pay, new THREE.Vector3(0.2, 1.45, 0)), '<b>Deposits</b><em>Stripe</em>', '', 30, -50);
+  camera.position.set(4.2, 4.6, 13.2); camera.lookAt(0.0, 0.75, 0.2); shiftX = 0.1;
+  content.innerHTML = `<section class="copy" style="max-width:440px;bottom:104px">
+    <div class="mono" style="color:var(--soft);margin-bottom:18px">02 — Work · 1 of 8</div>
+    <h2 class="serif">MaiGambar<i>.my</i></h2>
+    <p>Photographers get their own booking page, take deposits and manage clients in one place.</p>
+    <dl class="facts"><dt>Role</dt><dd>Product, backend, frontend, payments</dd><dt>Stack</dt><dd>Laravel · React · TypeScript · Stripe · MySQL</dd><dt>Status</dt><dd>Live at maigambar.my</dd></dl>
+    <div class="links"><span class="hot">Follow one booking through</span><span>Decisions</span></div></section>
+    <div class="foot mono" style="bottom:28px;justify-content:flex-start;gap:28px;left:44px;right:auto"></div>
+    <div class="corner mono" style="bottom:64px">MaiGambar · maispend · Design Web Visualizer · Cooperative · Attendance →</div>`;
+}
+
+if (F === 'lab') {
+  // The same machine runs a real-world flow. The request shows on its own screen.
+  M.screen.material.map = screenTex('lab'); M.screen.material.needsUpdate = true;
+  M.mods[3].visible = false; M.path.visible = false;
+  M.mods[1].position.set(-0.55, 0.6, -0.6); M.mods[2].position.set(0.75, 0.6, -0.65); M.mods[5].position.set(1.95, 0.6, -0.75);
+  M.root.updateMatrixWorld(true);
+  const srv = M.mods[1], db = M.mods[2], gw = M.mods[5], cl = M.mods[4];
+  pipe(wp(cl, new THREE.Vector3(-0.3, 0.3, -0.1)), wp(srv, new THREE.Vector3(0.3, 0.9, 0.2)), 0.9, [], '#e8e2d8');
+  pipe(wp(srv, new THREE.Vector3(0.2, 0.9, -0.1)), wp(gw, new THREE.Vector3(-0.15, 1.3, 0)), 0.7, [], '#e8e2d8');
+  pipe(wp(gw, new THREE.Vector3(0.1, 1.2, 0.1)), wp(srv, new THREE.Vector3(0.4, 0.7, 0.3)), 0.25, [{ t: 0.42, big: true }]);
+  pipe(wp(srv, new THREE.Vector3(0.4, 0.5, 0.2)), wp(db, new THREE.Vector3(-0.3, 0.75, 0.2)), 0.35, [], '#e8e2d8');
+  pin(wp(cl, new THREE.Vector3(0.45, 0.2, 0.2)), '<b>Customer</b><em>browser</em>', '', 60, 50);
+  pin(wp(srv, new THREE.Vector3(-0.2, 0.95, 0)), '<b>Your server</b><em>Laravel</em>', 'left', -40, -60);
+  pin(wp(gw, new THREE.Vector3(0.2, 1.48, 0)), '<b>Payment gateway</b><em>ToyyibPay · Billplz · CHIP · Stripe</em>', 'left', -30, -70);
+  pin(wp(db, new THREE.Vector3(0.5, 0.5, 0)), '<b>Orders</b><em>PostgreSQL</em>', '', 80, 10);
+  camera.position.set(4.0, 5.0, 12.6); camera.lookAt(-0.1, 0.75, 0.3); shiftX = 0.1;
+  const steps = ['Pay', 'Create bill', 'Redirect', 'Customer pays', 'Callback', 'Verify', 'Mark paid'];
+  content.innerHTML = `<section class="copy" style="max-width:400px;top:120px;bottom:auto">
+    <div class="mono" style="color:var(--soft);margin-bottom:18px">03 — Lab · experiment 01</div>
+    <h2 class="serif" style="font-size:52px">Anatomy of<br>a <i>payment.</i></h2>
+    <p>Step through a real payment flow, then break it. The request appears on the machine's screen.</p>
+    <p style="margin-top:22px;color:var(--ink)"><span class="mono" style="color:var(--soft)">Break it&nbsp;&nbsp;</span><br><span style="color:var(--hot)">● Callback arrives twice</span><br>○ Customer closes the tab<br>○ Signature doesn't match</p></section>
+    <div class="timeline"><div class="mono" style="color:var(--soft);display:flex;justify-content:space-between"><span>Step 5 of 7 · gateway calls back</span><span>◀ &nbsp; ▶ &nbsp; play</span></div><div class="bar"><div class="fill" style="width:66.6%"></div></div>
+    <div class="ticks">${steps.map((s, i) => `<span class="${i < 4 ? 'done' : i === 4 ? 'on' : ''}">${s}</span>`).join('')}</div></div>`;
+  document.getElementById('foot').style.display = 'none';
+}
+
+if (F === 'services') {
+  // The estimate prints from the output slot. The ticket is the interface: real prices from data/rate-card.json.
+  addCables();
+  M.screen.material.map = screenTex('boot'); M.screen.material.needsUpdate = true;
+  const tex = texCanvas(600, 1500, (g, w, h) => {
+    g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c1a17';
+    g.font = '300 76px Fraunces'; g.fillText('origin', 46, 110);
+    g.font = '400 25px "Geist Mono"'; const L = (y, a, b = '') => { g.textAlign = 'left'; g.fillText(a, 46, y); if (b) { g.textAlign = 'right'; g.fillText(b, w - 46, y); } };
+    L(170, 'ESTIMATE · OM-0142'); L(206, '18 DEC 2026');
+    g.fillRect(46, 240, w - 92, 2);
+    g.font = '500 30px Geist'; L(306, 'Business Website', 'RM 1,800'); g.font = '400 24px "Geist Mono"'; g.fillStyle = '#6f685e'; L(344, 'website · most popular'); g.fillStyle = '#1c1a17';
+    g.font = '500 30px Geist'; L(420, 'Pro Care', 'RM 450 /mo'); g.font = '400 24px "Geist Mono"'; g.fillStyle = '#6f685e'; L(458, 'updates · backups · fixes'); g.fillStyle = '#1c1a17';
+    g.fillRect(46, 510, w - 92, 2);
+    g.font = '500 32px Geist'; L(580, 'Today', 'RM 1,800'); L(630, 'Monthly', 'RM 450');
+    g.font = '400 22px "Geist Mono"'; g.fillStyle = '#6f685e'; L(712, 'VALID UNTIL 30 JUN 2027'); L(748, 'FREE CHAT BEFORE EVERY QUOTE');
+  });
+  const W = 1.2, H = 2.0, geo = new THREE.PlaneGeometry(W, H, 1, 120), pa = geo.attributes.position;
+  for (let k = 0; k < pa.count; k++) { const s = H / 2 - pa.getY(k), R = 0.28, a1 = R * Math.PI / 2; let y, z;
+    if (s <= a1) { y = -R * (1 - Math.cos(s / R)); z = R * Math.sin(s / R); } else { const u = s - a1; y = -R - Math.min(u, 0.066); z = R + Math.max(0, u - 0.08) + 0.01 * Math.sin(u * 6); }
+    pa.setXYZ(k, pa.getX(k), y, z); }
+  geo.computeVertexNormals();
+  const ticket = mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide })); ticket.position.set(1.45, 0.36, 1.33); M.mods[0].add(ticket);
+  M.root.updateMatrixWorld(true);
+  camera.position.set(5.6, 3.9, 11.6); camera.lookAt(0.7, 0.6, 1.0); shiftX = 0.16;
+  content.innerHTML = `<section class="copy" style="max-width:420px;bottom:104px">
+    <div class="mono" style="color:var(--soft);margin-bottom:18px">04 — Services · prices in RM</div>
+    <h2 class="serif">Work <i>with me.</i></h2>
+    <p>Clear prices before we start. Choose what you need and the machine prints your estimate.</p>
+    <dl class="facts" style="grid-template-columns:1fr auto;margin-top:26px;font-size:14.5px"><dd>Websites</dd><dd>from RM 800</dd><dd>Business systems</dd><dd>from RM 4,500</dd><dd>Mobile apps</dd><dd>from RM 4,000</dd><dd>Care &amp; support</dd><dd>from RM 150/mo</dd></dl>
+    <div class="links"><span class="hot">Send this on WhatsApp</span><span>Rate card</span></div></section>`;
+}
+
+if (F === 'path') {
+  // One machine, one timeline. Drag through the years and modules install themselves; future ones wait as glass outlines.
+  const have = [0, 4, 2, 1];
+  const ghost = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, transparent: true, opacity: 0.28, depthWrite: false });
+  M.mods.forEach((g, i) => { if (!have.includes(i)) g.traverse((o) => { if (o.isMesh) { o.material = ghost; o.castShadow = false; } }); });
+  M.path.traverse((o) => { if (o.isMesh) o.material = ghost; }); M.path.children.forEach((c) => { if (c.isLight) c.visible = false; });
+  M.screen.material.map = texCanvas(1840, 900, (g, w, h) => { g.fillStyle = '#121212'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2ece2'; g.font = '300 120px Fraunces'; g.fillText('Rev C · 2022', 90, 380); g.fillStyle = '#9b9388'; g.font = '400 40px "Geist Mono"'; g.fillText('+ INTEGRATION MODULE INSTALLED', 95, 520); g.fillText('APIS · DATABASES · MOBILE', 95, 580); });
+  M.screen.material.needsUpdate = true;
+  [0, 1, 2, 4].includes(1) && addCables.call();
+  camera.position.set(5.0, 4.4, 12.6); camera.lookAt(0.1, 0.8, 0); shiftX = 0.14;
+  pin(wp(M.mods[1], new THREE.Vector3(-0.5, 0.7, 0)), '<b>Installed in 2022</b><em>integration</em>', 'left', -40, -40);
+  pin(wp(M.mods[3], new THREE.Vector3(0.5, 0.6, 0)), '<b>Arrives 2024</b><em>intelligence</em>', '', 50, -50);
+  content.innerHTML = `<section class="copy" style="max-width:420px;top:120px;bottom:auto">
+    <div class="mono" style="color:var(--soft);margin-bottom:18px">05 — Path · Rev C</div>
+    <h2 class="serif">Back End<br><i>Developer.</i></h2>
+    <p><b>Applink Solutions, 2022–2024.</b> APIs for web and mobile apps, faster databases. This is where the integration module was installed.</p></section>
+    <div class="timeline" style="width:min(820px,74vw)"><div class="mono" style="color:var(--soft);display:flex;justify-content:space-between"><span>Drag through the years</span><span>OutSystems: to place</span></div><div class="bar"><div class="fill" style="width:50%"></div></div>
+    <div class="ticks"><span class="done">2019 · Skynue</span><span class="done">2020 · LHDN</span><span class="on">2022 · Applink</span><span>2024 · MADAD</span><span>2026 · GEITNA</span></div></div>`;
+  document.getElementById('foot').style.display = 'none';
+}
+
+/* ---------------- Hairline pins, post-processing, render ---------------- */
+const pinsEl = document.getElementById('pins');
+pins.forEach((p) => { p.el = document.createElement('div'); p.el.className = 'pin ' + p.cls; const len = Math.hypot(p.dx, p.dy), ang = Math.atan2(p.dy, p.dx);
+  p.el.innerHTML = `<span class="d"></span><span class="l" style="width:${len}px;transform:rotate(${ang}rad)"></span><span class="t" style="left:${p.dx}px;top:${p.dy}px">${p.html}</span>`; pinsEl.appendChild(p.el); });
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.blendIntensity = 0.85; ao.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.6, thickness: 1.2, scale: 1.1 }); composer.addPass(ao);
+composer.addPass(new OutputPass());
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.setViewOffset(w, h, -w * shiftX, 0, w, h); camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const v = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  composer.render();
+  pins.forEach((p) => { v.copy(p.pos).project(camera); p.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px)`; });
+});
+</script>
+</body>
+</html>

@@ -61,7 +61,9 @@ For the **site overall**:
 
 Round 2 (also rejected): you asked for better ideas, reminded me of the reassembling object and the API/backend lab, and asked for better design. Round 3: [01c](01c-origin-machine.md).
 
-Still open: D1 (approve The Origin Machine), D5–D10 below.
+Round 3 v1 feedback: keep the machine; make it more premium and realistic; warm light studio; more refined, cinematic, fewer boxes, different fonts; rework every section. Answered by v2 in [01c](01c-origin-machine.md).
+
+Still open: D1 (approve The Origin Machine v2), D5–D10 below.
 
 ## 5. Decisions that need your approval (original list)
 
