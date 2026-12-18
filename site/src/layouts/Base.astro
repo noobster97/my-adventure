@@ -39,6 +39,6 @@ const person = {
     <a class="skip" href="#main">Skip to content</a>
     <Header current={current} />
     <main id="main"><slot /></main>
-    <Footer />
+    <Footer compact={current === 'contact/'} />
   </body>
 </html>

@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Intro from '../../components/Intro.astro';
+import { Image } from 'astro:assets';
 import { url } from '../../lib';
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 ---
@@ -17,7 +18,10 @@ const projects = (await getCollection('projects')).sort((a, b) => a.data.order -
         {projects.map((p) => (
           <tr>
             <td class="num">{String(p.data.order).padStart(2, '0')}</td>
-            <td><a class="title" href={url(`work/${p.id}/`)}>{p.data.title}</a><p class="soft" style="font-size:14px;margin-top:4px">{p.data.summary}</p></td>
+            <td><a class="proj" href={url(`work/${p.id}/`)}>
+              <span class="thumb">{p.data.media[0] ? <Image src={p.data.media[0].src} alt="" widths={[160, 320]} sizes="160px" loading="lazy" /> : <span class="none mono">no screens</span>}</span>
+              <span><span class="title">{p.data.title}</span><span class="soft sum">{p.data.summary}</span></span>
+            </a></td>
             <td class="hide-sm soft">{p.data.kind}<br />{p.data.domain}</td>
             <td class="hide-sm">{p.data.status === 'live' ? 'Live' : 'Delivered'}</td>
             <td class="hide-sm">{p.data.stack.map((t) => <span class="chip">{t}</span>)}</td>
@@ -27,3 +31,14 @@ const projects = (await getCollection('projects')).sort((a, b) => a.data.order -
     </table>
   </section>
 </Base>
+<style>
+  .proj { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 18px; align-items: start; text-decoration: none; }
+  .proj .sum { display: block; font-size: 14px; margin-top: 4px; }
+  .thumb { display: block; aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+  .thumb :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform 0.4s ease; }
+  .proj:hover :global(img) { transform: scale(1.04); }
+  .proj:hover .title, .proj:focus-visible .title { color: var(--accent); }
+  .none { display: grid; place-items: center; height: 100%; font-size: 9.5px; color: var(--soft); }
+  @media (max-width: 760px) { .proj { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; } }
+  @media (prefers-reduced-motion: reduce) { .thumb :global(img) { transition: none; } }
+</style>

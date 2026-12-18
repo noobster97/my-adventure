@@ -52,6 +52,14 @@ for (const [label, viewport, js] of [['desktop', { width: 1440, height: 900 }, t
   await ctx.close();
   console.log(`  checked ${routes.length} routes`);
 }
+// The instant estimate adds up from the rate card.
+{ const p = await browser.newPage(); await p.goto(origin + BASE + 'services/');
+  await p.check('input[value="web-business"]'); await p.check('input[value="care-pro"]'); await p.check('input[value="addon-page"]'); await p.fill('[data-qty-for="addon-page"]', '2');
+  const [once, month] = [await p.textContent('#est-once'), await p.textContent('#est-month')];
+  if (once !== 'RM 2,100' || month !== 'RM 450') fail('estimate', `got ${once} / ${month}, expected RM 2,100 / RM 450`);
+  const href = decodeURIComponent((await p.getAttribute('#est-send', 'href')) || '');
+  if (!href.includes('Business Website') || !href.includes('Today: RM 2,100')) fail('estimate', 'WhatsApp message missing the estimate');
+  await p.close(); }
 // Old hash links from the previous site must land on the new pages.
 const p = await browser.newPage();
 for (const [hash, to] of [['#/work', 'work/'], ['#/rates', 'services/'], ['#experience', 'path/']]) {

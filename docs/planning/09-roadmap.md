@@ -57,19 +57,21 @@ your sign-off on screenshots or a preview link before the next phase starts. Eff
 
 ## Phase 5 · Path (1–2 sessions)
 
-> **Status (18 Dec 2026): built, awaiting your review.** The Path page has the live instrument, a year slider and year buttons (2019 → now). Each year shows the role on the instrument's screen; the parts added up to that year sit in their slots, later parts are blank covers (their controls sink into the insert, never above it). Which part arrived when is read from each role's work and marked in `experience.yaml` for you to confirm; OutSystems still to place. Keyboard: the slider takes arrow, Home and End keys. Tests: buttons and slider change the role.
+> **Status (18 Dec 2026): approved by you.** The Path page has the live instrument, a year slider and year buttons (2019 → now). Each year shows the role on the instrument's screen; the parts added up to that year sit in their slots, later parts are blank covers (their controls sink into the insert, never above it). Which part arrived when is read from each role's work and marked in `experience.yaml` for you to confirm; OutSystems still to place. Keyboard: the slider takes arrow, Home and End keys. Tests: buttons and slider change the role.
 - Revision table + progressively detailed drawing per revision (SVG, animated with reduced-motion alternative).
 - **Gate:** content confirmed by you; accessible as a plain table.
 
 ## Phase 6 · Lab (2–4 sessions)
 
-> **Status (18 Dec 2026): experiment 01 built, awaiting your review.** "Anatomy of a payment" at `/lab/payment/`: seven steps from Pay to paid, with four modes (normal, callback twice, closed tab, bad signature). Each step shows who talks to whom, a plain explanation, the request or query, and the order's state; the instrument's screen shows the same request and lights the route between customer, server, gateway and database. Built in plain TypeScript instead of Svelte (one widget did not justify a framework). Field names are marked as illustrative; nothing contacts a provider. Tests: every mode walks to the right end state by keyboard. Experiments 02 (Schema bench) and 03 (Agent replay) stay planned.
+> **Status (18 Dec 2026): experiment 01 approved by you.** "Anatomy of a payment" at `/lab/payment/`: seven steps from Pay to paid, with four modes (normal, callback twice, closed tab, bad signature). Each step shows who talks to whom, a plain explanation, the request or query, and the order's state; the instrument's screen shows the same request and lights the route between customer, server, gateway and database. Built in plain TypeScript instead of Svelte (one widget did not justify a framework). Field names are marked as illustrative; nothing contacts a provider. Tests: every mode walks to the right end state by keyboard. Experiments 02 (Schema bench) and 03 (Agent replay) stay planned.
 - L1 Anatomy of a payment (state machine, fault toggles, live region, transcript).
 - L2 Schema bench with PGlite (on demand) if time allows in v1; otherwise v1.1.
 - L3 Agent replay once a sanitised recording exists.
 - **Gate:** each experiment works by keyboard, explains itself, and loads nothing until opened.
 
 ## Phase 7 · Contact, services, polish (1–2 sessions)
+
+> **Status (18 Dec 2026): first polish pass done, awaiting your review.** Every page was screenshotted on desktop and phone and checked against the design rules. Changes: Contact now offers two clear paths (hiring an engineer / building something) instead of repeating the footer, and the footer is compact on that page; the Work list shows each project's screen as a thumbnail; Services has an instant estimate built from `data/rate-card.json` (one-off and monthly totals, "from" prices flagged, a ready WhatsApp message), replacing the estimate tool of the current site. Test added for the estimate's totals and message.
 - Title block contact, résumé flow, `/services` (if kept), micro-interactions, the 404 page.
 - Full design review against doc 01 §5 rules, screen by screen.
 

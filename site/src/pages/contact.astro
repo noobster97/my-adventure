@@ -2,12 +2,53 @@
 import Base from '../layouts/Base.astro';
 import Intro from '../components/Intro.astro';
 import { site, wa } from '../data/site';
+import { url } from '../lib';
+import { rateCard } from '../data/rates';
 ---
-<Base title="Contact" current="contact/" description="Contact Muhammad Syafiq for a role or a project: email, WhatsApp, LinkedIn or GitHub.">
-  <Intro eyebrow="06 · Contact">
+<Base title="Contact" current="contact/" description="Contact Muhammad Syafiq for a role or a project: email, WhatsApp, LinkedIn, GitHub or a résumé request.">
+  <Intro eyebrow="06 · Contact · replies within a day">
     <Fragment slot="title">Hiring, or <em>building?</em></Fragment>
-    <Fragment slot="lead">Whether it's a role on your team or a project for your business, the details are below and in the footer. I reply within a day.</Fragment>
-    <div class="links"><a class="primary" href={`mailto:${site.email}`}>Email me</a><a href={wa('Hi Syafiq, I would like to talk.')} rel="noopener" target="_blank">WhatsApp</a></div>
+    <Fragment slot="lead">Two ways in. Pick the one that fits; both reach me directly, in Bahasa Melayu or English.</Fragment>
   </Intro>
-  <div style="height:48px"></div>
+  <section class="wrap paths" aria-label="Ways to get in touch">
+    <article>
+      <p class="mono soft">For employers and teams</p>
+      <h2>Hiring an engineer</h2>
+      <p class="soft">Backend and full-stack work on business systems, APIs and payment integrations, with AI-assisted engineering in daily use.</p>
+      <ul class="ways">
+        <li><span class="mono">Résumé</span><a href={wa('Hi Syafiq, could you send me your resume?')} rel="noopener" target="_blank">Request my résumé</a></li>
+        <li><span class="mono">Email</span><a href={`mailto:${site.email}?subject=${encodeURIComponent('Role: ')}`}>{site.email}</a></li>
+        <li><span class="mono">LinkedIn</span><a href={site.linkedin} rel="noopener" target="_blank">muhammadsyafiq97</a></li>
+        <li><span class="mono">GitHub</span><a href={site.github} rel="noopener" target="_blank">noobster97</a></li>
+      </ul>
+      <p class="links"><a class="primary" href={url('work/')}>See the work first</a></p>
+    </article>
+    <article>
+      <p class="mono soft">For businesses</p>
+      <h2>Building something</h2>
+      <p class="soft">Websites, business systems and apps. {rateCard.meta.subtitle}</p>
+      <ol class="steps">
+        {rateCard.meta.process.map((s, i) => <li><span class="mono">0{i + 1}</span><b>{s.title}</b> <span class="soft">{s.text}</span></li>)}
+      </ol>
+      <ul class="ways">
+        <li><span class="mono">WhatsApp</span><a href={wa('Hi Syafiq, I would like to talk about a project.')} rel="noopener" target="_blank">+60 11-1464 8597</a></li>
+        <li><span class="mono">Email</span><a href={`mailto:${site.email}?subject=${encodeURIComponent('Project: ')}`}>{site.email}</a></li>
+      </ul>
+      <p class="links"><a class="primary" href={url('services/#estimate')}>Get an instant estimate</a></p>
+    </article>
+  </section>
 </Base>
+<style>
+  .paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); margin-top: 56px; padding-bottom: 72px; }
+  .paths article { border-top: 1px solid var(--line-strong); padding-top: 24px; display: grid; gap: 14px; align-content: start; }
+  .paths h2 { font-size: clamp(30px, 3.4vw, 42px); }
+  .ways { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .ways li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .ways .mono { color: var(--soft); padding-top: 3px; font-size: 10.5px; }
+  .ways a { text-decoration: none; overflow-wrap: anywhere; }
+  .ways a:hover { color: var(--accent); text-decoration: underline; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+  .steps .mono { color: var(--soft); margin-right: 10px; font-size: 10.5px; }
+  .links { margin-top: 8px; }
+  @media (max-width: 820px) { .paths { grid-template-columns: 1fr; } }
+</style>
