@@ -1,6 +1,6 @@
 # ORIGIN: Stage 1 planning set
 
-Status: **Stage 1, round 3.** Rounds 1 and 2 were rejected. The current proposal is **The Origin Machine v2** in [01c](01c-origin-machine.md), awaiting your approval. D2–D4 are decided (doc 10 §4). No website code has been written.
+Status: **Stage 1, round 3.** Rounds 1 and 2 were rejected. The current proposal is **The Origin Machine v3 (ORIGIN MS-06)** in [01c](01c-origin-machine.md), awaiting your approval. D2–D4 are decided (doc 10 §4). No website code has been written.
 
 | # | Document | What it decides |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Status: **Stage 1, round 3.** Rounds 1 and 2 were rejected. The current proposal
 
 ## Design validation
 
-Round 3 v2 (current): [`studies/origin-machine-v2.html`](studies/origin-machine-v2.html) with `?f=arrival|core|work|lab|services|path`, or ← / →; serve the repo over http to load the real screenshots. v1: [`studies/origin-machine.html`](studies/origin-machine.html).
+Round 3 v3 (current): [`studies/origin-machine-v3.html`](studies/origin-machine-v3.html), v2: [`studies/origin-machine-v2.html`](studies/origin-machine-v2.html) with `?f=arrival|core|work|lab|services|path`, or ← / →; serve the repo over http to load the real screenshots. v1: [`studies/origin-machine.html`](studies/origin-machine.html).
 
 
 Round 2: [`studies/concept-studies-r2.html`](studies/concept-studies-r2.html) with `?c=1` (Origin Island), `?c=2` (Pasar Malam), `?c=3` (Seedbed).

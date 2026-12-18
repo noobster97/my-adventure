@@ -1,6 +1,56 @@
 # 01c · Round 3: The Origin Machine
 
-Status: **v2, awaiting your approval.** Supersedes rounds 1 (doc 01) and 2 (doc 01b). v1 of this round is kept below for the record.
+Status: **v3, awaiting your approval.** Supersedes rounds 1 (doc 01) and 2 (doc 01b). v2 and v1 of this round are kept below for the record.
+
+## v3 · ORIGIN MS-06, one precise instrument
+
+### Your feedback on v2
+- **Apply the logic: some parts were layered on top of others** (labels on the machine, pipes through modules, parts colliding).
+- The machine was still not premium, and its design was not iconic: boxes sitting on a tray.
+- The pages felt empty and plain, and not memorable enough.
+- Reference: **Teenage Engineering**: iconic, minimal, colourful precision hardware. (The quality bar only: nothing is copied from any of their products.)
+
+### What v3 changes
+| Problem | v3 answer |
+| --- | --- |
+| Layering and collisions | **One strict grid.** The instrument is a slim slab with a 5 × 2 cell grid; every module lives in its own cell and nothing crosses another. **Each layer has its own height band** (shell, logic board inside the shell, module inserts, top plate), checked in code. A real collision found while building this (a board chip pushing through the screen) was fixed by that rule. **Flows run along traces engraved in the plate**, never through objects. **Labels sit in margin columns** left and right of the object, joined by elbow leader lines, so they never cover the instrument or the text column. |
+| Not premium | Brushed aluminium top plate with machined holes, a graphite shell, soft-touch keys, a **knurled dial** with a glass cap, steel-ringed jacks, light-bar meters, faders, a glass lens, printed panel markings, soft studio light and contact shadows. |
+| Not iconic | One recognisable silhouette: a flat instrument with a black screen and a row of six keys on the left and six coloured controls on the right. It has a name and model number: **ORIGIN MS-06** (*ideas in, systems out*). |
+| Empty pages | A fine background grid; spec strips with **real numbers** (06 modules, building since 2019, 08 projects on this site, 04 payment gateways; real RM starting prices on Services); the project index 01–08 under Work; the seven payment steps as a strip under Lab; the career strip under Path. |
+| Not memorable | **The instrument is the navigation.** Its six keys are *Core, Work, Lab, Services, Path, Contact*; the dial turns to the next project; the idea well starts the story; the screen shows the real product, the live request or the year; the front slot prints your estimate. You *play* the site. |
+
+### The six frames
+| | |
+| --- | --- |
+| ![Arrival](studies/img/v3-arrival.webp) | ![Core](studies/img/v3-core.webp) |
+| ![Work](studies/img/v3-work.webp) | ![Lab](studies/img/v3-lab.webp) |
+| ![Services](studies/img/v3-services.webp) | ![Path](studies/img/v3-path.webp) |
+
+![Phone](studies/img/v3-arrival-mobile.webp)
+
+- **Arrival:** the instrument at rest, the screen waiting for an idea. Labels: keys (navigate), the idea (press to start), the slot (what comes next).
+- **Core:** a true **exploded view** along one axis: top plate, the module inserts, the logic board (**01 Engineering**: what everything runs on) and the shell. Six capabilities, each labelled in the margin.
+- **Work:** the WORK key is lit, the screen shows the real MaiGambar product, and the traces light the path the project uses: booking page → API (Laravel, Stripe) → data (MySQL). Turn the dial for the next project.
+- **Lab:** the LAB key is lit, the screen shows the actual callback request and how the server handles a duplicate, and a light pulse travels the trace from the gateway back to the server. The seven steps run along the bottom.
+- **Services:** the estimate prints from the front slot; real starting prices from `data/rate-card.json` across the bottom.
+- **Path:** the cells not yet earned are **blank aluminium covers** (empty until 2024, 2026); the screen shows the year.
+
+Study: [`studies/origin-machine-v3.html`](studies/origin-machine-v3.html) (`?f=arrival|core|work|lab|services|path`, ← / →). Serve the repo over http to load the real screenshots.
+
+### v3 design system
+- **Studio:** page colour `#EBE9E4` with a fine 64 px grid; the 3D renders only the object and its shadow, so the page and the scene are one surface.
+- **Object:** brushed aluminium, graphite, off-white keys. **Colour only on controls:** orange `#FF5A1F` (integration, the idea, the one UI accent), cobalt `#2F57E6` (data), sun `#FFB21F` (intelligence), mint `#26C48F` (experiments), lilac `#9D86F2` (next).
+- **Type:** **Geist** 300 for headlines (light, large, tight) and Geist 400/500 for text; **Geist Mono** for labels, specs and the panel markings. Free (OFL).
+- **UI:** outlined mono nav chips (the active one filled), text links, hairline rules, spec strips. No cards, no pill buttons, no gradients.
+- **Layout rules (the logic):** text column on the left ≤ 440 px; the object fitted to the right half; labels only in the margin columns; nothing overlaps the object or the text.
+
+### Still to improve in production
+The screen and printed markings need higher resolution; label layout must also avoid other labels vertically on every viewport (it already spaces them); the mobile layout should show the keys row as the menu; real-time interactions (pressing keys, turning the dial, the idea rolling into the well) are still to be built.
+
+---
+
+# v2 (superseded by v3)
+
 
 ## v2 · What changed after your feedback
 
