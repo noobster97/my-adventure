@@ -9,7 +9,10 @@ your sign-off on screenshots or a preview link before the next phase starts. Eff
 - Provide the content checklist (doc 10 §3): confirmed facts, project details, screenshots, links, résumé text.
 - **Gate:** decisions recorded in doc 10; flagship projects' content complete enough to write their sheets.
 
-## Phase 1 · Foundation: the drawn site works without any 3D (2–3 sessions)
+## Phase 1 · Foundation: the site works without any 3D (2–3 sessions)
+
+> **Status (18 Dec 2026): built, awaiting your review.** In `site/`. All 15 pages (home, core, work + 8 project pages, lab, services, path, contact, 404) work as static HTML in the Powder & Peach design, with the instrument as a still image. `npm test` passes on desktop, phone and with JavaScript off, plus an axe accessibility scan with no violations. Home page critical path ≈ 60 KB (HTML + CSS + fonts). Unconfirmed claims are hidden by the content model; `npm run check:content` lists what is still to write. Not yet done in this phase: a preview link (needs a Pages source switch or a preview host; see doc 08), Lighthouse CI in GitHub Actions.
+
 - Astro + TypeScript scaffold, `base`/`site` config, GitHub Actions deploy to a preview.
 - Design tokens (both views), type scale, grid, self-hosted fonts.
 - Content collections + schemas (projects, parts, experience, lab, site), with the `verified` rule.

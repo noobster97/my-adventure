@@ -1,0 +1,13 @@
+---
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.astro';
+import { site, wa } from '../data/site';
+---
+<Base title="Contact" current="contact/" description="Contact Muhammad Syafiq for a role or a project: email, WhatsApp, LinkedIn or GitHub.">
+  <Intro eyebrow="06 · Contact">
+    <Fragment slot="title">Hiring, or <em>building?</em></Fragment>
+    <Fragment slot="lead">Whether it's a role on your team or a project for your business, the details are below and in the footer. I reply within a day.</Fragment>
+    <div class="links"><a class="primary" href={`mailto:${site.email}`}>Email me</a><a href={wa('Hi Syafiq, I would like to talk.')} rel="noopener" target="_blank">WhatsApp</a></div>
+  </Intro>
+  <div style="height:48px"></div>
+</Base>

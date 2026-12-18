@@ -1,0 +1,71 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { Image } from 'astro:assets';
+import Base from '../../layouts/Base.astro';
+import { url, partColor } from '../../lib';
+export async function getStaticPaths() {
+  const all = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+  return all.map((p, i) => ({ params: { slug: p.id }, props: { p, next: all[(i + 1) % all.length], total: all.length } }));
+}
+interface Props { p: CollectionEntry<'projects'>; next: CollectionEntry<'projects'>; total: number }
+const { p, next, total } = Astro.props;
+const d = p.data;
+const parts = (await getCollection('parts')).filter((x) => d.parts.includes(x.id));
+const outcomes = d.outcomes.filter((o) => o.verified); // unverified claims are never shown
+const jsonld = { '@context': 'https://schema.org', '@type': 'CreativeWork', name: d.title, description: d.summary, creator: { '@type': 'Person', name: 'Muhammad Syafiq' }, ...(d.links.live ? { url: d.links.live } : {}) };
+---
+<Base title={d.title} current="work/" description={d.summary} jsonld={jsonld}>
+  <article>
+    <header class="wrap head">
+      <p class="mono soft"><a href={url('work/')}>02 · Work</a> · {String(d.order).padStart(2, '0')} of {String(total).padStart(2, '0')} · {d.status === 'live' ? 'Live' : 'Delivered'}</p>
+      <h1>{d.title}</h1>
+      <p class="lead">{d.summary}</p>
+      {d.links.live && <p class="links"><a class="primary" href={d.links.live} rel="noopener" target="_blank">Visit {new URL(d.links.live).hostname.replace('www.', '')} ↗</a></p>}
+    </header>
+
+    <div class="wrap" style="margin-top:40px">
+      <div class="row">
+        <div><span class="mono">Type</span>{d.kind} · {d.domain}</div>
+        <div><span class="mono">Stack</span>{d.stack.join(' · ')}</div>
+        <div><span class="mono">Parts used</span>{parts.map((x) => <span style="display:inline-block;margin-right:12px"><span class="dot" style={`background:${partColor[x.id]}`}></span>{x.data.name}</span>)}</div>
+        {d.role && <div><span class="mono">My part</span>{d.role}</div>}
+      </div>
+    </div>
+
+    {d.media.length > 0 && (
+      <section class="wrap gallery" aria-label="Screens">
+        {d.media.map((m, i) => (
+          <figure><Image src={m.src} alt={m.alt} widths={[640, 1100, 1600]} sizes="(max-width: 900px) 92vw, 1100px" loading={i === 0 ? 'eager' : 'lazy'} /><figcaption class="mono soft">{m.alt}</figcaption></figure>
+        ))}
+      </section>
+    )}
+
+    {(d.problem || d.flow || d.decisions.length > 0 || outcomes.length > 0) && (
+      <section class="wrap story">
+        {d.problem && <div><p class="mono soft">The problem</p><p>{d.problem}</p></div>}
+        {d.flow && <div><p class="mono soft">How it works</p><ol class="flow">{d.flow.map((s) => <li>{s}</li>)}</ol></div>}
+        {d.decisions.length > 0 && <div><p class="mono soft">Decisions</p>{d.decisions.map((x) => <p><b>{x.title}.</b> {x.choice} <span class="soft">Trade-off: {x.tradeoff}</span></p>)}</div>}
+        {outcomes.length > 0 && <div><p class="mono soft">Results</p><ul>{outcomes.map((o) => <li>{o.text}</li>)}</ul></div>}
+      </section>
+    )}
+
+    <nav class="wrap next" aria-label="Next project">
+      <a href={url(`work/${next.id}/`)}><span class="mono soft">Next project</span><span class="t">{next.data.title} →</span></a>
+    </nav>
+  </article>
+</Base>
+<style>
+  .head { padding-top: clamp(48px, 7vw, 88px); display: grid; gap: 16px; }
+  .head a { text-decoration: none; }
+  .gallery { display: grid; gap: 40px; margin-top: 56px; }
+  .gallery figure { margin: 0; }
+  .gallery :global(img) { width: 100%; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+  .gallery figcaption { margin-top: 10px; font-size: 10.5px; }
+  .story { display: grid; gap: 32px; margin-top: 64px; max-width: 760px; }
+  .story p + p { margin-top: 10px; }
+  .flow { padding-left: 20px; }
+  .next { margin-top: 96px; }
+  .next a { display: grid; gap: 6px; padding: 28px 0; border-top: 1px solid var(--line-strong); text-decoration: none; }
+  .next .t { font-size: clamp(28px, 4vw, 44px); font-weight: 300; letter-spacing: -0.03em; }
+  .next a:hover .t { color: var(--accent); }
+</style>

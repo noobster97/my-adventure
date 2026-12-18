@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://noobster97.github.io/my-adventure/sitemap-index.xml

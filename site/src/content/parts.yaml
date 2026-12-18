@@ -1,0 +1,31 @@
+# The six modules of the SYAFIQ MS-06 and what each stands for. Tools come from the current site and the brief.
+- id: "01"
+  name: Engineering
+  control: Logic board
+  summary: The board everything runs on. Backend and frontend for business systems, built to be maintained.
+  tools: [PHP, Laravel, JavaScript, TypeScript, React, Vue.js, Next.js, Filament]
+- id: "02"
+  name: Integration
+  control: Jacks
+  summary: Connecting systems that were not built to talk to each other. REST APIs, webhooks and payment gateways.
+  tools: [REST APIs, Webhooks, ToyyibPay, Billplz, Stripe, CHIP]
+- id: "03"
+  name: Data
+  control: Light bars
+  summary: Schemas and queries that hold up as a business grows.
+  tools: [PostgreSQL, MySQL]
+- id: "04"
+  name: Intelligence
+  control: Dial
+  summary: AI features inside products, and AI-assisted engineering in my own daily work.
+  tools: [Gemini API, Claude Code, Codex, AI agents, Local AI]
+- id: "05"
+  name: Experiments
+  control: Faders
+  summary: Prototypes and side projects. Where new ideas get tried before they are trusted.
+  tools: [Prototypes, The lab]
+- id: "06"
+  name: Next
+  control: Lens
+  # summary: to be written with Syafiq (where you are heading next)
+  tools: []

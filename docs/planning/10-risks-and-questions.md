@@ -71,7 +71,16 @@ v4 feedback: the colour combination isn't nice; use soft colours in a harmonious
 
 Palette chosen: **B · Powder & Peach**.
 
-Still open: D1 (approve the SYAFIQ MS-06 direction in Powder & Peach), D5–D10 below.
+**Approved 18 Dec 2026 ("Approve and build"):**
+- **D1:** the SYAFIQ MS-06 direction (doc 01c, v4 layout) in the Powder & Peach palette.
+- **D5:** English only for v1.
+- **D6:** Svelte 5 for the interactive lab islands.
+- **D7:** keep "Request my résumé" (no public PDF); email, LinkedIn, GitHub, WhatsApp links.
+- **D8:** preview links at each phase gate.
+- **D9:** no per-project 3D worlds in v1; the instrument reconfigures per project.
+- **D10:** Astro (static) + Three.js + GSAP, deployed to GitHub Pages by GitHub Actions at `noobster97.github.io/my-adventure/`.
+
+Stage 2 has started. During the build the new site lives in `site/` so the live site (served from the repo root of `main`) is untouched until launch.
 
 ## 5. Decisions that need your approval (original list)
 

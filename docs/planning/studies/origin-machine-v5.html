@@ -20,7 +20,7 @@
   :root { --bg:#e8572c; --ink:#141210; --soft:rgba(20,18,16,.66); --line:rgba(20,18,16,.16); --hot:#fff1e2; }
   * { box-sizing:border-box; margin:0; padding:0; }
   html,body { height:100%; background:var(--bg); color:var(--ink); overflow:hidden; font-family:"Geist",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
-  canvas { position:fixed; inset:0; display:block; }
+  canvas { position:fixed; inset:0; display:block; width:100%; height:100%; }
   .grid { position:fixed; inset:0; pointer-events:none; background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px); background-size:64px 64px; opacity:.28; mask-image:radial-gradient(ellipse 70% 60% at 50% 60%,transparent 40%,#000 100%); }
   .ui { position:fixed; inset:0; pointer-events:none; }
   .mono { font-family:"Geist Mono",monospace; font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
@@ -69,6 +69,7 @@
   .mk.hot { background:var(--hot); color:#fff; box-shadow:0 0 0 3px rgba(255,255,255,.55); }
   .mk.in { position:static; display:inline-flex; margin-right:10px; box-shadow:none; transform:none; }
   .lbl.lg { display:flex; align-items:center; }
+  html.bare, html.bare body { background:transparent; } html.bare .ui, html.bare .grid, html.bare svg.leaders { display:none; }
   svg.leaders { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
   .lbl { position:absolute; left:0; top:0; white-space:nowrap; font-size:12px; transform:translateY(-50%); }
   .lbl b { font-weight:500; } .lbl em { font-style:normal; font-family:"Geist Mono"; font-size:10.5px; color:var(--soft); margin-right:8px; }
@@ -117,6 +118,9 @@ const PALETTES = {
 const PAL = PALETTES[new URLSearchParams(location.search).get('p')] || PALETTES.b;
 { const r = document.documentElement.style; r.setProperty('--bg', PAL.bg); r.setProperty('--ink', PAL.ink); r.setProperty('--soft', PAL.soft); r.setProperty('--line', PAL.line); r.setProperty('--hot', PAL.hot); }
 const FRAMES = ['arrival', 'core', 'work', 'lab', 'services', 'path'];
+const BARE = new URLSearchParams(location.search).has('bare');
+// ?bare=1 renders only the instrument on a transparent background (used to make stills for the site).
+if (new URLSearchParams(location.search).has('bare')) document.documentElement.classList.add('bare');
 const q = new URLSearchParams(location.search);
 const F = FRAMES.includes(q.get('f')) ? q.get('f') : 'arrival';
 addEventListener('keydown', (e) => { const i = FRAMES.indexOf(F); if (e.key === 'ArrowRight') { q.set('f', FRAMES[(i + 1) % 6]); location.search = q; } if (e.key === 'ArrowLeft') { q.set('f', FRAMES[(i + 5) % 6]); location.search = q; } });
@@ -279,7 +283,7 @@ const M = (g, s, x, y, c = '#efede8', sz = 40, wt = 500) => { g.fillStyle = c; g
 const camera = new THREE.PerspectiveCamera(17, innerWidth / innerHeight, 0.1, 200);
 let shiftX = 0, shiftY = 0; const AIM = { p: new THREE.Vector3(), l: new THREE.Vector3() };
 const aim = (p, l) => { AIM.p.set(...p); AIM.l.set(...l); };
-let FIT = MOBILE ? 2.9 : 1.95;
+let FIT = BARE ? 2.15 : MOBILE ? 2.9 : 1.95;
 const labels = []; // { pos, html, side, cls }
 const L = (pos, html, side = 'right', cls = '') => labels.push({ pos, html, side, cls });
 const content = document.getElementById('content');
@@ -424,9 +428,9 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.blendIntensity = q.has('noao') ? 0 : 0.7; ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1, scale: 1 }); composer.addPass(ao);
 composer.addPass(new OutputPass());
-function resize() { const w = innerWidth, h = innerHeight; camera.position.copy(AIM.l).add(AIM.p.clone().sub(AIM.l).multiplyScalar(FIT)); camera.lookAt(AIM.l); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.setViewOffset(w, h, 0, -h * (MOBILE ? -0.02 : 0.1), w, h); camera.updateProjectionMatrix(); layoutLabels(); }
+function resize() { const w = innerWidth, h = innerHeight; camera.position.copy(AIM.l).add(AIM.p.clone().sub(AIM.l).multiplyScalar(FIT)); camera.lookAt(AIM.l); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; if (!BARE) camera.setViewOffset(w, h, 0, -h * (MOBILE ? -0.02 : 0.1), w, h); camera.updateProjectionMatrix(); layoutLabels(); }
 addEventListener('resize', resize); resize();
-renderer.setAnimationLoop(() => composer.render());
+renderer.setAnimationLoop(() => (BARE ? renderer.render(scene, camera) : composer.render()));
 </script>
 </body>
 </html>

@@ -1,0 +1,28 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.astro';
+const path = await getCollection('experience');
+---
+<Base title="Path" current="path/" description="From mobile apps in 2019 to business systems, payments and AI-assisted engineering today.">
+  <Intro eyebrow="05 · Path · 2019 → now">
+    <Fragment slot="title">How I got <em>here.</em></Fragment>
+    <Fragment slot="lead">One module at a time: mobile apps first, then government systems, then APIs and data, then full stack, payments and AI.</Fragment>
+  </Intro>
+  <section class="wrap" style="margin-top:56px">
+    <table class="register">
+      <thead><tr><th>Rev</th><th>Years</th><th>Role</th><th class="hide-sm">What I did</th></tr></thead>
+      <tbody>
+        {[...path].reverse().map((r) => (
+          <tr>
+            <td class="num">{r.data.rev}</td>
+            <td class="num">{r.data.from === r.data.to ? r.data.from : `${r.data.from}–${r.data.to}`}</td>
+            <td><span class="title">{r.data.role}</span><p class="soft" style="font-size:14px;margin-top:4px">{r.data.org}</p></td>
+            <td class="hide-sm">{r.data.did.map((x) => <span class="chip">{x}</span>)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p class="links" style="margin-top:28px"><a href="https://wa.me/601114648597?text=Hi%20Syafiq%2C%20could%20you%20send%20me%20your%20resume%3F" rel="noopener" target="_blank">Request my résumé</a></p>
+  </section>
+</Base>

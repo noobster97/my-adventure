@@ -1,0 +1,39 @@
+---
+import { site, wa } from '../data/site';
+import { url } from '../lib';
+---
+<footer class="site-footer" id="contact">
+  <div class="wrap">
+    <div class="block">
+      <div>
+        <p class="mono soft">Contact</p>
+        <h2 style="margin-top:14px">Have an idea? <em>Let's talk.</em></h2>
+        <p class="lead" style="margin-top:16px">Free chat before every project. I usually reply within a day, in Bahasa Melayu or English.</p>
+      </div>
+      <ul class="ways">
+        <li><span class="mono">Email</span><a href={`mailto:${site.email}`}>{site.email}</a></li>
+        <li><span class="mono">WhatsApp</span><a href={wa('Hi Syafiq, I would like to talk about a project.')} rel="noopener" target="_blank">+60 11-1464 8597</a></li>
+        <li><span class="mono">LinkedIn</span><a href={site.linkedin} rel="noopener" target="_blank">muhammadsyafiq97</a></li>
+        <li><span class="mono">GitHub</span><a href={site.github} rel="noopener" target="_blank">noobster97</a></li>
+        <li><span class="mono">Résumé</span><a href={wa('Hi Syafiq, could you send me your resume?')} rel="noopener" target="_blank">Request my résumé</a></li>
+      </ul>
+    </div>
+    <div class="small mono soft">
+      <span>© {new Date().getFullYear()} {site.name}</span>
+      <span>{site.location}</span>
+      <a href={url()}>SYAFIQ MS-06</a>
+    </div>
+  </div>
+</footer>
+<style>
+  .site-footer { border-top: 1px solid var(--line-strong); padding: clamp(64px, 9vw, 112px) 0 28px; }
+  .block { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: start; }
+  .ways { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-strong); }
+  .ways li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .ways .mono { color: var(--soft); padding-top: 3px; font-size: 10.5px; }
+  .ways a { text-decoration: none; }
+  .ways a:hover { color: var(--accent); text-decoration: underline; }
+  .small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 72px; font-size: 10.5px; }
+  .small a { text-decoration: none; }
+  @media (max-width: 820px) { .block { grid-template-columns: 1fr; } }
+</style>

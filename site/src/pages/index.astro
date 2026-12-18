@@ -1,0 +1,91 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.astro';
+import Instrument from '../components/Instrument.astro';
+import { url, partColor, rm } from '../lib';
+import { fromPrices } from '../data/rates';
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+const parts = await getCollection('parts');
+const lab = (await getCollection('lab')).sort((a, b) => a.data.order - b.data.order);
+const path = await getCollection('experience');
+---
+<Base current="">
+  <Intro eyebrow="Muhammad Syafiq · software engineer · Kedah, Malaysia" level={1}>
+    <Fragment slot="title">Ideas in. Systems <em>out.</em></Fragment>
+    <Fragment slot="lead">I'm Syafiq. I build the business systems, payment integrations and AI-assisted tools that real businesses run on.</Fragment>
+    <div class="links"><a class="primary" href={url('work/')}>See my work</a><a href={url('services/')}>Start a project</a></div>
+  </Intro>
+  <Instrument priority />
+  <div class="wrap" style="margin-top:40px">
+    <div class="row">
+      <div><span class="mono">Building since</span>2019</div>
+      <div><span class="mono">Projects here</span>{projects.length}, from SaaS to booking systems</div>
+      <div><span class="mono">Payments</span>ToyyibPay · Billplz · Stripe · CHIP</div>
+      <div><span class="mono">Languages</span>Bahasa Melayu · English</div>
+    </div>
+  </div>
+
+  <section class="section" style="margin-top:72px" aria-labelledby="core-h">
+    <div class="wrap">
+      <div class="section-head"><p class="mono">01 · Core</p><h2 id="core-h">What I'm <em>made of.</em></h2></div>
+      <table class="register">
+        <thead><tr><th>Part</th><th>Capability</th><th class="hide-sm">Tools</th></tr></thead>
+        <tbody>
+          {parts.map((p) => (
+            <tr><td class="num"><span class="dot" style={`background:${partColor[p.id]}`}></span>{p.id}</td><td><span class="title">{p.data.name}</span>{p.data.summary && <p class="soft" style="font-size:14px;margin-top:4px">{p.data.summary}</p>}</td><td class="hide-sm">{p.data.tools.map((t) => <span class="chip">{t}</span>)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="links" style="margin-top:24px"><a href={url('core/')}>Take it apart</a></p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="work-h">
+    <div class="wrap">
+      <div class="section-head"><p class="mono">02 · Work</p><h2 id="work-h">Things I've <em>built.</em></h2></div>
+      <table class="register">
+        <thead><tr><th>No.</th><th>Project</th><th class="hide-sm">Type</th><th class="hide-sm">Stack</th></tr></thead>
+        <tbody>
+          {projects.map((p) => (
+            <tr><td class="num">{String(p.data.order).padStart(2, '0')}</td><td><a class="title" href={url(`work/${p.id}/`)}>{p.data.title}</a><p class="soft" style="font-size:14px;margin-top:4px">{p.data.summary}</p></td><td class="hide-sm soft">{p.data.kind}</td><td class="hide-sm">{p.data.stack.slice(0, 4).map((t) => <span class="chip">{t}</span>)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="lab-h">
+    <div class="wrap">
+      <div class="section-head"><p class="mono">03 · Lab</p><h2 id="lab-h">How things <em>really</em> work.</h2></div>
+      <div class="row" style="--cols:3">
+        {lab.map((l) => (<div><span class="mono">0{l.data.order} · {l.data.status === 'ready' ? 'Open' : l.data.status === 'building' ? 'In the workshop' : 'Planned'}</span><b style="font-weight:500">{l.data.title}</b><p class="soft" style="margin-top:6px;font-size:14px">{l.data.summary}</p></div>))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="services-h">
+    <div class="wrap">
+      <div class="section-head"><p class="mono">04 · Services · prices in RM</p><h2 id="services-h">Let's build <em>yours.</em></h2></div>
+      <div class="row">{fromPrices.map((c) => (<div><span class="mono">{c.name}</span>from {rm(c.price)}{c.suffix}</div>))}</div>
+      <p class="links" style="margin-top:24px"><a class="primary" href={url('services/')}>See packages and prices</a></p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="path-h">
+    <div class="wrap">
+      <div class="section-head"><p class="mono">05 · Path · 2019 → now</p><h2 id="path-h">How I got <em>here.</em></h2></div>
+      <div class="row" style="--cols:5">{path.map((r) => (<div><span class="mono">{r.data.from}</span>{r.data.role}<br /><span class="soft">{r.data.org}</span></div>))}</div>
+      <p class="links" style="margin-top:24px"><a href={url('path/')}>The full path</a></p>
+    </div>
+  </section>
+
+  <script is:inline>
+    // Old links from the previous site (#/work, #projects, ...) keep working.
+    (function () {
+      var map = { '#/work': 'work/', '#projects': 'work/', '#/rates': 'services/', '#rates': 'services/', '#/about': 'path/', '#about': 'path/', '#experience': 'path/', '#/contact': 'contact/', '#contact': 'contact/' };
+      var to = map[location.hash];
+      if (to) location.replace(document.baseURI.replace(/[^/]*$/, '') + to);
+    })();
+  </script>
+</Base>

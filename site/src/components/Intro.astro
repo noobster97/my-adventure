@@ -1,0 +1,18 @@
+---
+// The centred page opener: eyebrow, headline (with one accented phrase), lead, optional links.
+interface Props { eyebrow: string; level?: 1 | 2 }
+const { eyebrow, level = 1 } = Astro.props;
+const H = level === 1 ? 'h1' : 'h2';
+---
+<section class="intro wrap">
+  <p class="mono soft">{eyebrow}</p>
+  <H class="title"><slot name="title" /></H>
+  <div class="lead"><slot name="lead" /></div>
+  <slot />
+</section>
+<style>
+  .intro { text-align: center; padding-top: clamp(48px, 7vw, 88px); display: grid; justify-items: center; gap: 16px; }
+  .title { max-width: 18ch; }
+  .lead { margin: 2px auto 0; }
+  .intro :global(.links) { justify-content: center; margin-top: 10px; }
+</style>

@@ -1,0 +1,67 @@
+---
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.astro';
+import { rateCard } from '../data/rates';
+import { wa } from '../data/site';
+import { rm } from '../lib';
+const m = rateCard.meta;
+const updated = new Date(m.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const price = (p: { price: number; prefix?: string; suffix?: string; unit?: string }) => `${p.prefix ? p.prefix + ' ' : ''}${rm(p.price)}${p.suffix || p.unit || ''}`;
+---
+<Base title="Services" current="services/" description="Websites, business systems, mobile apps and care plans, with clear prices in RM before we start.">
+  <Intro eyebrow={`04 · Services · prices in RM · updated ${updated}`}>
+    <Fragment slot="title">Let's build <em>yours.</em></Fragment>
+    <Fragment slot="lead">{m.subtitle}</Fragment>
+    <div class="links"><a class="primary" href={wa('Hi Syafiq, I am interested in your services.')} rel="noopener" target="_blank">Chat on WhatsApp</a><a href={`mailto:${m.email}`}>Email me</a></div>
+  </Intro>
+
+  <section class="wrap" style="margin-top:64px" aria-label="How it works">
+    <ol class="row" style="list-style:none;padding:0;margin:0">
+      {m.process.map((s, i) => <li><span class="mono">0{i + 1} · {s.title}</span>{s.text}</li>)}
+    </ol>
+  </section>
+
+  {rateCard.categories.map((c) => (
+    <section class="section cat" aria-labelledby={`c-${c.id}`}>
+      <div class="wrap">
+        <div class="cat-head"><h2 id={`c-${c.id}`} style="font-size:clamp(30px,3.6vw,44px)">{c.name}</h2><p class="soft">{c.blurb}</p></div>
+        <div class="pk">
+          {c.packages.map((p) => (
+            <article class={p.popular ? 'pop' : ''}>
+              <p class="mono soft">{p.bestFor}{p.popular && <span class="tag">Most popular</span>}</p>
+              <h3>{p.name}</h3>
+              <p class="price">{price(p)}</p>
+              <p class="mono soft">{p.timeline}</p>
+              <ul>{p.features.map((f) => <li>{f}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  ))}
+
+  <section class="section" aria-labelledby="addons-h">
+    <div class="wrap">
+      <h2 id="addons-h" style="font-size:clamp(30px,3.6vw,44px);margin-bottom:24px">Add-ons</h2>
+      <table class="register"><tbody>
+        {rateCard.addons.map((a) => <tr><td>{a.name}</td><td style="text-align:right;white-space:nowrap">{rm(a.price)}{a.unit}</td></tr>)}
+      </tbody></table>
+      <div class="row" style="margin-top:48px">{m.perks.map((p) => <div><span class="mono">Good to know</span>{p.text}</div>)}</div>
+      {m.notes.map((n) => <p class="soft" style="margin-top:20px;font-size:14px">{n}</p>)}
+    </div>
+  </section>
+</Base>
+<style>
+  .cat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+  .pk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line-strong); }
+  .pk article { padding: 22px 24px 8px 0; display: grid; gap: 8px; align-content: start; border-right: 1px solid var(--line); padding-left: 0; }
+  .pk article + article { padding-left: 24px; }
+  .pk article:last-child { border-right: 0; }
+  .pk h3 { font-size: 22px; }
+  .price { font-size: 30px; font-weight: 300; letter-spacing: -0.03em; }
+  .pop .price { color: var(--accent); }
+  .tag { margin-left: 8px; padding: 3px 6px; border: 1px solid var(--accent); color: var(--accent); border-radius: 3px; }
+  .pk ul { margin: 6px 0 0; padding-left: 18px; color: var(--soft); font-size: 14.5px; }
+  ol.row > li { padding: 12px 18px 12px 0; font-size: 14.5px; }
+  @media (max-width: 860px) { .pk { grid-template-columns: 1fr; } .pk article, .pk article + article { padding-left: 0; border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 20px; } }
+</style>

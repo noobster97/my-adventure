@@ -1,0 +1,29 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Intro from '../../components/Intro.astro';
+import { url } from '../../lib';
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+---
+<Base title="Work" current="work/" description="Projects by Muhammad Syafiq: SaaS platforms, business systems, booking systems and mobile apps.">
+  <Intro eyebrow={`02 · Work · ${projects.length} projects`}>
+    <Fragment slot="title">Things I've <em>built.</em></Fragment>
+    <Fragment slot="lead">SaaS products, business systems and apps that real people use. Open one to see what it does and how it fits together.</Fragment>
+  </Intro>
+  <section class="wrap" style="margin-top:56px">
+    <table class="register">
+      <thead><tr><th>No.</th><th>Project</th><th class="hide-sm">Type</th><th class="hide-sm">Status</th><th class="hide-sm">Stack</th></tr></thead>
+      <tbody>
+        {projects.map((p) => (
+          <tr>
+            <td class="num">{String(p.data.order).padStart(2, '0')}</td>
+            <td><a class="title" href={url(`work/${p.id}/`)}>{p.data.title}</a><p class="soft" style="font-size:14px;margin-top:4px">{p.data.summary}</p></td>
+            <td class="hide-sm soft">{p.data.kind}<br />{p.data.domain}</td>
+            <td class="hide-sm">{p.data.status === 'live' ? 'Live' : 'Delivered'}</td>
+            <td class="hide-sm">{p.data.stack.map((t) => <span class="chip">{t}</span>)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+</Base>
