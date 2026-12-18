@@ -3,18 +3,40 @@ import { Image } from 'astro:assets';
 import arrival from '../assets/instrument/arrival.webp';
 import core from '../assets/instrument/core.webp';
 // A still of the SYAFIQ MS-06. Phase 2 replaces it with the live 3D instrument; this still stays as the fallback.
-interface Props { view?: 'arrival' | 'core'; priority?: boolean }
-const { view = 'arrival', priority = false } = Astro.props;
+interface Props { view?: 'arrival' | 'core'; priority?: boolean; live?: boolean }
+const { view = 'arrival', priority = false, live = false } = Astro.props;
 const src = view === 'core' ? core : arrival;
 const alt = view === 'core'
   ? 'Exploded view of the SYAFIQ MS-06 instrument: top plate, six module inserts, logic board and base shell'
   : 'The SYAFIQ MS-06, a slim aluminium instrument with a screen, six navigation keys and six coloured modules';
 ---
-<figure class="instrument wrap">
+<figure class="instrument" data-scene={live ? 'ready' : undefined} data-base={import.meta.env.BASE_URL}>
   <Image src={src} alt={alt} widths={[640, 1100, 1600]} sizes="(max-width: 1240px) 92vw, 1100px"
     loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} />
+  {live && <button type="button" class="idea-btn" hidden>Press the idea<span aria-hidden="true"> ●</span></button>}
+  {live && <p class="idea-status visually-hidden" role="status"></p>}
 </figure>
+{live && <script>
+  import { bootScenes } from '../scene/boot';
+  bootScenes();
+  // Keyboard and screen-reader path to the same moment the mouse gets by clicking the idea on the instrument.
+  document.querySelectorAll<HTMLElement>('figure[data-scene]').forEach((fig) => {
+    const btn = fig.querySelector<HTMLButtonElement>('.idea-btn'), status = fig.querySelector('.idea-status');
+    if (!btn) return;
+    new MutationObserver(() => { btn.hidden = fig.dataset.scene !== 'live'; if (fig.dataset.idea === 'sent') { btn.disabled = true; if (status) status.textContent = 'Idea received. Integration, data and intelligence are lighting up.'; } })
+      .observe(fig, { attributes: true, attributeFilter: ['data-scene', 'data-idea'] });
+    btn.addEventListener('click', () => fig.dispatchEvent(new Event('idea')));
+  });
+</script>}
 <style>
-  .instrument { margin: clamp(24px, 4vw, 48px) auto 0; max-width: 1100px; }
-  .instrument :global(img) { width: 100%; }
+  .instrument { position: relative; margin: clamp(24px, 4vw, 48px) auto 0; max-width: 1100px; padding: 0 var(--pad); }
+  .instrument :global(img) { width: 100%; transition: opacity 0.5s ease 0.1s; }
+  .instrument :global(.scene-canvas) { position: absolute; left: var(--pad); top: 0; opacity: 0; transition: opacity 0.6s ease; touch-action: pan-y; }
+  .instrument :global(.scene-canvas.on) { opacity: 1; }
+  .instrument :global(.scene-tip) { position: absolute; z-index: 2; left: var(--pad); top: 0; pointer-events: none; opacity: 0; transition: opacity 0.15s; background: var(--ink); color: var(--bg); padding: 7px 10px; border-radius: 6px; font-size: 13px; white-space: nowrap; display: flex; gap: 8px; align-items: baseline; }
+  .instrument :global(.scene-tip.on) { opacity: 1; }
+  .idea-btn { display: block; margin: 14px auto 0; font: 500 14px var(--font); color: var(--accent); background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0 0 3px; cursor: pointer; }
+  .idea-btn span { color: var(--peach); }
+  .idea-btn:disabled { color: var(--soft); cursor: default; }
+  .instrument :global(.scene-tip span) { font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
 </style>

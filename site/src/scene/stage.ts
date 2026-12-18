@@ -1,0 +1,136 @@
+// Renders the live instrument over its still image. Loaded only when capability.ts says the device can take it.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildInstrument, screenTexture, addTrace, PAL, CELLS, type Instrument } from './instrument';
+import type { Tier } from './capability';
+
+type Target = { label: string; sub?: string; href?: string; action?: 'idea'; obj: THREE.Object3D };
+
+export async function mountStage(figure: HTMLElement, tier: Tier) {
+  const img = figure.querySelector('img') as HTMLImageElement;
+  const base = (figure.dataset.base || '/').replace(/\/?$/, '/');
+  await document.fonts.ready;
+
+  // Renderer and canvas, laid exactly over the still.
+  const canvas = document.createElement('canvas');
+  canvas.className = 'scene-canvas'; canvas.setAttribute('aria-hidden', 'true');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: tier === 'full' ? 'high-performance' : 'low-power' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, tier === 'full' ? 2 : 1.5));
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+
+  // Studio: the page colour is the backdrop; only shadows are rendered on a catcher.
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.02).texture; scene.environmentIntensity = 0.95;
+  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: PAL.shadow, opacity: 0.26 }));
+  catcher.rotation.x = -Math.PI / 2; catcher.receiveShadow = true; scene.add(catcher);
+  // Soft studio light without area-light lookup tables (keeps the download small): a broad key, a cool strip, a warm rim.
+  const key = new THREE.DirectionalLight('#fff3e6', 1.5); key.position.set(-3, 8, 5);
+  const strip = new THREE.DirectionalLight('#ffffff', 0.7); strip.position.set(7, 3.5, 1);
+  const rim = new THREE.DirectionalLight('#ffd9c2', 0.8); rim.position.set(0, 3, -6);
+  const sun = new THREE.DirectionalLight('#fff4e6', 1.1); sun.position.set(-2, 12, 4); sun.castShadow = true;
+  const sm = tier === 'full' ? 2048 : 1024; sun.shadow.mapSize.set(sm, sm); sun.shadow.radius = tier === 'full' ? 22 : 12; sun.shadow.blurSamples = tier === 'full' ? 25 : 12; sun.shadow.bias = -0.0003;
+  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
+  scene.add(key, strip, rim, sun, new THREE.HemisphereLight('#ffffff', PAL.ground, 0.6));
+
+  const I: Instrument = buildInstrument();
+  const REST_Y = -0.22;
+  I.root.rotation.y = REST_Y; scene.add(I.root);
+  I.screen.material.map = screenTexture('boot'); I.screen.material.needsUpdate = true;
+
+  // Camera: exactly the camera the still was rendered with (study frame 1600 x 1000, lens 17°), showing the same
+  // crop window, so the canvas lands pixel-for-pixel on the still and the handover has no jump.
+  const camera = new THREE.PerspectiveCamera(17, 1.6, 0.1, 200);
+  const look = new THREE.Vector3(0, 0, 0.1);
+  camera.position.copy(look).add(new THREE.Vector3(2.6, 6.2, 10.7).multiplyScalar(2.15)); camera.lookAt(look);
+  const CROP = { x: 702 / 3200, y: 550 / 2000, w: (2517 - 702) / 3200, h: (1392 - 550) / 2000 }; // where the still was cut from that frame
+  function fit() {
+    const w = img.clientWidth, h = img.clientHeight; if (!w || !h) return; // the canvas covers the still exactly
+    renderer.setSize(w, h); // also sets the canvas's CSS size, so it covers the still exactly
+    const fullW = w / CROP.w, fullH = h / CROP.h;
+    camera.aspect = fullW / fullH; camera.setViewOffset(fullW, fullH, CROP.x * fullW, CROP.y * fullH, w, h); camera.updateProjectionMatrix();
+    invalidate();
+  }
+
+  // Interaction targets.
+  const targets: Target[] = [];
+  I.keys.forEach((k) => targets.push({ label: k.userData.name, sub: 'key', href: k.userData.href, obj: k }));
+  targets.push({ label: 'Your idea', sub: 'press to start', action: 'idea', obj: I.ball });
+  targets.push({ label: 'Work', sub: 'turn the dial for projects', href: 'work/', obj: I.dial });
+  for (const k of ['integ', 'data', 'exp', 'next']) { const c = CELLS[k]; targets.push({ label: `${c.id} ${c.name}`, sub: k === 'exp' ? 'the lab' : 'part', href: c.href, obj: I.parts[k] }); }
+  const pickables = targets.map((t) => t.obj);
+  const findTarget = (o: THREE.Object3D | null) => { while (o) { const t = targets.find((x) => x.obj === o); if (t) return t; o = o.parent; } return null; };
+
+  const tip = document.createElement('div'); tip.className = 'scene-tip'; tip.setAttribute('aria-hidden', 'true'); figure.appendChild(tip);
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  let hovered: Target | null = null;
+  const tilt = new THREE.Vector2(), tiltGoal = new THREE.Vector2();
+  const fine = matchMedia('(pointer: fine)').matches;
+
+  function pick(e: PointerEvent) {
+    const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(pickables, true)[0];
+    return { t: hit ? findTarget(hit.object) : null, x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function setHover(t: Target | null, x = 0, y = 0) {
+    if (hovered !== t) {
+      if (hovered?.obj.userData.kind === 'key') hovered.obj.position.y = hovered.obj.userData.rest;
+      hovered = t; canvas.style.cursor = t ? 'pointer' : '';
+      if (t?.obj.userData.kind === 'key') t.obj.position.y = t.obj.userData.rest - 0.032;
+      invalidate();
+    }
+    tip.classList.toggle('on', !!t);
+    if (t) { tip.innerHTML = `<b>${t.label}</b>${t.sub ? `<span>${t.sub}</span>` : ''}`; tip.style.transform = `translate(${x + 14}px, ${y + 14}px)`; }
+  }
+  canvas.addEventListener('pointermove', (e) => { const p = pick(e); setHover(p.t, p.x, p.y); });
+  canvas.addEventListener('pointerleave', () => setHover(null));
+  canvas.addEventListener('click', (e) => {
+    const p = pick(e as PointerEvent); if (!p.t) return;
+    if (p.t.action === 'idea') return runIdea();
+    if (p.t.href) location.href = base + p.t.href;
+  });
+  if (fine) addEventListener('pointermove', (e) => { tiltGoal.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); invalidate(); }, { passive: true });
+
+  // The idea sequence: the idea sinks into the well, the screen answers, traces light up module by module.
+  let ideaT = -1; const timers: number[] = [];
+  function runIdea() {
+    if (ideaT >= 0) return; ideaT = performance.now(); figure.dataset.idea = 'sent';
+    const t = targets.find((x) => x.action === 'idea'); if (t) { t.sub = 'received'; if (hovered === t) tip.innerHTML = `<b>${t.label}</b><span>${t.sub}</span>`; }
+    I.screen.material.map = screenTexture('idea'); I.screen.material.needsUpdate = true;
+    const y0 = 0.6, routes: [number, number][][] = [
+      [[0, y0 - 0.5], [0, 0], [0, -0.1]], [[0.1, 0], [0.6, 0], [0.6, -0.6], [0.7, -0.6]], [[0.6, 0], [1.8, 0], [1.8, -0.6], [1.9, -0.6]],
+    ];
+    routes.forEach((r, i) => timers.push(window.setTimeout(() => { addTrace(I, r); invalidate(); }, 500 + i * 450)));
+    invalidate();
+  }
+
+  figure.addEventListener('idea', () => runIdea());
+
+  // Render on demand: only while something is moving.
+  let raf = 0, running = true;
+  function invalidate() { if (!raf && running) raf = requestAnimationFrame(frame); }
+  function frame(now: number) {
+    raf = 0; let moving = false;
+    tilt.lerp(tiltGoal, 0.08); if (tilt.distanceTo(tiltGoal) > 0.0005) moving = true;
+    I.root.rotation.y = REST_Y + tilt.x * 0.12; I.root.rotation.x = tilt.y * 0.05;
+    if (ideaT >= 0) {
+      const k = Math.min(1, (now - ideaT) / 700), e = k * k * (3 - 2 * k);
+      I.ball.position.y = I.ball.userData.rest - 0.11 * e; I.dial.rotation.y = -e * 1.2;
+      if (k < 1) moving = true;
+    }
+    renderer.render(scene, camera);
+    if (moving) invalidate();
+  }
+
+  // Pause when off-screen or hidden; give up cleanly if the GPU context is lost.
+  new IntersectionObserver(([en]) => { running = en.isIntersecting && !document.hidden; if (running) invalidate(); }).observe(figure);
+  document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) invalidate(); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); canvas.remove(); tip.remove(); img.style.opacity = ''; figure.dataset.scene = 'lost'; timers.forEach(clearTimeout); });
+  new ResizeObserver(fit).observe(img);
+
+  figure.appendChild(canvas); fit();
+  renderer.render(scene, camera);
+  // Hand over from the still to the canvas.
+  requestAnimationFrame(() => { canvas.classList.add('on'); img.style.opacity = '0'; figure.dataset.scene = 'live'; });
+}

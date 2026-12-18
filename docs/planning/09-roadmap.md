@@ -11,7 +11,7 @@ your sign-off on screenshots or a preview link before the next phase starts. Eff
 
 ## Phase 1 · Foundation: the site works without any 3D (2–3 sessions)
 
-> **Status (18 Dec 2026): built, awaiting your review.** In `site/`. All 15 pages (home, core, work + 8 project pages, lab, services, path, contact, 404) work as static HTML in the Powder & Peach design, with the instrument as a still image. `npm test` passes on desktop, phone and with JavaScript off, plus an axe accessibility scan with no violations. Home page critical path ≈ 60 KB (HTML + CSS + fonts). Unconfirmed claims are hidden by the content model; `npm run check:content` lists what is still to write. Not yet done in this phase: a preview link (needs a Pages source switch or a preview host; see doc 08), Lighthouse CI in GitHub Actions.
+> **Status (18 Dec 2026): approved by you.** In `site/`. All 15 pages (home, core, work + 8 project pages, lab, services, path, contact, 404) work as static HTML in the Powder & Peach design, with the instrument as a still image. `npm test` passes on desktop, phone and with JavaScript off, plus an axe accessibility scan with no violations. Home page critical path ≈ 60 KB (HTML + CSS + fonts). Unconfirmed claims are hidden by the content model; `npm run check:content` lists what is still to write. Not yet done in this phase: a preview link (needs a Pages source switch or a preview host; see doc 08), Lighthouse CI in GitHub Actions.
 
 - Astro + TypeScript scaffold, `base`/`site` config, GitHub Actions deploy to a preview.
 - Design tokens (both views), type scale, grid, self-hosted fonts.
@@ -23,6 +23,17 @@ your sign-off on screenshots or a preview link before the next phase starts. Eff
 - **Gate:** the full site is usable and good-looking with JS off. Lighthouse ≥ 95 perf, 100 a11y, 100 SEO. You approve the typography and layout.
 
 ## Phase 2 · The ORIGIN part and arrival (3–4 sessions)
+
+> **Status (18 Dec 2026): built, awaiting your review.** The live SYAFIQ MS-06 is on the home page.
+> - Built procedurally in code (no 3D model file), identical to the approved study; the Blender pipeline in doc 06 is not needed for this design.
+> - Loads after first paint, only on capable devices (`src/scene/capability.ts`): full quality on desktops, lighter (smaller shadows, lower resolution) on phones and low-memory devices; still image for reduced motion, Data Saver, no WebGL 2, a failed download or a lost GPU context.
+> - The canvas uses the exact camera and crop the still was rendered from, so the swap from still to live has no visible jump (checked by overlaying both).
+> - Interactions: the instrument tilts slightly with the cursor; keys press down and label themselves on hover and open their page on click; the parts open their Core entry; the idea sinks into its well, the screen answers and traces light up Integration → Data → Intelligence. A real "Press the idea" button gives keyboard and screen-reader users the same moment, with a status message.
+> - Renders only while something moves, and pauses off-screen or in a background tab.
+> - 3D download: 147 KB gzipped (budget 220 KB). The area lights from the study were swapped for directional lights to fit the budget; the look was re-checked.
+> - Tests added: live scene with no console errors, keyboard idea, `?scene=off`, reduced motion, blocked download keeps the still.
+> - Still to do (needs you): try it on your own phone and laptop. Frame rates on real devices cannot be measured in this environment.
+
 - Profiles JSON → Blender script → GLB with named parts and line geometry → optimisation pipeline → stills.
 - Scene: stage, lighting, materials, room, capability tiers, governor, still → canvas handoff.
 - Arrival interactions: cursor/tilt parallax, hover readout, click to Core.

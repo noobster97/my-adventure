@@ -57,6 +57,43 @@ const p = await browser.newPage();
 for (const [hash, to] of [['#/work', 'work/'], ['#/rates', 'services/'], ['#experience', 'path/']]) {
   await p.goto('about:blank'); await p.goto(origin + BASE + hash); await p.waitForURL('**/' + to, { timeout: 3000 }).catch(() => fail(hash, `did not redirect to ${to}`));
 }
+
+// The live instrument: needs software WebGL here, so it runs in its own browser.
+console.log('\nscene');
+const gl = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const sceneState = async (query, opts = {}) => {
+  const ctx = await gl.newContext({ viewport: { width: 1440, height: 900 }, ...opts });
+  const pg = await ctx.newPage(); const errors = [];
+  pg.on('console', (m) => m.type() === 'error' && errors.push(m.text())); pg.on('pageerror', (e) => errors.push(e.message));
+  await pg.goto(origin + BASE + query);
+  await pg.waitForFunction(() => ['live', 'failed', 'lost'].includes(document.querySelector('figure.instrument')?.dataset.scene), null, { timeout: 45000 }).catch(() => {});
+  await pg.waitForTimeout(500);
+  const state = await pg.evaluate(() => ({ scene: document.querySelector('figure.instrument')?.dataset.scene, img: getComputedStyle(document.querySelector('figure.instrument img')).opacity, btn: !document.querySelector('.idea-btn')?.hidden }));
+  return { pg, ctx, state, errors };
+};
+{ const r = await sceneState('?scene=full');
+  if (r.state.scene !== 'live') fail('scene', `expected live, got ${r.state.scene}`);
+  if (r.errors.length) fail('scene', `console: ${r.errors.join(' | ')}`);
+  if (!r.state.btn) fail('scene', 'idea button not shown when live');
+  await r.pg.focus('.idea-btn'); await r.pg.keyboard.press('Enter'); await r.pg.waitForTimeout(300);
+  const sent = await r.pg.evaluate(() => [document.querySelector('figure.instrument').dataset.idea, document.querySelector('.idea-status').textContent]);
+  if (sent[0] !== 'sent' || !sent[1]) fail('scene', 'keyboard idea did not start the sequence');
+  await r.ctx.close(); }
+for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motion', '', { reducedMotion: 'reduce' }]]) {
+  const r = await sceneState(q, opts);
+  if (r.state.scene === 'live' || r.state.img === '0') fail('scene', `${label}: the live scene should not load`);
+  if (r.state.btn) fail('scene', `${label}: idea button should stay hidden`);
+  await r.ctx.close();
+}
+{ // A failed scene download must leave the still image in place.
+  const ctx = await gl.newContext({ viewport: { width: 1440, height: 900 } }); const pg = await ctx.newPage();
+  await pg.route('**/_astro/stage.*.js', (rt) => rt.abort());
+  await pg.goto(origin + BASE + '?scene=full'); await pg.waitForTimeout(3000);
+  const st = await pg.evaluate(() => [document.querySelector('figure.instrument').dataset.scene, getComputedStyle(document.querySelector('figure.instrument img')).opacity]);
+  if (st[0] !== 'failed' || st[1] !== '1') fail('scene', `blocked download should keep the still (got ${st.join(', ')})`);
+  await ctx.close(); }
+await gl.close();
+console.log('  checked live, keyboard, off, reduced motion, failed download');
 await browser.close(); server.close();
 console.log(failures ? `\n${failures} problem(s)` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

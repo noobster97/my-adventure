@@ -9,6 +9,8 @@ export default defineConfig({
   trailingSlash: 'always',
   integrations: [sitemap()],
   vite: {
+    // The 3D scene is a lazy chunk (≈147 KB gzipped), loaded only on capable devices after first paint.
+    build: { chunkSizeWarningLimit: 900 },
     // The rate card lives at the repository root (data/rate-card.json) so prices have one source of truth.
     server: { fs: { allow: ['..'] } },
   },
