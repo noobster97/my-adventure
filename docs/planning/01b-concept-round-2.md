@@ -1,6 +1,6 @@
 # 01b · Concept exploration, round 2
 
-Status: **awaiting your choice.** This document supersedes the "Rendered & Drawn" recommendation in doc 01.
+Status: **superseded by [01c](01c-origin-machine.md).** You said it lost the brief (the reassembling object, the API lab) and the design wasn't good enough.
 
 ## 1. What round 1 taught us (your feedback)
 

@@ -59,7 +59,9 @@ For the **site overall**:
 | D3 | **Equal balance** between employers/tech leads and clients. | Homepage offers two clear paths (hire me as an engineer / work with me on a project) from the first screen. |
 | D4 | **Keep `noobster97.github.io/my-adventure/`.** | Astro `base: '/my-adventure'`; e2e tests run against the deployed URL to catch base-path bugs (R10). No domain cost. |
 
-Still open: D5–D10 below, plus the round-2 concept choice.
+Round 2 (also rejected): you asked for better ideas, reminded me of the reassembling object and the API/backend lab, and asked for better design. Round 3: [01c](01c-origin-machine.md).
+
+Still open: D1 (approve The Origin Machine), D5–D10 below.
 
 ## 5. Decisions that need your approval (original list)
 

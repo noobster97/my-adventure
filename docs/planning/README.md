@@ -1,12 +1,13 @@
 # ORIGIN: Stage 1 planning set
 
-Status: **Stage 1, round 2.** Round 1's "Rendered & Drawn" direction was rejected; three new concepts are in [01b](01b-concept-round-2.md), awaiting your choice. D2–D4 are decided (doc 10 §4). No website code has been written.
+Status: **Stage 1, round 3.** Rounds 1 and 2 were rejected. The current proposal is **The Origin Machine** in [01c](01c-origin-machine.md), awaiting your approval. D2–D4 are decided (doc 10 §4). No website code has been written.
 
 | # | Document | What it decides |
 | --- | --- | --- |
 | 00 | [Project vision](00-project-vision.md) | Goals, audiences, experience principles, success criteria |
 | 01 | [Creative and art direction](01-creative-direction.md) | Round 1 (superseded): the machined-object studies and why they were rejected |
-| 01b | [Concept round 2](01b-concept-round-2.md) | Origin Island, Pasar Malam, Seedbed; recommendation: an island that grows from one idea |
+| 01b | [Concept round 2](01b-concept-round-2.md) | Round 2 (superseded): Origin Island, Pasar Malam, Seedbed |
+| 01c | [Round 3: The Origin Machine](01c-origin-machine.md) | **Current proposal**: six-frame storyboard, reassembly mechanic, design system |
 | 02 | [Experience and interaction](02-experience-design.md) | The visitor journey section by section, transitions, navigation, responsive and accessible behaviour |
 | 03 | [Information architecture](03-information-architecture.md) | Sitemap, URLs, content model, project structure |
 | 04 | [Technical architecture](04-technical-architecture.md) | Framework, rendering, components, 3D, animation, content, state |
@@ -18,6 +19,9 @@ Status: **Stage 1, round 2.** Round 1's "Rendered & Drawn" direction was rejecte
 | 10 | [Risks and open questions](10-risks-and-questions.md) | Risks, missing content, the decisions that need your approval |
 
 ## Design validation
+
+Round 3 (current): [`studies/origin-machine.html`](studies/origin-machine.html) with `?f=arrival|core|work|lab|services|path`, or ← / →.
+
 
 Round 2: [`studies/concept-studies-r2.html`](studies/concept-studies-r2.html) with `?c=1` (Origin Island), `?c=2` (Pasar Malam), `?c=3` (Seedbed).
 
