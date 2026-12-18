@@ -9,6 +9,8 @@ type Target = { label: string; sub?: string; href?: string; action?: 'idea'; obj
 export async function mountStage(figure: HTMLElement, tier: Tier) {
   const img = figure.querySelector('img') as HTMLImageElement;
   const base = (figure.dataset.base || '/').replace(/\/?$/, '/');
+  // Preview builds use file links (work.html); the real site uses folder links (work/).
+  const link = (h: string) => figure.dataset.links === 'file' ? base + h.replace(/^([^#]*?)\/(#|$)/, (_m, p, e) => `${p}.html${e}`) : base + h;
   await document.fonts.ready;
 
   // Renderer and canvas, laid exactly over the still.
@@ -88,7 +90,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   canvas.addEventListener('click', (e) => {
     const p = pick(e as PointerEvent); if (!p.t) return;
     if (p.t.action === 'idea') return runIdea();
-    if (p.t.href) location.href = base + p.t.href;
+    if (p.t.href) location.href = link(p.t.href);
   });
   if (fine) addEventListener('pointermove', (e) => { tiltGoal.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); invalidate(); }, { passive: true });
 

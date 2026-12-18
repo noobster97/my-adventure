@@ -34,3 +34,10 @@ Empty fields (role, problem, decisions…) are simply hidden. `npm run check:con
 
 `.github/workflows/deploy-site.yml` builds `site/` and publishes it to GitHub Pages. It runs only when started by hand
 until launch; at launch switch **Settings → Pages → Source** to **GitHub Actions** and enable the push trigger.
+
+## Private preview
+
+`npm run build:preview` makes `dist-preview/`: the same site with relative links and file pages (`work.html`), for a
+private preview host that serves plain files. The current preview is a private Claude page only Syafiq can open:
+https://claude.ai/artifact/FeXDduG1R2npQyRmT23b15 (updated at each phase gate). Asset files go in `assets/`
+because that host reserves names starting with `_`.

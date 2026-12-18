@@ -8,7 +8,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "check:content": "node scripts/content-report.mjs",
-    "test": "node scripts/smoke.mjs"
+    "test": "node scripts/smoke.mjs",
+    "build:preview": "PREVIEW=1 astro build && node scripts/make-preview.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
