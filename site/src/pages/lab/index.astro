@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Intro from '../../components/Intro.astro';
 import { partColor, url } from '../../lib';
+import Flow from '../../components/home/Flow.astro';
 const lab = (await getCollection('lab')).sort((a, b) => a.data.order - b.data.order);
 const steps = ['Customer clicks Pay', 'Server creates the bill', 'Redirect to the gateway', 'Customer pays', 'Gateway calls back (webhook)', 'Verify the signature', 'Mark the order paid, once'];
 ---
@@ -11,6 +12,7 @@ const steps = ['Customer clicks Pay', 'Server creates the bill', 'Redirect to th
     <Fragment slot="title">How things <em>really</em> work.</Fragment>
     <Fragment slot="lead">Small, honest experiments you can step through and break. Each one says exactly what it is: a simulation, a replay or something running in your browser.</Fragment>
   </Intro>
+  <section class="wrap" style="margin-top:48px;max-width:900px"><Flow /></section>
   <section class="wrap" style="margin-top:56px">
     <table class="register">
       <thead><tr><th>No.</th><th>Experiment</th><th class="hide-sm">Kind</th><th>Status</th></tr></thead>
@@ -25,13 +27,6 @@ const steps = ['Customer clicks Pay', 'Server creates the bill', 'Redirect to th
         ))}
       </tbody>
     </table>
-  </section>
-  <section class="wrap" style="margin-top:72px" aria-labelledby="pay-h">
-    <p class="mono soft">Experiment 01 · <a href={url('lab/payment/')}>open it</a></p>
-    <h2 id="pay-h" style="margin:12px 0 20px;font-size:24px;letter-spacing:-0.02em;font-weight:400">Anatomy of a payment</h2>
-    <ol class="row" style="--cols:7;list-style:none;padding:0;margin:0">
-      {steps.map((s, i) => <li><span class="mono">0{i + 1}</span>{s}</li>)}
-    </ol>
   </section>
 </Base>
 <style>

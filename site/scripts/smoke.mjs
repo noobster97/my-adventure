@@ -28,7 +28,8 @@ const fail = (r, msg) => { failures++; console.log(`  ✗ ${r}: ${msg}`); };
 
 for (const [label, viewport, js] of [['desktop', { width: 1440, height: 900 }, true], ['phone', { width: 390, height: 844 }, true], ['no-js', { width: 1280, height: 800 }, false]]) {
   console.log(`\n${label}`);
-  const ctx = await browser.newContext({ viewport, javaScriptEnabled: js });
+  // The accessibility scan checks settled pages, so reveal animations are switched off for the desktop pass.
+  const ctx = await browser.newContext({ viewport, javaScriptEnabled: js, reducedMotion: label === 'desktop' ? 'reduce' : 'no-preference' });
   for (const r of routes) {
     const page = await ctx.newPage();
     const errors = [], bad = [];

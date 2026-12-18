@@ -1,0 +1,52 @@
+---
+// Flat illustrations of the six controls on the instrument, in the palette. They come alive on hover/focus/in-view.
+interface Props { id: string; size?: number }
+const { id, size = 96 } = Astro.props;
+---
+<svg class={`pi pi-${id}`} viewBox="0 0 96 96" width={size} height={size} aria-hidden="true">
+  <rect x="4" y="4" width="88" height="88" rx="14" fill="#efe9df" />
+  {id === '01' && (<g>
+    <rect x="14" y="14" width="68" height="68" rx="6" fill="#56606b" />
+    {[24, 36, 48, 60, 72].map((y, i) => <path class="trace" d={`M18 ${y} H${40 + i * 6} l6 6 H78`} stroke="#f0ab90" stroke-width="2" fill="none" />)}
+    <rect x="26" y="30" width="20" height="12" rx="2" fill="#1b1b1b" /><rect x="54" y="52" width="16" height="12" rx="2" fill="#1b1b1b" />
+  </g>)}
+  {id === '02' && (<g>
+    {[[34, 34], [62, 34], [34, 62], [62, 62]].map(([x, y], i) => <g class="jack" style={`--d:${i * 0.15}s`}><circle cx={x} cy={y} r="13" fill="#f0ab90" /><circle cx={x} cy={y} r="8.5" fill="none" stroke="#d6d6d6" stroke-width="3" /><circle cx={x} cy={y} r="6" fill="#141414" /></g>)}
+  </g>)}
+  {id === '03' && (<g>
+    {[22, 38, 54, 70].map((y, i) => <rect class="bar" style={`--d:${i * 0.12}s`} x="18" y={y - 5} width="60" height="10" rx="5" fill={i === 1 ? '#f0ab90' : '#7f98c0'} />)}
+    <circle class="led" cx="80" cy="22" r="3.5" fill="#9dd1bb" />
+  </g>)}
+  {id === '04' && (<g>
+    <circle cx="48" cy="48" r="32" fill="none" stroke="#f2d696" stroke-width="3" />
+    <g class="dial"><circle cx="48" cy="48" r="26" fill="#dedcd6" /><circle cx="48" cy="48" r="26" fill="none" stroke="#b9b6ae" stroke-width="3" stroke-dasharray="2 3" /><circle cx="48" cy="48" r="17" fill="#ffcf7a" /><rect x="46.5" y="24" width="3" height="10" rx="1.5" fill="#1b1b1b" /></g>
+  </g>)}
+  {id === '05' && (<g>
+    {[34, 62].map((x, i) => <g><rect x={x - 2} y="16" width="4" height="64" rx="2" fill="#1b1b1b" /><rect class="fader" style={`--d:${i * 0.2}s;--y:${i ? -16 : 14}px`} x={x - 10} y="42" width="20" height="12" rx="4" fill="#9dd1bb" /></g>)}
+  </g>)}
+  {id === '06' && (<g>
+    <circle cx="48" cy="48" r="28" fill="#c4b6e6" /><circle cx="48" cy="48" r="19" fill="#141414" />
+    <circle cx="48" cy="48" r="15" fill="url(#lens)" /><circle class="glint" cx="42" cy="42" r="4" fill="#fff" opacity=".8" />
+    <defs><radialGradient id="lens"><stop offset="0" stop-color="#4a4a52" /><stop offset="1" stop-color="#111" /></radialGradient></defs>
+  </g>)}
+</svg>
+<style>
+  .pi { display: block; overflow: visible; }
+  .pi * { transform-box: fill-box; transform-origin: center; }
+  @media (prefers-reduced-motion: no-preference) {
+    .pi .trace { stroke-dasharray: 90; stroke-dashoffset: 90; transition: stroke-dashoffset 0.9s ease; }
+    :global(.live) > .pi .trace, :global(.live) .pi .trace { stroke-dashoffset: 0; }
+    .pi .jack { transition: transform 0.35s cubic-bezier(.3, 1.6, .5, 1) var(--d); }
+    :global(.live) .pi .jack { transform: scale(1.12); }
+    .pi .bar { transform-origin: left center; transition: transform 0.5s ease var(--d); }
+    :global(.live) .pi .bar { transform: scaleX(0.55); }
+    .pi .led { animation: blink 1.4s steps(2) infinite; }
+    .pi .dial { transition: transform 0.9s cubic-bezier(.2, .9, .3, 1.2); }
+    :global(.live) .pi .dial { transform: rotate(140deg); }
+    .pi .fader { transition: transform 0.6s cubic-bezier(.3, 1.4, .5, 1) var(--d); }
+    :global(.live) .pi .fader { transform: translateY(var(--y)); }
+    .pi .glint { transition: transform 0.6s ease; }
+    :global(.live) .pi .glint { transform: translate(10px, 10px); }
+  }
+  @keyframes blink { 50% { opacity: 0.2; } }
+</style>

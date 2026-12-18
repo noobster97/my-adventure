@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 import Intro from '../components/Intro.astro';
 import Instrument from '../components/Instrument.astro';
 import { url, partColor } from '../lib';
+import PartIcon from '../components/PartIcon.astro';
 const parts = await getCollection('parts');
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const lab = await getCollection('lab');
@@ -26,6 +27,7 @@ const where: Record<string, string> = { '01': 'The logic board', '02': 'The jack
         const labs = lab.filter((x) => x.data.parts.includes(p.id));
         return (
           <li id={`part-${p.id}`} data-part={p.id} tabindex="-1">
+            <PartIcon id={p.id} size={72} />
             <p class="mono soft"><span class="dot" style={`background:${partColor[p.id]}`}></span>Part {p.id} · {where[p.id]}</p>
             <h2>{p.data.name}</h2>
             {p.data.summary && <p class="soft sum">{p.data.summary}</p>}
@@ -49,7 +51,7 @@ const where: Record<string, string> = { '01': 'The logic board', '02': 'The jack
     if (fig) {
       const send = (type: string, detail: unknown) => fig.dispatchEvent(new CustomEvent(type, { detail }));
       let current = '';
-      const activate = (id: string) => { if (id === current) return; current = id; items.forEach((li) => li.classList.toggle('on', li.dataset.part === id)); send('part', id); };
+      const activate = (id: string) => { if (id === current) return; current = id; items.forEach((li) => { const on = li.dataset.part === id; li.classList.toggle('on', on); li.classList.toggle('live', on); }); send('part', id); };
       const io = new IntersectionObserver((entries) => { for (const en of entries) if (en.isIntersecting) activate((en.target as HTMLElement).dataset.part!); }, { rootMargin: '-45% 0px -50% 0px' });
       items.forEach((li) => { io.observe(li); li.addEventListener('pointerenter', () => activate(li.dataset.part!)); li.addEventListener('focusin', () => activate(li.dataset.part!)); });
       let together = false;
@@ -68,6 +70,7 @@ const where: Record<string, string> = { '01': 'The logic board', '02': 'The jack
   .parts li::before { content: ''; position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--peach); transition: width 0.4s ease; }
   .parts li.on::before { width: 96px; }
   .parts li:not(.on) h2 { color: var(--soft); }
+  .parts li :global(.pi) { margin-bottom: 14px; }
   .parts li h2 { font-size: clamp(30px, 3.4vw, 42px); margin: 10px 0 12px; }
   .parts li .sum { max-width: 44ch; }
   .tools { margin-top: 14px; }

@@ -43,6 +43,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
 
   // Project view (Work pages): the screen shows the real product and the parts the project uses are outlined and
   // joined by a lit trace along the gutters. Everything comes from the project's content file.
+  let projectRoute: [number, number][] | null = null;
   const used = (figure.dataset.parts || '').split(',').filter(Boolean);
   if (used.length) {
     const CELL_OF: Record<string, string> = { '02': 'integ', '03': 'data', '04': 'intel', '05': 'exp', '06': 'next' };
@@ -53,7 +54,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     }
     // Bus along the middle gutter (z = 0) from the keys and screen (01, where every project starts) to the furthest part.
     const far = Math.max(-0.6, ...cells.map((c) => c.x));
-    if (cells.length) addTrace(I, [[-0.6, -0.1], [-0.6, 0], [far, 0]]);
+    if (cells.length) { addTrace(I, [[-0.6, -0.1], [-0.6, 0], [far, 0]]); const last = cells.reduce((a, b) => (b.x > a.x ? b : a)); projectRoute = [[-0.6, -0.1], [-0.6, 0], [far, 0], [last.x, last.z < 0 ? -0.1 : 0.1]]; }
     for (const c of cells) addTrace(I, [[c.x, 0], [c.x, c.z < 0 ? -0.1 : 0.1]]);
   }
   if (figure.dataset.screen) {
@@ -163,6 +164,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
       [[0, y0 - 0.5], [0, 0], [0, -0.1]], [[0.1, 0], [0.6, 0], [0.6, -0.6], [0.7, -0.6]], [[0.6, 0], [1.8, 0], [1.8, -0.6], [1.9, -0.6]],
     ];
     routes.forEach((r, i) => timers.push(window.setTimeout(() => { addTrace(I, r); invalidate(); }, 500 + i * 450)));
+    timers.push(window.setTimeout(() => setPulse([[0, 0.1], [0, 0], [1.8, 0], [1.8, -0.1]]), 500 + routes.length * 450));
     invalidate();
   }
 
@@ -177,7 +179,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   });
   // Lit traces from the page: a list of routes of grid points; replaces the previous ones.
   figure.addEventListener('traces', (e) => {
-    I.traces.clear(); for (const r of (e as CustomEvent).detail as [number, number][][]) addTrace(I, r); invalidate();
+    const routes = (e as CustomEvent).detail as [number, number][][]; I.traces.clear(); for (const r of routes) addTrace(I, r); setPulse(routes[0] || null);
   });
   // Path page: which parts were installed by the selected year. Controls of the others sink into their insert and
   // disappear (never above it), leaving blank covers.
@@ -187,6 +189,27 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   figure.addEventListener('install', (e) => { const on = new Set((e as CustomEvent).detail as string[]); for (const id in install) install[id].goal = on.has(id) ? 1 : 0; invalidate(); });
   function applyInstall() {
     for (const id in install) { const s = install[id]; for (const k of s.kids) { k.o.visible = s.now > 0.5; k.o.position.y = k.y - (1 - s.now) * 0.25; } }
+  }
+
+  // A light pulse that travels along a route of grid points (project pages, lab steps). Off under reduced motion.
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pulse = { pts: [] as THREE.Vector3[], lens: [] as number[], total: 0, t: 0, last: 0 };
+  const pulseMesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 14), new THREE.MeshBasicMaterial({ color: '#fff1e6' }));
+  const pulseHalo = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), new THREE.MeshBasicMaterial({ color: PAL.c.orange, transparent: true, opacity: 0.45, depthWrite: false }));
+  pulseMesh.add(pulseHalo); pulseMesh.visible = false; I.layers.plate.add(pulseMesh);
+  function setPulse(route: [number, number][] | null) {
+    pulse.pts = (route || []).map(([x, z]) => new THREE.Vector3(x, TOP + 0.03, z)); pulse.lens = []; pulse.total = 0;
+    for (let k = 1; k < pulse.pts.length; k++) { const l = pulse.pts[k].distanceTo(pulse.pts[k - 1]); pulse.lens.push(l); pulse.total += l; }
+    pulse.t = 0; pulseMesh.visible = !reduceMotion && pulse.total > 0; invalidate();
+  }
+  function stepPulse(now: number) {
+    if (!pulseMesh.visible) return false;
+    const dt = Math.min(0.05, (now - (pulse.last || now)) / 1000); pulse.last = now;
+    pulse.t = (pulse.t + dt * 1.6) % (pulse.total + 0.8); // short rest at the end of each run
+    let d = Math.min(pulse.t, pulse.total), k = 0; while (k < pulse.lens.length - 1 && d > pulse.lens[k]) { d -= pulse.lens[k]; k++; }
+    pulseMesh.position.copy(pulse.pts[k]).lerp(pulse.pts[k + 1], pulse.lens[k] ? Math.min(1, d / pulse.lens[k]) : 0);
+    pulseHalo.scale.setScalar(1 + 0.25 * Math.sin(now / 120));
+    return true;
   }
 
   // Render on demand: only while something is moving.
@@ -203,6 +226,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     applyExplode();
     for (const id in install) { const s = install[id]; s.now += (s.goal - s.now) * 0.25; if (Math.abs(s.goal - s.now) > 0.003) moving = true; else s.now = s.goal; }
     applyInstall();
+    if (stepPulse(now)) moving = true;
     if (ideaT >= 0) {
       const k = Math.min(1, (now - ideaT) / 700), e = k * k * (3 - 2 * k);
       I.ball.position.y = I.ball.userData.rest - 0.11 * e; I.dial.rotation.y = -e * 1.2;
@@ -218,6 +242,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); canvas.remove(); tip.remove(); img.style.opacity = ''; figure.dataset.scene = 'lost'; timers.forEach(clearTimeout); });
   new ResizeObserver(fit).observe(img);
 
+  if (projectRoute) setPulse(projectRoute);
   figure.appendChild(canvas); fit();
   renderer.render(scene, camera);
   // Hand over from the still to the canvas.
