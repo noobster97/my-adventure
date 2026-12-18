@@ -42,12 +42,14 @@ your sign-off on screenshots or a preview link before the next phase starts. Eff
 
 ## Phase 3 · Core: assembly, explode, view switch (2–3 sessions)
 
-> **Status (18 Dec 2026): built, awaiting your review.** The Core page pins the live instrument (exploded, matching its still) beside the six parts. Reading a part selects it: the top plate fades to a ghost, the part lifts in place and its slot glows peach; the list marks it with a peach line. "Put it back together" / "Take it apart" toggles the assembly (keyboard accessible, `aria-pressed`). Clearances were worked out so no part ever touches another layer. Scroll position is read with an IntersectionObserver instead of GSAP (no extra dependency; GSAP stays available if a later phase needs scrubbed timelines). The rendered → drawn view switch from round 1 no longer applies to the approved design. Reduced motion and no-WebGL keep the exploded still and the full list. Tests: live Core scene without errors, scrolling selects a part, keyboard toggle.
+> **Status (18 Dec 2026): approved by you.** The Core page pins the live instrument (exploded, matching its still) beside the six parts. Reading a part selects it: the top plate fades to a ghost, the part lifts in place and its slot glows peach; the list marks it with a peach line. "Put it back together" / "Take it apart" toggles the assembly (keyboard accessible, `aria-pressed`). Clearances were worked out so no part ever touches another layer. Scroll position is read with an IntersectionObserver instead of GSAP (no extra dependency; GSAP stays available if a later phase needs scrubbed timelines). The rendered → drawn view switch from round 1 no longer applies to the approved design. Reduced motion and no-WebGL keep the exploded still and the full list. Tests: live Core scene without errors, scrolling selects a part, keyboard toggle.
 - GSAP master timeline, pinning, part stepping, DOM labels with leader lines, the rendered → drawn shader transition, BOM end state.
 - Reduced-motion and mobile variants.
 - **Gate:** the sequence is smooth at 60 fps on desktop and passes the reduced-motion and keyboard tests; you approve the transition.
 
 ## Phase 4 · Work (2–3 sessions, plus content)
+
+> **Status (18 Dec 2026): structure built; waiting on your project content.** Each project page shows the live instrument reconfigured for that project: the screen shows the real product (first screenshot), the parts it uses are outlined in peach and joined by a lit trace, with a caption naming them. Pages cross-fade with native view transitions where supported (none under reduced motion). The case-study sections (role, problem, how it works, decisions, results) are built and appear automatically as soon as the content file has them; unconfirmed results stay hidden. Test added for a project page. **Blocked on content** for the flagship case studies (doc 10 §3).
 - Register with specimen previews; sheet layout; DecisionLog; interactive architecture diagrams (play one request).
 - Write 3 flagship sheets with you; the rest as short register entries.
 - View Transitions between register and sheet.

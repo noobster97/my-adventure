@@ -13,7 +13,7 @@ const toFile = (p) => { const [path, hash = ''] = p.split('#'); let f = path.rep
 for (const f of files) {
   if (f.endsWith('.html')) {
     let s = await readFile(f, 'utf8');
-    s = s.replace(/(href|src|action)="(\/[^"]*)"/g, (_m, a, p) => `${a}="${rel(f, toFile(p))}"`);
+    s = s.replace(/(href|src|action|data-screen)="(\/[^"]*)"/g, (_m, a, p) => `${a}="${rel(f, toFile(p))}"`);
     s = s.replace(/srcset="([^"]+)"/g, (_m, set) => `srcset="${set.split(',').map((x) => { const [u, w] = x.trim().split(/\s+/); return `${u.startsWith('/') ? rel(f, toFile(u)) : u} ${w ?? ''}`.trim(); }).join(', ')}"`);
     s = s.replace(/data-base="\/"/g, `data-base="${posix.dirname(relative(ROOT, f)) === '.' ? './' : '../'.repeat(relative(ROOT, f).split('/').length - 1)}" data-links="file"`);
     s = s.replace(/import\("\/assets\//g, `import("${rel(f, 'assets/')}/`).replace(/from"\/assets\//g, `from"${rel(f, 'assets/')}/`);

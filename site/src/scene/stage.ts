@@ -1,7 +1,7 @@
 // Renders the live instrument over its still image. Loaded only when capability.ts says the device can take it.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildInstrument, screenTexture, addTrace, PAL, CELLS, W, D, TOP, type Instrument } from './instrument';
+import { buildInstrument, screenTexture, productTexture, addTrace, PAL, CELLS, W, D, TOP, type Instrument } from './instrument';
 import type { Tier } from './capability';
 
 type Target = { label: string; sub?: string; href?: string; action?: 'idea'; obj: THREE.Object3D };
@@ -40,6 +40,26 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   const REST_Y = -0.22;
   I.root.rotation.y = REST_Y; scene.add(I.root);
   I.screen.material.map = screenTexture('boot'); I.screen.material.needsUpdate = true;
+
+  // Project view (Work pages): the screen shows the real product and the parts the project uses are outlined and
+  // joined by a lit trace along the gutters. Everything comes from the project's content file.
+  const used = (figure.dataset.parts || '').split(',').filter(Boolean);
+  if (used.length) {
+    const CELL_OF: Record<string, string> = { '02': 'integ', '03': 'data', '04': 'intel', '05': 'exp', '06': 'next' };
+    const cells = used.map((id) => CELL_OF[id]).filter(Boolean).map((k) => CELLS[k]);
+    for (const c of cells) {
+      const x0 = c.x - c.w / 2 - 0.05, x1 = c.x + c.w / 2 + 0.05, z0 = c.z - c.d / 2 - 0.05, z1 = c.z + c.d / 2 + 0.05;
+      addTrace(I, [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]);
+    }
+    // Bus along the middle gutter (z = 0) from the keys and screen (01, where every project starts) to the furthest part.
+    const far = Math.max(-0.6, ...cells.map((c) => c.x));
+    if (cells.length) addTrace(I, [[-0.6, -0.1], [-0.6, 0], [far, 0]]);
+    for (const c of cells) addTrace(I, [[c.x, 0], [c.x, c.z < 0 ? -0.1 : 0.1]]);
+  }
+  if (figure.dataset.screen) {
+    const pic = new Image(); pic.decoding = 'async'; pic.src = figure.dataset.screen;
+    pic.decode().then(() => { I.screen.material.map = productTexture(pic, figure.dataset.title || '', figure.dataset.index || '', figure.dataset.status || ''); I.screen.material.needsUpdate = true; invalidate(); }).catch(() => {});
+  }
 
   // Camera: exactly the camera the still was rendered with (study frame 1600 x 1000, lens 17°), showing the same
   // crop window, so the canvas lands pixel-for-pixel on the still and the handover has no jump.

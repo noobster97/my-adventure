@@ -101,8 +101,15 @@ for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motio
   await r.pg.focus('.assemble'); await r.pg.keyboard.press('Enter');
   if ((await r.pg.getAttribute('.assemble', 'aria-pressed')) !== 'true') fail('core scene', 'assemble button did not toggle');
   await r.ctx.close(); }
+{ // A project page: the instrument goes live and shows the project's parts.
+  const r = await sceneState('work/maispend/?scene=full');
+  if (r.state.scene !== 'live') fail('project scene', `expected live, got ${r.state.scene}`);
+  if (r.errors.length) fail('project scene', `console: ${r.errors.join(' | ')}`);
+  const parts = await r.pg.getAttribute('figure.instrument', 'data-parts');
+  if (parts !== '01,02,03,04') fail('project scene', `unexpected parts ${parts}`);
+  await r.ctx.close(); }
 await gl.close();
-console.log('  checked live, keyboard, off, reduced motion, failed download, core');
+console.log('  checked live, keyboard, off, reduced motion, failed download, core, project');
 await browser.close(); server.close();
 console.log(failures ? `\n${failures} problem(s)` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

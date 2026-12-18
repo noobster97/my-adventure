@@ -169,3 +169,16 @@ export function screenTexture(mode: 'boot' | 'idea') {
     }
   });
 }
+
+/** The screen showing a real product screenshot, with a status line. */
+export function productTexture(img: HTMLImageElement, title: string, index: string, status: string) {
+  return texCanvas(2040, 860, (g, w, h) => {
+    g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
+    const top = 96, pad = 40, bw = w - pad * 2, bh = h - top - pad;
+    const r = Math.max(bw / img.naturalWidth, bh / img.naturalHeight);
+    g.save(); g.beginPath(); g.rect(pad, top, bw, bh); g.clip();
+    g.drawImage(img, pad + (bw - img.naturalWidth * r) / 2, top, img.naturalWidth * r, img.naturalHeight * r); g.restore();
+    g.font = `500 38px ${MONO}`; g.fillStyle = '#efede8'; g.fillText(`${index}  ${title.toUpperCase()}`, pad, 64);
+    g.fillStyle = status === 'live' ? PAL.c.mint : '#8b8984'; g.textAlign = 'right'; g.fillText(status === 'live' ? 'LIVE' : 'DELIVERED', w - pad, 64);
+  });
+}
