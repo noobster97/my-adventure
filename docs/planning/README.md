@@ -1,11 +1,12 @@
 # ORIGIN: Stage 1 planning set
 
-Status: **Stage 1 (discovery and planning) is complete. The plan waits for approval.** No website code has been written.
+Status: **Stage 1, round 2.** Round 1's "Rendered & Drawn" direction was rejected; three new concepts are in [01b](01b-concept-round-2.md), awaiting your choice. D2–D4 are decided (doc 10 §4). No website code has been written.
 
 | # | Document | What it decides |
 | --- | --- | --- |
 | 00 | [Project vision](00-project-vision.md) | Goals, audiences, experience principles, success criteria |
-| 01 | [Creative and art direction](01-creative-direction.md) | The concept, the three studies, the recommended direction, type, colour, light, rules |
+| 01 | [Creative and art direction](01-creative-direction.md) | Round 1 (superseded): the machined-object studies and why they were rejected |
+| 01b | [Concept round 2](01b-concept-round-2.md) | Origin Island, Pasar Malam, Seedbed; recommendation: an island that grows from one idea |
 | 02 | [Experience and interaction](02-experience-design.md) | The visitor journey section by section, transitions, navigation, responsive and accessible behaviour |
 | 03 | [Information architecture](03-information-architecture.md) | Sitemap, URLs, content model, project structure |
 | 04 | [Technical architecture](04-technical-architecture.md) | Framework, rendering, components, 3D, animation, content, state |
@@ -17,6 +18,10 @@ Status: **Stage 1 (discovery and planning) is complete. The plan waits for appro
 | 10 | [Risks and open questions](10-risks-and-questions.md) | Risks, missing content, the decisions that need your approval |
 
 ## Design validation
+
+Round 2: [`studies/concept-studies-r2.html`](studies/concept-studies-r2.html) with `?c=1` (Origin Island), `?c=2` (Pasar Malam), `?c=3` (Seedbed).
+
+Round 1 (superseded):
 
 [`studies/direction-studies.html`](studies/direction-studies.html) is a working Three.js study of the arrival scene in three directions,
 all built on the same six-part object. Open it in a browser (it loads Three.js from jsDelivr):

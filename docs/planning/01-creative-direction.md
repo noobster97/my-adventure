@@ -1,5 +1,7 @@
 # 01 · Creative direction and art direction
 
+> **Superseded (round 1).** You rejected this direction: the object felt generic, cold and not ambitious enough, and the drawing metaphor didn't fit. See [01b](01b-concept-round-2.md) for round 2. Kept for the record.
+
 ## 1. The concept: one part, fully documented
 
 ORIGIN is a **precision-machined object**, a small assembly of six turned and cut parts on one shared axis, sitting in an

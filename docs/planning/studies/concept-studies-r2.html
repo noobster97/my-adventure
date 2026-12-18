@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORIGIN · Round 2 concept studies (Stage 1, not the website)</title>
+<!--
+  Stage 1 design study, round 2. NOT production code.
+    ?c=1  Origin Island   explorable world, Kedah-inspired landscape, each place is a section
+    ?c=2  Pasar Malam     a night-market lane, each stall is a section (work, lab, services...)
+    ?c=3  Seedbed         a living system: an idea-seed grows into everything built since 2019
+  Keys: 1 / 2 / 3 switch concept. Move the cursor to look around.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f4a259; --ink:#1d1a2f; --dim:rgba(29,26,47,.65); --accent:#1d1a2f; --chip:#fff6e6; }
+  html[data-c="2"] { --bg:#1e1a4d; --ink:#fff3dc; --dim:rgba(255,243,220,.7); --accent:#ffd23f; --chip:#ffd23f; }
+  html[data-c="3"] { --bg:#f3ebdd; --ink:#22223b; --dim:rgba(34,34,59,.62); --accent:#ff4f9a; --chip:#22223b; }
+  * { box-sizing:border-box; margin:0; }
+  html,body { height:100%; background:var(--bg); color:var(--ink); overflow:hidden; font-family:"Inter Tight",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  canvas { position:fixed; inset:0; display:block; }
+  .ui { position:fixed; inset:0; pointer-events:none; }
+  .mono { font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
+  header { position:absolute; top:26px; left:40px; right:40px; display:flex; justify-content:space-between; align-items:center; }
+  .brand { font-family:"Bricolage Grotesque"; font-weight:800; font-size:22px; letter-spacing:-.02em; }
+  .brand span { color:var(--accent); }
+  html[data-c="1"] .brand span { color:#fff6e6; }
+  nav { display:flex; gap:8px; }
+  nav a { font-family:"Inter Tight"; font-weight:600; font-size:14px; padding:8px 14px; border-radius:10px; color:var(--ink); text-decoration:none; }
+  nav a.cta { background:var(--chip); color:var(--bg); }
+  html[data-c="1"] nav a.cta { color:var(--ink); }
+  .hero { position:absolute; left:40px; bottom:56px; max-width:600px; }
+  .hero h1 { font-family:"Bricolage Grotesque"; font-weight:800; font-size:clamp(48px,6.6vw,104px); line-height:.9; letter-spacing:-.045em; }
+  .hero h1 em { font-style:normal; color:var(--accent); }
+  html[data-c="1"] .hero h1 em { color:#fff6e6; }
+  .hero p { margin-top:18px; font-size:18px; line-height:1.45; max-width:34ch; }
+  .paths { margin-top:22px; display:flex; gap:10px; pointer-events:auto; }
+  .paths a { font-weight:600; font-size:15px; padding:12px 16px; border-radius:12px; border:2px solid var(--ink); color:var(--ink); text-decoration:none; }
+  .paths a:first-child { background:var(--ink); color:var(--bg); }
+  .tag { position:absolute; right:40px; bottom:56px; color:var(--dim); text-align:right; line-height:1.8; }
+  .label { position:absolute; left:0; top:0; white-space:nowrap; pointer-events:none; }
+  .label .pin { font-family:"Inter Tight"; font-weight:600; font-size:13px; padding:6px 10px; border-radius:9px; background:var(--chip); color:var(--bg); display:inline-flex; gap:8px; align-items:center; transform:translate(-50%,-130%); box-shadow:0 2px 0 rgba(0,0,0,.18); }
+  html[data-c="1"] .label .pin { color:var(--ink); }
+  html[data-c="3"] .label .pin { background:transparent; color:var(--ink); box-shadow:none; padding:0; font-size:12px; transform:translate(12px,-50%); }
+  .label .pin small { font-family:"JetBrains Mono"; font-size:10px; opacity:.7; }
+  .grain { position:fixed; inset:0; pointer-events:none; opacity:0; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.55'/></svg>"); }
+  html[data-c="3"] .grain { opacity:.16; }
+  html[data-c="2"] .ui::before { content:''; position:absolute; left:0; bottom:0; width:62vw; height:70vh; background:radial-gradient(ellipse at 0% 100%, rgba(18,15,51,.92) 0%, rgba(18,15,51,.75) 40%, rgba(18,15,51,0) 70%); }
+  @media (max-width:760px){ nav a:not(.cta){display:none} header,.hero{left:20px;right:20px} .tag{display:none} .hero{bottom:28px} .paths a{font-size:14px;padding:10px 12px} }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div class="grain"></div>
+<div class="ui">
+  <header>
+    <div class="brand">origin<span>.</span></div>
+    <nav><a>Work</a><a>Lab</a><a>Services</a><a>Path</a><a class="cta">Contact</a></nav>
+  </header>
+  <div class="hero">
+    <h1>Everything begins with an <em>idea.</em></h1>
+    <p>I'm Syafiq, a software engineer in Kedah, Malaysia. I build what comes next: business systems, apps and AI tools.</p>
+    <div class="paths"><a>Hire me as an engineer</a><a>Start a project</a></div>
+  </div>
+  <div class="tag mono" id="tag"></div>
+  <div id="labels"></div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const params = new URLSearchParams(location.search);
+const C = ['1','2','3'].includes(params.get('c')) ? params.get('c') : '1';
+document.documentElement.dataset.c = C;
+document.getElementById('tag').innerHTML = {
+  '1': 'Concept 1 · Origin Island<br>an explorable world',
+  '2': 'Concept 2 · Pasar Malam<br>a night market of things I built',
+  '3': 'Concept 3 · Seedbed<br>a living system that grows',
+}[C];
+addEventListener('keydown', (e) => { if ('123'.includes(e.key)) { params.set('c', e.key); location.search = params; } });
+
+await document.fonts.load('800 64px "Bricolage Grotesque"').catch(() => {});
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const BG = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+scene.background = BG;
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+const pins = []; // { obj|pos, html }
+const mouse = new THREE.Vector2();
+addEventListener('pointermove', (e) => mouse.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let tick = () => {};
+let camBase = new THREE.Vector3(), camLook = new THREE.Vector3(), sway = 1;
+const rand = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const col = (h) => new THREE.Color(h);
+
+/* =================== Concept 1 · Origin Island =================== */
+if (C === '1') {
+  scene.fog = new THREE.Fog(BG, 18, 40);
+  const R = 6;
+  const river = (x, z) => Math.exp(-((z - Math.sin(x * 0.8) * 1.1 - 0.6) ** 2) / 0.18);
+  const height = (x, z) => {
+    const r = Math.hypot(x, z);
+    const mask = THREE.MathUtils.smoothstep(R - r, 0, 1.6);
+    let h = 0.62 + Math.sin(x * 0.9 + 1.3) * Math.cos(z * 0.7) * 0.25 + Math.sin(x * 2.1 - z * 1.7) * 0.08 + Math.sin(x * 0.3 + z * 0.5) * 0.15;
+    h += 3.0 * Math.exp(-((x + 2.6) ** 2 + (z + 1.6) ** 2) / 2.6);       // the mountain (a nod to Gunung Jerai)
+    if (x > -0.5 && h < 0.9) h = Math.floor(h * 7) / 7;                   // paddy terraces on the east side
+    h -= 0.55 * river(x, z) * (x > -1.5 ? 1 : 0);
+    return Math.max(h, river(x, z) > 0.4 && x > -1.5 ? -0.1 : 0.12) * mask;
+  };
+  // Polar terrain grid with flat-shaded vertex colours.
+  const rings = 70, segs = 180, pos = [], colors = [];
+  const pt = (i, j) => { const r = (i / rings) * R, a = (j / segs) * Math.PI * 2; const x = Math.cos(a) * r, z = Math.sin(a) * r; return [x, height(x, z), z]; };
+  const paint = (x, y, z) => {
+    if (y < 0.06) return col('#e9c46a');
+    if (y > 2.2) return col('#fff1d6');
+    if (y > 1.1) return col('#c8553d');
+    if (x > -0.5 && y < 0.9) return col(Math.floor(y * 7) % 2 ? '#8cc63f' : '#6fae2e');
+    return col('#2e7d4f');
+  };
+  for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) {
+    const a = pt(i, j), b = pt(i + 1, j), c = pt(i + 1, j + 1), d = pt(i, j + 1);
+    for (const tri of [[a, c, b], [a, d, c]]) {
+      const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cy = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, cz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3;
+      const k = paint(cx, cy, cz);
+      tri.forEach((p) => { pos.push(...p); colors.push(k.r, k.g, k.b); });
+    }
+  }
+  const tg = new THREE.BufferGeometry();
+  tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  tg.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  tg.computeVertexNormals();
+  const island = new THREE.Group(); scene.add(island);
+  island.add(new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+  // The underside: a floating rock, strata in warm earth tones.
+  const under = new THREE.ConeGeometry(R, 4.2, 48, 6, true); under.rotateX(Math.PI); under.translate(0, -2.1, 0);
+  const up = under.attributes.position; for (let i = 0; i < up.count; i++) { const y = up.getY(i); const s = 1 + (rand() - 0.5) * 0.12 * (y < -0.1 ? 1 : 0); up.setX(i, up.getX(i) * s); up.setZ(i, up.getZ(i) * s); }
+  under.computeVertexNormals();
+  island.add(new THREE.Mesh(under, new THREE.MeshLambertMaterial({ color: '#9c4a2f', flatShading: true, side: THREE.DoubleSide })));
+  const water = new THREE.Mesh(new THREE.CircleGeometry(R - 0.05, 96), new THREE.MeshLambertMaterial({ color: '#2b59c3' }));
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.0; island.add(water);
+
+  const on = (x, z, o = 0) => new THREE.Vector3(x, Math.max(height(x, z), 0.03) + o, z);
+  const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+  // Work: a little town, one building per project.
+  const roofs = ['#e63946', '#2b59c3', '#ffd23f', '#e76f51', '#7b2cbf', '#2a9d8f'];
+  [[2.4, 1.6], [3.0, 2.3], [2.0, 2.6], [3.4, 1.3], [2.7, 3.1], [1.6, 1.9]].forEach(([x, z], i) => {
+    const h = 0.35 + rand() * 0.55, b = new THREE.Mesh(new THREE.BoxGeometry(0.42, h, 0.42), lam('#fff1d6'));
+    b.position.copy(on(x, z, h / 2)); island.add(b);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.3, 4), lam(roofs[i])); roof.rotation.y = Math.PI / 4; roof.position.copy(on(x, z, h + 0.15)); island.add(roof);
+  });
+  pins.push({ pos: on(2.6, 2.1, 1.3), html: '<small>02</small>Work · 8 projects' });
+  // Lab: a domed workshop with a chimney.
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), lam('#ffd23f')); dome.position.copy(on(0.9, -2.6)); island.add(dome);
+  const chim = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.7, 10), lam('#1d1a2f')); chim.position.copy(on(1.25, -2.4, 0.5)); island.add(chim);
+  pins.push({ pos: on(0.9, -2.6, 1.1), html: '<small>03</small>Lab' });
+  // Services: a market stall by the river.
+  const stall = new THREE.Group(); stall.position.copy(on(0.4, 2.9));
+  const awn = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.5), lam('#e63946')); awn.position.y = 0.55; awn.rotation.x = 0.25; stall.add(awn);
+  const ctr = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.3, 0.4), lam('#fff1d6')); ctr.position.y = 0.15; stall.add(ctr);
+  island.add(stall); pins.push({ pos: on(0.4, 2.9, 0.95), html: '<small>04</small>Services & rates' });
+  // Path: a road from the shore (2019) up the mountain (now), with yearly flags.
+  const road = new THREE.CatmullRomCurve3([[5.2, 0, 2.6], [3.8, 0, 0.4], [1.8, 0, -0.6], [0.2, 0, -0.2], [-1.0, 0, -1.4], [-2.0, 0, -1.7], [-2.5, 0, -1.6]].map(([x, , z]) => on(x, z, 0.04)));
+  island.add(new THREE.Mesh(new THREE.TubeGeometry(road, 160, 0.05, 6), lam('#fff1d6')));
+  ['2019', '2020', '2022', '2024', '2026'].forEach((y, i) => {
+    const p = road.getPointAt(0.08 + i * 0.22);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.4, 6), lam('#1d1a2f')); pole.position.copy(p).add(new THREE.Vector3(0, 0.2, 0)); island.add(pole);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.01), lam(roofs[i])); flag.position.copy(p).add(new THREE.Vector3(0.09, 0.34, 0)); island.add(flag);
+  });
+  pins.push({ pos: on(-2.5, -1.6, 0.6), html: '<small>05</small>Path · 2019 → now' });
+  // Contact: a lighthouse on the western shore.
+  const lh = new THREE.Group(); lh.position.copy(on(-4.6, 2.8));
+  for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.18 - i * 0.02, 0.2 - i * 0.02, 0.25, 16), lam(i % 2 ? '#fff1d6' : '#e63946')); s.position.y = 0.125 + i * 0.25; lh.add(s); }
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 10), new THREE.MeshBasicMaterial({ color: '#ffd23f' })); lamp.position.y = 1.12; lh.add(lamp);
+  island.add(lh); pins.push({ pos: on(-4.6, 2.8, 1.45), html: '<small>06</small>Contact' });
+  // A few trees, and clouds drifting at island height.
+  for (let i = 0; i < 70; i++) { const a = rand() * Math.PI * 2, r = 1 + rand() * 4.6; const x = Math.cos(a) * r, z = Math.sin(a) * r; const h = height(x, z); if (h < 0.3 || h > 1.1 || x > -0.5 && h < 0.9) continue; const t = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 6), lam('#1f5f3b')); t.position.set(x, h + 0.19, z); island.add(t); }
+  const clouds = new THREE.Group(); scene.add(clouds);
+  for (let i = 0; i < 14; i++) { const g = new THREE.Group(); for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + rand() * 0.3, 1), lam('#fff6e6')); s.position.set(k * 0.45, rand() * 0.15, rand() * 0.3); s.scale.y = 0.6; g.add(s); } const a = rand() * Math.PI * 2; g.position.set(Math.cos(a) * (7 + rand() * 3), -2.4 - rand() * 1.5, Math.sin(a) * (7 + rand() * 3)); g.scale.setScalar(2.2); clouds.add(g); }
+  scene.add(new THREE.HemisphereLight('#fff1d6', '#7a3b2e', 1.6));
+  const sun = new THREE.DirectionalLight('#fff0d0', 2.4); sun.position.set(6, 8, 4); scene.add(sun);
+  camBase.set(11, 8.6, 13.5); camLook.set(0.6, -0.4, 0);
+  tick = (t) => { island.rotation.y = reduce ? 0 : Math.sin(t * 0.05) * 0.12; island.position.y = reduce ? 0 : Math.sin(t * 0.6) * 0.06; clouds.rotation.y = t * 0.01; };
+}
+
+/* =================== Concept 2 · Pasar Malam =================== */
+if (C === '2') {
+  scene.fog = new THREE.Fog(BG, 8, 30);
+  const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const stripes = (a, b) => tex(256, 64, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(i * w / 8, 0, w / 8, h); } });
+  const sign = (text, small, bg, fg) => tex(1024, 256, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = '800 120px "Bricolage Grotesque"'; g.textBaseline = 'middle'; g.fillText(text, 48, h / 2 + 6); g.font = '500 34px "JetBrains Mono"'; g.textAlign = 'right'; g.fillText(small, w - 48, h / 2); });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 80), new THREE.MeshStandardMaterial({ color: '#2a2456', roughness: 0.28, metalness: 0.3 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.z = -20; scene.add(ground);
+  const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o });
+  const STALLS = [
+    ['WORK', '02', '#e63946', '#fff3dc', ['#e63946', '#fff3dc']],
+    ['LAB', '03', '#2ec4b6', '#1e1a4d', ['#2ec4b6', '#1e1a4d']],
+    ['RATES', '04', '#ffd23f', '#1e1a4d', ['#ffd23f', '#e63946']],
+    ['PATH', '05', '#ff7aa2', '#1e1a4d', ['#ff7aa2', '#fff3dc']],
+    ['MAIGAMBAR', 'LIVE', '#3a86ff', '#fff3dc', ['#3a86ff', '#fff3dc']],
+    ['MAISPEND', 'LIVE', '#8ac926', '#1e1a4d', ['#8ac926', '#1e1a4d']],
+    ['AI TOOLS', '01', '#fb8500', '#1e1a4d', ['#fb8500', '#fff3dc']],
+    ['CONTACT', '06', '#fff3dc', '#1e1a4d', ['#fff3dc', '#e63946']],
+  ];
+  const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffe8a3' });
+  STALLS.forEach(([name, num, bg, fg, st], i) => {
+    const side = i % 2 ? 1 : -1, z = -2.5 - Math.floor(i / 2) * 4.2;
+    const g = new THREE.Group(); g.position.set(side * 2.5, 0, z); g.rotation.y = -side * 0.22; scene.add(g);
+    for (const [px, pz] of [[-1.1, -0.8], [1.1, -0.8], [-1.1, 0.8], [1.1, 0.8]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.5, 8), std('#c9c2d9', { metalness: 0.6, roughness: 0.4 })); p.position.set(px, 1.25, pz); g.add(p); }
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.05, 1.9), new THREE.MeshStandardMaterial({ map: stripes(...st), roughness: 0.8 })); canopy.position.y = 2.5; canopy.rotation.z = side * 0.06; g.add(canopy);
+    const valance = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.25), new THREE.MeshStandardMaterial({ map: stripes(...st), side: THREE.DoubleSide })); valance.position.set(0, 2.36, 0.95); g.add(valance);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 0.9), std('#3d356e')); counter.position.set(0, 0.45, 0.35); g.add(counter);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.05, 1.0), std(bg)); top.position.set(0, 0.92, 0.35); g.add(top);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: sign(name, num, bg, fg), toneMapped: false })); s.position.set(0, 2.85, 0.96); g.add(s);
+    // Goods: small glowing screens and boxes, the "things I built".
+    for (let k = 0; k < 5; k++) {
+      const scr = k % 2 === 0;
+      const m = new THREE.Mesh(scr ? new THREE.BoxGeometry(0.22, 0.4, 0.03) : new THREE.BoxGeometry(0.28, 0.2 + rand() * 0.2, 0.28), scr ? new THREE.MeshBasicMaterial({ color: new THREE.Color(bg).lerp(new THREE.Color('#ffffff'), 0.35) }) : std(['#fff3dc', '#ffd23f', '#ff7aa2'][k % 3]));
+      m.position.set(-0.85 + k * 0.42, 0.95 + (scr ? 0.2 : 0.12), 0.35 + (scr ? 0.1 : 0)); m.rotation.x = scr ? -0.25 : 0; g.add(m);
+    }
+    const light = new THREE.PointLight(new THREE.Color(bg).lerp(new THREE.Color('#ffd9a0'), 0.5), 6, 6, 1.6); light.position.set(0, 2.1, 0.6); g.add(light);
+  });
+  // Strings of bulbs across the lane.
+  for (let k = 0; k < 6; k++) {
+    const z = -1 - k * 4.2, a = new THREE.Vector3(-3.4, 2.9, z), b = new THREE.Vector3(3.4, 2.9, z);
+    const curve = new THREE.QuadraticBezierCurve3(a, new THREE.Vector3(0, 2.3, z - 0.5), b);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.008, 4), new THREE.MeshBasicMaterial({ color: '#0e0b2a' })));
+    for (let i = 1; i < 20; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), bulbMat); s.position.copy(curve.getPoint(i / 20)).y -= 0.06; scene.add(s); }
+  }
+  // Shophouses (rumah kedai) behind, with lit windows; a moon.
+  for (let i = 0; i < 18; i++) {
+    const side = i % 2 ? 1 : -1, h = 4 + rand() * 4, z = -4 - Math.floor(i / 2) * 3.4;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(3.2, h, 3), std('#171344')); b.position.set(side * 7.2, h / 2, z); scene.add(b);
+    for (let w = 0; w < 4; w++) if (rand() > 0.45) { const win = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.7), new THREE.MeshBasicMaterial({ color: rand() > 0.5 ? '#ffd23f' : '#ff9e6d' })); win.position.set(side * 5.58, 1.8 + Math.floor(w / 2) * 1.8, z + (w % 2 ? 0.7 : -0.7)); win.rotation.y = -side * Math.PI / 2; scene.add(win); }
+  }
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshBasicMaterial({ color: '#fff3dc', fog: false })); moon.position.set(4, 9, -40); scene.add(moon);
+  scene.add(new THREE.HemisphereLight('#6d5fd6', '#120f33', 0.9));
+  camBase.set(0, 1.7, 6.2); camLook.set(0, 1.6, -12); sway = 0.6;
+  tick = (t) => { bulbMat.color.setHSL(0.12, 1, 0.78 + Math.sin(t * 3) * 0.02); };
+}
+
+/* =================== Concept 3 · Seedbed =================== */
+if (C === '3') {
+  const INKS = ['#ff4f9a', '#3255a4', '#00a95c', '#ffb000', '#ff6c2f', '#765ba7'];
+  const grad = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat); grad.needsUpdate = true; grad.magFilter = grad.minFilter = THREE.NearestFilter;
+  const toon = (c) => new THREE.MeshToonMaterial({ color: c, gradientMap: grad });
+  const plant = new THREE.Group(); scene.add(plant);
+  const seed = new THREE.Mesh(new THREE.SphereGeometry(0.42, 40, 24), toon('#ffb000')); seed.scale.set(1, 1.25, 1); seed.position.y = 0.5; plant.add(seed);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.4, 64), new THREE.MeshBasicMaterial({ color: '#e6dac4' })); shadow.rotation.x = -Math.PI / 2; plant.add(shadow);
+  const tubes = [];
+  const CAPS = [['Systems', ['Hall booking', 'Restaurant booking', 'Cooperative']], ['Payments', ['Stripe', 'ToyyibPay', 'Billplz', 'CHIP']], ['AI', ['maispend', 'Design Visualizer']], ['Mobile', ['Attendance', 'Gold NOW']], ['SaaS', ['MaiGambar']], ['Data', ['PostgreSQL', 'MySQL']]];
+  let firstLeaf = '', capName = '';
+  function grow(start, dir, len, rad, depth, ink, delay, leafNames) {
+    const bend = new THREE.Vector3(rand() - 0.5, 0.2, rand() - 0.5).multiplyScalar(len * 0.5);
+    const end = start.clone().add(dir.clone().multiplyScalar(len));
+    const curve = new THREE.CatmullRomCurve3([start, start.clone().lerp(end, 0.5).add(bend), end]);
+    const geo = new THREE.TubeGeometry(curve, 24, rad, 10); const m = new THREE.Mesh(geo, toon(ink)); plant.add(m);
+    tubes.push({ m, n: geo.index.count, delay, dur: 1.2 });
+    if (depth === 0 || !leafNames.length) {
+      const name = leafNames.shift() || null;
+      const bud = new THREE.Mesh(new THREE.SphereGeometry(rad * 3.2, 20, 14), toon(ink)); bud.position.copy(end); bud.scale.setScalar(0.001); plant.add(bud);
+      tubes.push({ bud, delay: delay + 1.1, dur: 0.6 });
+      if (name && name === firstLeaf) pins.push({ obj: bud, html: `<b style="color:${ink}">●</b> ${capName}`, delay: delay + 1.4 });
+      return;
+    }
+    const kids = depth > 1 ? 2 : Math.max(1, Math.min(leafNames.length, 3));
+    for (let k = 0; k < kids; k++) {
+      const nd = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (k / kids) * Math.PI * 2 + rand()).add(new THREE.Vector3(0, 0, 0));
+      const spread = new THREE.Vector3(rand() - 0.5, 0, rand() - 0.5).normalize().multiplyScalar(0.55);
+      const d2 = dir.clone().add(spread).add(new THREE.Vector3(0, 0.35, 0)).normalize();
+      grow(end, d2, len * 0.72, rad * 0.68, depth - 1, ink, delay + 1.0, depth - 1 === 0 ? leafNames : leafNames);
+    }
+  }
+  CAPS.forEach(([cap, leaves], i) => {
+    firstLeaf = leaves[0]; capName = `${cap} · ${leaves.join(', ')}`;
+    const a = (i / CAPS.length) * Math.PI * 2;
+    const dir = new THREE.Vector3(Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55).normalize();
+    grow(new THREE.Vector3(0, 0.8, 0), dir, 1.6 + rand() * 0.5, 0.085, 2, INKS[i], 0.4 + i * 0.15, [...leaves]);
+  });
+  scene.add(new THREE.HemisphereLight('#ffffff', '#d9c9ad', 1.2));
+  const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(4, 6, 5); scene.add(key);
+  camBase.set(0, 3.4, 11.5); camLook.set(0, 2.7, 0); sway = 1.4;
+  tick = (t) => {
+    const T = params.has('t') ? +params.get('t') : t;
+    tubes.forEach((o) => { const p = THREE.MathUtils.clamp((T - o.delay) / o.dur, 0, 1); const e = 1 - (1 - p) ** 3; if (o.m) o.m.geometry.setDrawRange(0, Math.floor(o.n * e / 3) * 3); if (o.bud) o.bud.scale.setScalar(Math.max(0.001, e)); });
+    pins.forEach((p) => p.hidden = p.delay && T < p.delay);
+    if (!reduce) { plant.rotation.y = t * 0.06 + mouse.x * 0.5; plant.children.forEach((c, i) => {}); }
+  };
+}
+
+/* =================== Shared loop =================== */
+const labelsEl = document.getElementById('labels');
+pins.forEach((p) => { p.el = document.createElement('div'); p.el.className = 'label'; p.el.innerHTML = `<span class="pin">${p.html}</span>`; labelsEl.appendChild(p.el); });
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const v = new THREE.Vector3(), clock = new THREE.Clock();
+const shift = () => (innerWidth > 900 ? (C === '2' ? 0 : C === '1' ? -3.2 : -2.0) : 0);
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime();
+  tick(t);
+  const m = reduce ? new THREE.Vector2() : mouse;
+  camera.position.set(camBase.x + shift() * 0.6 + m.x * sway, camBase.y - m.y * sway * 0.5, camBase.z);
+  camera.lookAt(camLook.x + shift() * 0.6, camLook.y, camLook.z);
+  if (innerWidth <= 900) { camera.position.multiplyScalar(C === '2' ? 1 : 1.25); }
+  renderer.render(scene, camera);
+  pins.forEach((p) => {
+    if (p.obj) p.obj.getWorldPosition(v); else v.copy(p.pos);
+    v.project(camera);
+    p.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px)`;
+    p.el.style.opacity = p.hidden || v.z > 1 ? 0 : 1;
+  });
+});
+</script>
+</body>
+</html>

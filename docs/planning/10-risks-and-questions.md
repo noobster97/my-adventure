@@ -50,7 +50,18 @@ For the **site overall**:
 - [ ] A portrait photo? (Optional. The concept does not need one; the title block can work without.)
 - [ ] Confirmation or removal of each metric listed in doc 03 §5
 
-## 4. Decisions that need your approval
+## 4. Decisions recorded so far (round 1, 2026-12-18)
+
+| # | Your answer | Consequence |
+| --- | --- | --- |
+| D1 | **Explore other concepts.** Feedback on round 1: the object felt generic, too cold/corporate, not ambitious enough, and the engineering-drawing metaphor does not feel like you. Wanted: an explorable world, a living system, a cinematic journey and a workshop/studio, with a **bold and colourful** mood. | Round 2 concepts in [01b](01b-concept-round-2.md). The "Rendered & Drawn" direction in doc 01 is **superseded**; its typography, colour and drawing rules no longer apply. |
+| D2 | **Replace the current site entirely, but keep rates and the freelance side**: it is a portfolio and must still sell services. | ORIGIN replaces the current site. Services and the rate card (`data/rate-card.json`, instant estimate, downloadable rate card) are rebuilt inside ORIGIN as a first-class section, not a side page. |
+| D3 | **Equal balance** between employers/tech leads and clients. | Homepage offers two clear paths (hire me as an engineer / work with me on a project) from the first screen. |
+| D4 | **Keep `noobster97.github.io/my-adventure/`.** | Astro `base: '/my-adventure'`; e2e tests run against the deployed URL to catch base-path bugs (R10). No domain cost. |
+
+Still open: D5–D10 below, plus the round-2 concept choice.
+
+## 5. Decisions that need your approval (original list)
 
 | # | Decision | Recommendation | Why it matters |
 | --- | --- | --- | --- |
