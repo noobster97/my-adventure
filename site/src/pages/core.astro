@@ -11,11 +11,11 @@ const lab = await getCollection('lab');
 const where: Record<string, string> = { '01': 'The logic board', '02': 'The jacks', '03': 'The light bars', '04': 'The dial', '05': 'The faders', '06': 'The lens' };
 ---
 <Base title="Core" current="core/" description="Six parts, one way of building: engineering, integration, data, intelligence, experiments and what comes next.">
-  <Intro eyebrow="01 · Core · exploded view">
-    <Fragment slot="title">What I'm <em>made of.</em></Fragment>
+  <Intro eyebrow="Core · exploded view">
+    <Fragment slot="title">What I'm made of.</Fragment>
     <Fragment slot="lead">Six parts, one way of building. Scroll through them: each part lifts out of the instrument, with the projects and experiments that prove it.</Fragment>
   </Intro>
-  <section class="wrap scrolly" aria-label="The six parts">
+  <div class="band-cream core-band"><section class="wrap scrolly" aria-label="The six parts">
     <div class="stick">
       <Instrument view="core" priority live>
         <button type="button" class="assemble" hidden aria-pressed="false">Put it back together</button>
@@ -42,7 +42,7 @@ const where: Record<string, string> = { '01': 'The logic board', '02': 'The jack
         );
       })}
     </ol>
-  </section>
+  </section></div>
   <script>
     // Tell the instrument which part is being read, and let visitors take it apart or put it back together.
     const fig = document.querySelector<HTMLElement>('.scrolly figure');
@@ -61,7 +61,8 @@ const where: Record<string, string> = { '01': 'The logic board', '02': 'The jack
   </script>
 </Base>
 <style>
-  .scrolly { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); margin-top: 40px; align-items: start; }
+  .core-band { margin-top: 40px; padding: clamp(40px, 6vw, 72px) 0 0; }
+  .scrolly { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
   .stick { position: sticky; top: 84px; }
   .stick :global(.instrument) { margin: 0; padding: 0; }
   .assemble { display: block; margin: 10px auto 0; font: 500 14px var(--font); color: var(--ink); background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0 0 3px; cursor: pointer; }
@@ -71,7 +72,7 @@ const where: Record<string, string> = { '01': 'The logic board', '02': 'The jack
   .parts li.on::before { width: 96px; }
   .parts li:not(.on) h2 { color: var(--soft); }
   .parts li :global(.pi) { margin-bottom: 14px; }
-  .parts li h2 { font-size: clamp(30px, 3.4vw, 42px); margin: 10px 0 12px; }
+  .parts li h2 { font-size: clamp(36px, 4.4vw, 60px); letter-spacing: -0.04em; margin: 10px 0 12px; }
   .parts li .sum { max-width: 44ch; }
   .tools { margin-top: 14px; }
   .proof { display: grid; gap: 6px; margin-top: 18px; font-size: 15px; }

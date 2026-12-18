@@ -20,7 +20,7 @@ const jsonld = { '@context': 'https://schema.org', '@type': 'CreativeWork', name
 <Base title={d.title} current="work/" description={d.summary} jsonld={jsonld}>
   <article>
     <header class="wrap head">
-      <p class="mono soft"><a href={url('work/')}>02 · Work</a> · {String(d.order).padStart(2, '0')} of {String(total).padStart(2, '0')} · {d.status === 'live' ? 'Live' : 'Delivered'}</p>
+      <p class="soft crumb"><a href={url('work/')}>← Work</a> · {String(d.order).padStart(2, '0')} of {String(total).padStart(2, '0')} · {d.status === 'live' ? 'Live' : 'Delivered'}</p>
       <h1>{d.title}</h1>
       <p class="lead">{d.summary}</p>
       {d.links.live && <p class="links"><a class="primary" href={d.links.live} rel="noopener" target="_blank">Visit {new URL(d.links.live).hostname.replace('www.', '')} ↗</a></p>}
@@ -42,14 +42,14 @@ const jsonld = { '@context': 'https://schema.org', '@type': 'CreativeWork', name
     </section>
 
     {d.media.length > 0 && (
-      <section class="wrap shots" aria-label="Screens" data-reveal>
+      <div class="band-dark screens-band"><section class="wrap shots" aria-label="Screens" data-reveal>
         {d.media.length > 1 && <div class="snav"><span class="mono soft">{d.media.length} screens · swipe</span><span class="btns"><button type="button" class="s-prev" aria-label="Previous screen">←</button><button type="button" class="s-next" aria-label="Next screen">→</button></span></div>}
         <div class="strip" tabindex="0" role="region" aria-label="Screens, scroll sideways">
           {d.media.map((m, i) => (
             <figure><Image src={m.src} alt={m.alt} widths={[640, 1100, 1600]} sizes="(max-width: 900px) 88vw, 980px" loading={i === 0 ? 'eager' : 'lazy'} /><figcaption class="mono soft">{String(i + 1).padStart(2, '0')} / {String(d.media.length).padStart(2, '0')} · {m.alt}</figcaption></figure>
           ))}
         </div>
-      </section>
+      </section></div>
     )}
     <script>
       document.querySelectorAll<HTMLElement>('.shots').forEach((g) => {
@@ -68,13 +68,17 @@ const jsonld = { '@context': 'https://schema.org', '@type': 'CreativeWork', name
       </section>
     )}
 
-    <nav class="wrap next" aria-label="Next project">
+    <nav class="next band-peach" aria-label="Next project"><div class="wrap">
       <a href={url(`work/${next.id}/`)}><span class="mono soft">Next project</span><span class="t">{next.data.title} →</span></a>
-    </nav>
+    </div></nav>
   </article>
 </Base>
 <style>
-  .head { padding-top: clamp(48px, 7vw, 88px); display: grid; gap: 16px; }
+  .head { padding-top: clamp(40px, 6vw, 80px); display: grid; gap: 16px; }
+  .head h1 { font-size: clamp(52px, 8.4vw, 120px); letter-spacing: -0.055em; line-height: 0.92; }
+  .crumb { font-size: 15px; }
+  .screens-band { padding: clamp(48px, 7vw, 88px) 0; margin-top: 56px; }
+  .screens-band .shots { margin-top: 0; }
   .head a { text-decoration: none; }
   .fit { margin-top: 32px; }
   .cap { text-align: center; margin-top: 12px; font-size: 10.5px; }
@@ -86,13 +90,14 @@ const jsonld = { '@context': 'https://schema.org', '@type': 'CreativeWork', name
   .strip figcaption { margin-top: 12px; font-size: 10.5px; }
   .snav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   .snav .btns { display: flex; gap: 8px; }
-  .snav button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); font-size: 18px; cursor: pointer; }
-  .snav button:hover { background: var(--ink); color: var(--bg); }
+  .snav button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); font-size: 18px; cursor: pointer; }
+  .snav button:hover { background: var(--ink); color: #26303b; }
   .story { display: grid; gap: 32px; margin-top: 64px; max-width: 760px; }
   .story p + p { margin-top: 10px; }
   .flow { padding-left: 20px; }
-  .next { margin-top: 96px; }
-  .next a { display: grid; gap: 6px; padding: 28px 0; border-top: 1px solid var(--line-strong); text-decoration: none; }
-  .next .t { font-size: clamp(28px, 4vw, 44px); font-weight: 300; letter-spacing: -0.03em; }
+  .next { margin-top: 0; padding: clamp(40px, 6vw, 72px) 0; }
+  .next a { display: grid; gap: 6px; text-decoration: none; }
+  .next a:hover .t { transform: translateX(10px); }
+  .next .t { transition: transform 0.3s; font-size: clamp(40px, 6.4vw, 96px); font-weight: 300; letter-spacing: -0.03em; }
   .next a:hover .t { color: var(--accent); }
 </style>

@@ -9,8 +9,8 @@ const updated = new Date(m.updated).toLocaleDateString('en-GB', { day: 'numeric'
 const price = (p: { price: number; prefix?: string; suffix?: string; unit?: string }) => `${p.prefix ? p.prefix + ' ' : ''}${rm(p.price)}${p.suffix || p.unit || ''}`;
 ---
 <Base title="Services" current="services/" description="Websites, business systems, mobile apps and care plans, with clear prices in RM before we start.">
-  <Intro eyebrow={`04 · Services · prices in RM · updated ${updated}`}>
-    <Fragment slot="title">Let's build <em>yours.</em></Fragment>
+  <Intro eyebrow={`Services · prices in RM · updated ${updated}`}>
+    <Fragment slot="title">Let's build yours.</Fragment>
     <Fragment slot="lead">{m.subtitle}</Fragment>
     <div class="links"><a class="primary" href={wa('Hi Syafiq, I am interested in your services.')} rel="noopener" target="_blank">Chat on WhatsApp</a><a href={`mailto:${m.email}`}>Email me</a></div>
   </Intro>

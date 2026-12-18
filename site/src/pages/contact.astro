@@ -6,8 +6,8 @@ import { url } from '../lib';
 import { rateCard } from '../data/rates';
 ---
 <Base title="Contact" current="contact/" description="Contact Muhammad Syafiq for a role or a project: email, WhatsApp, LinkedIn, GitHub or a résumé request.">
-  <Intro eyebrow="06 · Contact · replies within a day">
-    <Fragment slot="title">Hiring, or <em>building?</em></Fragment>
+  <Intro eyebrow="Contact · replies within a day">
+    <Fragment slot="title">Hiring, or building?</Fragment>
     <Fragment slot="lead">Two ways in. Pick the one that fits; both reach me directly, in Bahasa Melayu or English.</Fragment>
   </Intro>
   <section class="wrap paths" aria-label="Ways to get in touch">
@@ -40,8 +40,10 @@ import { rateCard } from '../data/rates';
 </Base>
 <style>
   .paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); margin-top: 56px; padding-bottom: 72px; }
-  .paths article { border-top: 1px solid var(--line-strong); padding-top: 24px; display: grid; gap: 14px; align-content: start; }
-  .paths h2 { font-size: clamp(30px, 3.4vw, 42px); }
+  .paths article { padding: clamp(24px, 4vw, 40px); border-radius: 22px; display: grid; gap: 14px; align-content: start; }
+  .paths article:first-child { background: #26303b; color: #eef2f6; --ink: #eef2f6; --soft: #b9c3ce; --line: rgba(238,242,246,.16); --accent: #f0ab90; }
+  .paths article:last-child { background: #f6d9cb; --soft: #4f5966; --line: rgba(38,48,59,.2); --accent: #7a3a24; }
+  .paths h2 { font-size: clamp(36px, 4.4vw, 56px); letter-spacing: -0.045em; }
   .ways { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
   .ways li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
   .ways .mono { color: var(--soft); padding-top: 3px; font-size: 10.5px; }

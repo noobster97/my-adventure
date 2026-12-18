@@ -12,8 +12,8 @@ const steps = path.map((r) => { have = [...have, ...r.data.adds]; return { ...r.
 const last = steps.length - 1;
 ---
 <Base title="Path" current="path/" description="From mobile apps in 2019 to business systems, payments and AI-assisted engineering today.">
-  <Intro eyebrow="05 · Path · 2019 → now">
-    <Fragment slot="title">How I got <em>here.</em></Fragment>
+  <Intro eyebrow="Path · 2019 → now">
+    <Fragment slot="title">How I got here.</Fragment>
     <Fragment slot="lead">One part at a time. Move through the years and watch the instrument fill in.</Fragment>
   </Intro>
   <section class="wrap" aria-label="Career timeline">
@@ -66,14 +66,19 @@ const last = steps.length - 1;
   .timeline { max-width: 860px; margin: 28px auto 0; display: grid; gap: 10px; }
   input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
   .ticks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; }
-  .ticks button { width: 100%; min-height: 44px; text-align: left; background: none; border: 0; border-top: 2px solid var(--line-strong); padding: 8px 0 0; font: 400 13.5px var(--font); color: var(--soft); cursor: pointer; }
-  .ticks button .mono { display: block; margin-bottom: 2px; }
+  .ticks button { width: 100%; min-height: 44px; text-align: left; background: none; border: 0; border-top: 3px solid var(--line-strong); padding: 10px 0 0; font: 400 13.5px var(--font); color: var(--soft); cursor: pointer; transition: transform 0.25s cubic-bezier(.3, 1.6, .5, 1); }
+  .ticks button:hover { transform: translateY(-4px); }
+  .ticks button .mono { display: block; margin-bottom: 4px; font: 300 clamp(28px, 3.6vw, 48px)/1 var(--font); letter-spacing: -0.04em; text-transform: none; color: var(--ink); }
+  .ticks button[aria-pressed='true'] .mono { color: var(--accent); }
   .ticks button[aria-pressed='true'] { color: var(--ink); border-color: var(--accent); }
-  .now { max-width: 860px; margin: 32px auto 0; }
-  .now h2 { margin: 10px 0 12px; font-size: clamp(32px, 4vw, 48px); }
+  .now { max-width: 860px; margin: 32px auto 0; padding: clamp(24px, 4vw, 40px); background: #f6d9cb; border-radius: 20px; --soft: #4f5966; }
+  .now article { animation: rise 0.5s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @media (prefers-reduced-motion: reduce) { .now article { animation: none; } }
+  .now h2 { margin: 10px 0 12px; font-size: clamp(36px, 5vw, 64px); letter-spacing: -0.045em; }
   .now .parts { margin-top: 16px; line-height: 2; }
   .now .parts > span { margin-right: 14px; white-space: nowrap; }
-  .now .parts em { font-style: normal; color: var(--accent); }
+  .now .parts em { font-style: normal; color: #7a3a24; }
   .note { max-width: 860px; margin: 24px auto 0; font-size: 14px; }
   .links { max-width: 860px; margin-inline: auto; }
   @media (max-width: 640px) { .ticks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
