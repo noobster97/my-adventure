@@ -1,6 +1,39 @@
 # 01c · Round 3: The Origin Machine
 
-Status: **v3, awaiting your approval.** Supersedes rounds 1 (doc 01) and 2 (doc 01b). v2 and v1 of this round are kept below for the record.
+Status: **v4, awaiting your approval.** Earlier versions of this round (v3, v2, v1) are kept below for the record.
+
+## v4 · SYAFIQ MS-06
+
+### Your feedback on v3
+The instrument was too small; it was still not premium enough; the page was too grey; and the layout and content needed changing: **use my name, Syafiq, as the title, not ORIGIN**, and change the headline and copy, the top nav, the bottom spec strips and where the text sits. Warmth should come from a **coloured backdrop**.
+
+### What v4 changes
+| You asked | v4 |
+| --- | --- |
+| Title | **SYAFIQ** is the wordmark; the instrument is the **SYAFIQ MS-06** (MS = Muhammad Syafiq) and its screen boots to *syafiq*. "ORIGIN" stays only as the project's working name. |
+| Headline and copy | Home: **"Ideas in. Systems out."** with *"I'm Syafiq. I build the business systems, payment integrations and AI-assisted tools that real businesses run on."* Core: *"What I'm made of."* Lab: *"How a payment really works."* Services: *"Let's build yours."* Path: *"How I got here."* |
+| Top nav | Plain text links with small index numbers; the current page gets a dot. No boxes. |
+| Bottom strips | Replaced by one light detail row (small label + plain text): facts on Home, role/stack/flow on Work, the seven steps on Lab, starting prices on Services, the years on Path. |
+| Where text sits | Centred above the instrument; the instrument is the hero in the middle. |
+| Instrument too small | Roughly twice the size, centred, shot with a longer lens for a product-photo look. |
+| Not premium | Warmer soft boxes, a rim light from behind, deeper contact shadows, and a lower product-shot angle. |
+| Too grey | A rich warm **signal-orange backdrop** `#E8572C`; ink text; cream `#FFF1E2` as the highlight colour. |
+| Layering logic | Leader lines are gone. **Numbered markers sit on the parts and a matching legend sits in the side margins**, numbered in reading order, so nothing ever crosses the instrument. |
+
+| | |
+| --- | --- |
+| ![Arrival](studies/img/v4-arrival.webp) | ![Core](studies/img/v4-core.webp) |
+| ![Work](studies/img/v4-work.webp) | ![Lab](studies/img/v4-lab.webp) |
+| ![Services](studies/img/v4-services.webp) | ![Path](studies/img/v4-path.webp) |
+
+![Phone](studies/img/v4-arrival-mobile.webp)
+
+Study: [`studies/origin-machine-v4.html`](studies/origin-machine-v4.html) (`?f=arrival|core|work|lab|services|path`, ← / →; serve the repo over http).
+
+---
+
+# v3 (superseded by v4)
+
 
 ## v3 · ORIGIN MS-06, one precise instrument
 

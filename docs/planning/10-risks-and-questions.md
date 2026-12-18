@@ -65,7 +65,9 @@ Round 3 v1 feedback: keep the machine; make it more premium and realistic; warm 
 
 Round 3 v2 feedback: apply layout logic (no overlapping layers), still not premium, the machine design isn't iconic, pages feel empty, not memorable; reference Teenage Engineering. Answered by v3 (ORIGIN MS-06) in [01c](01c-origin-machine.md).
 
-Still open: D1 (approve v3), D5–D10 below.
+Round 3 v3 feedback: bigger instrument, more premium, coloured backdrop, your name (Syafiq) as the title, new copy, new nav, lighter bottom rows, text placement. Answered by v4 in [01c](01c-origin-machine.md).
+
+Still open: D1 (approve v4), D5–D10 below.
 
 ## 5. Decisions that need your approval (original list)
 
