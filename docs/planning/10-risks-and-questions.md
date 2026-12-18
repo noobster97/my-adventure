@@ -67,7 +67,9 @@ Round 3 v2 feedback: apply layout logic (no overlapping layers), still not premi
 
 Round 3 v3 feedback: bigger instrument, more premium, coloured backdrop, your name (Syafiq) as the title, new copy, new nav, lighter bottom rows, text placement. Answered by v4 in [01c](01c-origin-machine.md).
 
-Still open: D1 (approve v4), D5–D10 below.
+v4 feedback: the colour combination isn't nice; use soft colours in a harmonious palette. Three soft palettes in [01c](01c-origin-machine.md) (v5).
+
+Still open: D1 (pick palette A, B or C and approve), D5–D10 below.
 
 ## 5. Decisions that need your approval (original list)
 

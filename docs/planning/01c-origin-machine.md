@@ -1,6 +1,28 @@
 # 01c · Round 3: The Origin Machine
 
-Status: **v4, awaiting your approval.** Earlier versions of this round (v3, v2, v1) are kept below for the record.
+Status: **v5 palette choice, awaiting your pick.** Same layout as v4; only the colours change.
+
+## v5 · Soft palettes
+
+Your feedback on v4: the colour combination wasn't nice; a portfolio needs **soft colours in a harmonious palette**.
+Three soft palettes, each used across the page *and* the instrument's controls, so everything belongs to one family. Study: [`studies/origin-machine-v5.html`](studies/origin-machine-v5.html) with `?p=a|b|c` (and `?f=` for any frame).
+
+| Palette | Ground | Text | Accent | Control colours |
+| --- | --- | --- | --- | --- |
+| **A · Sage & Clay** | sage `#DFE4D8` | `#2C2F2A` | clay `#C26A4A` | clay `#D98A6C`, dusty blue `#8AA4C2`, butter `#E8C886`, sage `#86B49B`, lavender `#B8ABD6` |
+| **B · Powder & Peach** | powder blue `#DDE6EE` | `#26303B` | peach `#D9876B` | peach `#F0AB90`, slate `#7F98C0`, butter `#F2D696`, mint `#9DD1BB`, lilac `#C4B6E6` |
+| **C · Blush & Stone** | blush `#F0E2DA` | `#3A2C28` | terracotta `#B8664E` | terracotta `#D48C74`, teal-grey `#7FA0A0`, honey `#E6C07C`, olive `#A6B58C`, mauve `#B9A0C4` |
+
+![A · Sage & Clay](studies/img/v5a-arrival.webp)
+![B · Powder & Peach](studies/img/v5b-arrival.webp)
+![C · Blush & Stone](studies/img/v5c-arrival.webp)
+
+All text meets contrast on its ground (dark ink on a light, soft ground). The chosen palette will be applied to all six frames.
+
+---
+
+# v4 (superseded by v5 colours; layout unchanged)
+
 
 ## v4 · SYAFIQ MS-06
 
