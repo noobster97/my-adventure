@@ -4,12 +4,11 @@ import { url } from '../lib';
 interface Props { compact?: boolean }
 const { compact = false } = Astro.props;
 ---
-<footer class="site-footer" class:list={[{ compact }]} id="contact">
+<footer class="site-footer band-dark" class:list={[{ compact }]} id="contact">
   <div class="wrap">
     {!compact && <div class="block">
       <div>
-        <p class="mono soft">Contact</p>
-        <h2 style="margin-top:14px">Have an idea? <em>Let's talk.</em></h2>
+        <h2 class="big">Have an idea?<br />Let's talk.</h2>
         <p class="lead" style="margin-top:16px">Free chat before every project. I usually reply within a day, in Bahasa Melayu or English.</p>
       </div>
       <ul class="ways">
@@ -28,7 +27,8 @@ const { compact = false } = Astro.props;
   </div>
 </footer>
 <style>
-  .site-footer { border-top: 1px solid var(--line-strong); padding: clamp(64px, 9vw, 112px) 0 28px; }
+  .site-footer { padding: clamp(64px, 9vw, 112px) 0 28px; }
+  .big { font-size: clamp(48px, 7vw, 96px); letter-spacing: -0.05em; line-height: 0.95; }
   .block { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: start; }
   .ways { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line-strong); }
   .ways li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 15px; }

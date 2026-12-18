@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildInstrument, screenTexture, productTexture, textScreen, yearScreen, addTrace, PAL, CELLS, W, D, TOP, type Instrument } from './instrument';
 import type { Tier } from './capability';
+import { setSound, note, tick, arpeggio } from './sound';
 
 type Target = { label: string; sub?: string; href?: string; action?: 'idea'; obj: THREE.Object3D };
 
@@ -139,7 +140,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     if (hovered !== t) {
       if (hovered?.obj.userData.kind === 'key') hovered.obj.position.y = hovered.obj.userData.rest;
       hovered = t; canvas.style.cursor = t ? 'pointer' : '';
-      if (t?.obj.userData.kind === 'key') t.obj.position.y = t.obj.userData.rest - 0.032;
+      if (t?.obj.userData.kind === 'key') { t.obj.position.y = t.obj.userData.rest - 0.032; tick(); }
       invalidate();
     }
     tip.classList.toggle('on', !!t);
@@ -150,14 +151,15 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   canvas.addEventListener('click', (e) => {
     const p = pick(e as PointerEvent); if (!p.t) return;
     if (p.t.action === 'idea') return runIdea();
-    if (p.t.href) location.href = link(p.t.href);
+    if (p.t.obj.userData.kind === 'key') note(p.t.obj.userData.index);
+    if (p.t.href) { const to = link(p.t.href); setTimeout(() => (location.href = to), 160); }
   });
   if (fine) addEventListener('pointermove', (e) => { tiltGoal.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); invalidate(); }, { passive: true });
 
   // The idea sequence: the idea sinks into the well, the screen answers, traces light up module by module.
   let ideaT = -1; const timers: number[] = [];
   function runIdea() {
-    if (ideaT >= 0) return; ideaT = performance.now(); figure.dataset.idea = 'sent';
+    if (ideaT >= 0) return; ideaT = performance.now(); figure.dataset.idea = 'sent'; arpeggio(); scope.on = false;
     const t = targets.find((x) => x.action === 'idea'); if (t) { t.sub = 'received'; if (hovered === t) tip.innerHTML = `<b>${t.label}</b><span>${t.sub}</span>`; }
     I.screen.material.map = screenTexture('idea'); I.screen.material.needsUpdate = true;
     const y0 = 0.6, routes: [number, number][][] = [
@@ -169,11 +171,12 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   }
 
   figure.addEventListener('idea', () => runIdea());
+  figure.addEventListener('sound', (e) => setSound(!!(e as CustomEvent).detail));
 
   // Screen content from the page (Lab steps, Path years).
   figure.addEventListener('screen', (e) => {
     const d = (e as CustomEvent).detail as { head?: string; lines?: string[]; year?: string; role?: string; org?: string; note?: string };
-    I.screen.material.map?.dispose();
+    scope.on = false; if (I.screen.material.map !== scope.tex) I.screen.material.map?.dispose();
     I.screen.material.map = d.year ? yearScreen(d.year, d.role || '', d.org || '', d.note || '') : textScreen(d.head || '', d.lines || []);
     I.screen.material.needsUpdate = true; invalidate();
   });
@@ -212,6 +215,45 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     return true;
   }
 
+  // Home page: the instrument idles like a powered-on device. The lens watches the cursor, the data bars move like a
+  // level meter, the faders drift, the light blinks, and the screen shows a waveform driven by pointer speed.
+  const alive = figure.dataset.alive === '1' && !reduceMotion;
+  const scope = { on: alive && tier === 'full', canvas: null as HTMLCanvasElement | null, tex: null as THREE.CanvasTexture | null, last: 0, energy: 0.15 };
+  let lastPointer = { x: 0, y: 0, t: 0 };
+  if (alive) addEventListener('pointermove', (e) => { const dt = Math.max(16, e.timeStamp - lastPointer.t); const v = Math.hypot(e.clientX - lastPointer.x, e.clientY - lastPointer.y) / dt; scope.energy = Math.min(1, scope.energy + v * 0.08); lastPointer = { x: e.clientX, y: e.clientY, t: e.timeStamp }; invalidate(); }, { passive: true });
+  if (scope.on) {
+    scope.canvas = document.createElement('canvas'); scope.canvas.width = 1360; scope.canvas.height = 573;
+    scope.tex = new THREE.CanvasTexture(scope.canvas); scope.tex.colorSpace = THREE.SRGBColorSpace; scope.tex.anisotropy = 4;
+    I.screen.material.map = scope.tex; I.screen.material.needsUpdate = true;
+  }
+  function drawScope(t: number) {
+    const c = scope.canvas!, g = c.getContext('2d')!, w = c.width, h = c.height;
+    g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#1f1f1f'; g.lineWidth = 1; for (let x = 0; x < w; x += 45) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    g.fillStyle = '#efede8'; g.font = '200 114px "Geist Variable", system-ui'; g.fillText('syafiq', 60, 170);
+    g.fillStyle = PAL.hot; g.font = '500 28px "Geist Mono Variable", monospace'; g.fillText('WAITING FOR AN IDEA', 64, 240);
+    g.fillStyle = '#8b8984'; g.font = '500 22px "Geist Mono Variable", monospace'; g.fillText('PRESS THE BALL · OR A KEY TO NAVIGATE', 64, 284);
+    const amp = 18 + scope.energy * 90, y0 = 430;
+    for (const [col, ph, a] of [[PAL.c.orange, 0, 1], [PAL.c.mint, 1.7, 0.55]] as const) {
+      g.strokeStyle = col; g.lineWidth = 4; g.beginPath();
+      for (let x = 40; x < w - 40; x += 6) { const k = x / w; const y = y0 + Math.sin(k * 18 + t * 3.2 + ph) * amp * a * Math.sin(k * Math.PI) + Math.sin(k * 61 + t * 7) * amp * 0.18 * a; x === 40 ? g.moveTo(x, y) : g.lineTo(x, y); }
+      g.stroke();
+    }
+    scope.tex!.needsUpdate = true;
+  }
+  function stepAlive(now: number) {
+    if (!alive) return false;
+    const t = now / 1000;
+    I.alive.bars.forEach((b, k) => { const s = 0.35 + 0.65 * Math.abs(Math.sin(t * (1.6 + k * 0.37) + k * 1.3) * (0.55 + scope.energy * 0.6)); b.scale.x = Math.min(1, s); b.position.x = b.userData.base.x - (1 - b.scale.x) * 0.34; });
+    (I.alive.led.material as THREE.MeshStandardMaterial).emissiveIntensity = Math.sin(t * 5) > 0 ? 1.2 : 0.15;
+    I.alive.faders.forEach((f, k) => { f.position.z = f.userData.base.z + Math.sin(t * 0.9 + k * 2.1) * 0.12 + tilt.x * (k ? -0.12 : 0.12); });
+    const lx = fine ? tilt.x * 0.09 : Math.sin(t * 0.7) * 0.06, lz = fine ? tilt.y * 0.09 : Math.cos(t * 0.5) * 0.05;
+    I.alive.pupil.forEach((o) => { o.position.x = o.userData.base.x + lx; o.position.z = o.userData.base.z + lz; });
+    scope.energy += (0.15 - scope.energy) * 0.03;
+    if (scope.on && now - scope.last > 50) { scope.last = now; drawScope(t); }
+    return true;
+  }
+
   // Render on demand: only while something is moving.
   let raf = 0, running = true;
   function invalidate() { if (!raf && running) raf = requestAnimationFrame(frame); }
@@ -227,6 +269,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     for (const id in install) { const s = install[id]; s.now += (s.goal - s.now) * 0.25; if (Math.abs(s.goal - s.now) > 0.003) moving = true; else s.now = s.goal; }
     applyInstall();
     if (stepPulse(now)) moving = true;
+    if (stepAlive(now)) moving = true;
     if (ideaT >= 0) {
       const k = Math.min(1, (now - ideaT) / 700), e = k * k * (3 - 2 * k);
       I.ball.position.y = I.ball.userData.rest - 0.11 * e; I.dial.rotation.y = -e * 1.2;

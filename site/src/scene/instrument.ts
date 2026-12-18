@@ -64,6 +64,8 @@ function rrect<P extends THREE.Path>(path: P, cx: number, cy: number, w: number,
 export type Instrument = {
   root: THREE.Group; parts: Record<string, THREE.Group>; layers: Record<string, THREE.Group>;
   screen: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; keys: THREE.Mesh[]; ball: THREE.Mesh; dial: THREE.Mesh; traces: THREE.Group;
+  // Handles for the idle animation on the home page.
+  alive: { bars: THREE.Mesh[]; led: THREE.Mesh; faders: THREE.Mesh[]; pupil: THREE.Mesh[] };
 };
 
 export function buildInstrument(): Instrument {
@@ -138,7 +140,9 @@ export function buildInstrument(): Instrument {
   }, 2400), 0, TOP + 0.0015, 0));
   // Traces: drawn when data flows (the idea sequence lights them one by one).
   const traces = new THREE.Group(); plate.add(traces);
-  return { root, parts, layers, screen, keys, ball, dial, traces };
+  const alive = { bars: dt.children.slice(1, 5) as THREE.Mesh[], led: dt.children[5] as THREE.Mesh, faders: [ex.children[2], ex.children[4]] as THREE.Mesh[], pupil: [nx.children[2], nx.children[3]] as THREE.Mesh[] };
+  for (const o of [...alive.bars, ...alive.faders, ...alive.pupil]) o.userData.base = o.position.clone();
+  return { root, parts, layers, screen, keys, ball, dial, traces, alive };
 }
 
 /** Lit traces along the gutters, as straight segments between grid points (x, z). */

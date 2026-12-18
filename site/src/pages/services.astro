@@ -136,15 +136,17 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
   .ticket .small { font-size: 13px; margin: 10px 0 14px; }
   @media (max-width: 860px) { .est { grid-template-columns: 1fr; } .ticket { position: static; } }
   .cat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
-  .pk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line-strong); }
-  .pk article { padding: 22px 24px 8px 0; display: grid; gap: 8px; align-content: start; border-right: 1px solid var(--line); padding-left: 0; }
-  .pk article + article { padding-left: 24px; }
-  .pk article:last-child { border-right: 0; }
+  .pk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .pk article { padding: 24px; display: grid; gap: 8px; align-content: start; background: #fbf8f3; border-radius: 16px; box-shadow: 0 1px 0 var(--line), 0 20px 36px -30px rgba(38, 48, 59, 0.5); transition: transform 0.3s cubic-bezier(.2, .8, .2, 1), box-shadow 0.3s; }
+  .pk article:hover { transform: translateY(-6px) rotate(-0.6deg); box-shadow: 0 1px 0 var(--line), 0 30px 50px -30px rgba(38, 48, 59, 0.6); }
+  .pk article.pop { background: #26303b; color: #eef2f6; --soft: #b9c3ce; --accent: #f0ab90; }
+  .pk article.pop .tag { border-color: #f0ab90; color: #f0ab90; }
   .pk h3 { font-size: 22px; }
   .price { font-size: 30px; font-weight: 300; letter-spacing: -0.03em; }
   .pop .price { color: var(--accent); }
   .tag { margin-left: 8px; padding: 3px 6px; border: 1px solid var(--accent); color: var(--accent); border-radius: 3px; }
   .pk ul { margin: 6px 0 0; padding-left: 18px; color: var(--soft); font-size: 14.5px; }
   ol.row > li { padding: 12px 18px 12px 0; font-size: 14.5px; }
-  @media (max-width: 860px) { .pk { grid-template-columns: 1fr; } .pk article, .pk article + article { padding-left: 0; border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 20px; } }
+  @media (max-width: 860px) { .pk { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .pk article, .pk article:hover { transition: none; transform: none; } }
 </style>
