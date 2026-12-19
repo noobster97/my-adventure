@@ -78,6 +78,16 @@ your sign-off on screenshots or a preview link before the next phase starts. Eff
 - Full design review against doc 01 §5 rules, screen by screen.
 
 ## Phase 8 · QA and launch (1–2 sessions)
+
+> **Status (19 Dec 2026): ready to launch, waiting on your two steps.**
+> - Link and asset crawl of the production build under `/my-adventure/`: 16 pages, nothing broken (`npm run check:links`, also run by the deploy workflow).
+> - Lighthouse (mobile) on home, a project page, Core, Path and the payment lab: 100 / 100 / 100 / 100 (performance, accessibility, best practices, SEO); LCP 1.5–1.8 s, CLS ≤ 0.02. Measured without a GPU, so the still image was shown; devices without a GPU now always get the still (software renderer detected), and the 3D starts only when the page is idle.
+> - Smoke tests: every page on desktop, phone, no JavaScript, axe accessibility, plus the 3D scenes, Path, Lab, the estimate and the old-link redirects.
+> - Visitor stats: the Umami website ID from the old site; page views plus WhatsApp, email, résumé, outbound and instrument clicks; only on the live address.
+> - Only Chromium is available here; Safari and Firefox are checked by you after launch.
+> - `.github/workflows/deploy-site.yml` builds `site/`, checks links and publishes on every push to `main` that touches the site or the rate card.
+>
+> **Launch steps:** (1) you switch Settings → Pages → Source to "GitHub Actions"; (2) the branch is merged into `main`; (3) the workflow publishes; (4) we check the live URL. The old site's files stay in the repository (no longer served) and are tagged `legacy-v1` so the old version can be restored in one step.
 - Cross-browser (Chrome, Safari, Firefox; iOS Safari; Android Chrome), tiers, fallbacks, link check on the public URL.
 - Switch Pages source to Actions (you), domain setup (you, if D4 = C), merge, verify the live URL.
 - **Gate:** launch checklist (below) fully green.

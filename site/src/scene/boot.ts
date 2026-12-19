@@ -8,7 +8,9 @@ export function bootScenes() {
     for (const en of entries) {
       if (!en.isIntersecting) continue; io.unobserve(en.target);
       const fig = en.target as HTMLElement; fig.dataset.scene = 'loading';
-      import('./stage').then((m) => m.mountStage(fig, tier)).catch((err) => { fig.dataset.scene = 'failed'; if (import.meta.env.DEV) console.warn('Scene failed, keeping the still image.', err); });
+      const go = () => import('./stage').then((m) => m.mountStage(fig, tier)).catch((err) => { fig.dataset.scene = 'failed'; if (import.meta.env.DEV) console.warn('Scene failed, keeping the still image.', err); });
+      // Start after the page has settled so the 3D never competes with first paint.
+      'requestIdleCallback' in window ? (window as any).requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 300);
     }
   }, { rootMargin: '200px' });
   figs.forEach((f) => io.observe(f));

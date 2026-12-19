@@ -33,6 +33,7 @@ const person = {
     <meta property="og:image" content={new URL(url('og.png'), Astro.site)} />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="sitemap" href={url('sitemap-index.xml')} />
+    <meta name="analytics-id" content={site.analyticsId} />
     <script type="application/ld+json" set:html={JSON.stringify(jsonld ?? person)} />
   </head>
   <body>
@@ -40,6 +41,6 @@ const person = {
     <Header current={current} />
     <main id="main"><slot /></main>
     <Footer compact={current === 'contact/'} />
-    <script>import '../scripts/motion';</script>
+    <script>import '../scripts/motion'; import '../scripts/stats';</script>
   </body>
 </html>

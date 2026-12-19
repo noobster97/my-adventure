@@ -1,9 +1,11 @@
-# Builds the new site in site/ and publishes it to GitHub Pages.
-# Manual only for now: the current site is still served from the repository root of main.
-# At launch: Settings → Pages → Source: "GitHub Actions", then add `push: branches: [main]` below.
+# Builds the site in site/ and publishes it to GitHub Pages (https://noobster97.github.io/my-adventure/).
+# Requires Settings → Pages → Build and deployment → Source: "GitHub Actions".
 name: Deploy site
 
 on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'data/rate-card.json', '.github/workflows/deploy-site.yml']
   workflow_dispatch:
 
 permissions:
@@ -20,9 +22,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: withastro/action@v6
+      - uses: actions/setup-node@v4
         with:
-          path: site
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install
+        working-directory: site
+        run: npm ci
+      - name: Build
+        working-directory: site
+        run: npm run build
+      - name: Check links and assets
+        working-directory: site
+        run: npm run check:links
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
 
   deploy:
     needs: build
@@ -32,4 +48,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4

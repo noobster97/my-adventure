@@ -9,6 +9,8 @@ export const site = {
   whatsapp: '601114648597',
   github: 'https://github.com/noobster97',
   linkedin: 'https://www.linkedin.com/in/muhammadsyafiq97',
+  // Umami (cookie-free visitor stats), the same website ID as the previous site.
+  analyticsId: '3af10241-b1de-4099-b86d-7e510ea34f25',
   description:
     "Muhammad Syafiq, a software engineer in Kedah, Malaysia, builds business systems, payment integrations and AI-assisted tools.",
 };

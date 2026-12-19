@@ -1,3 +1,5 @@
+> **The site now lives in [`site/`](site/)** (Astro, built and published by GitHub Actions). See [`site/README.md`](site/README.md) and the plan in [`docs/planning/`](docs/planning/). The files below describe the previous site, kept for reference (tag `legacy-v1`). `data/rate-card.json` is still the single source of prices for the new site.
+
 # Muhammad Syafiq Portfolio
 
 Static portfolio site for Muhammad Syafiq bin Md Asri.
