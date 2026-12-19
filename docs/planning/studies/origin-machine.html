@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORIGIN · The Origin Machine · storyboard (Stage 1, not the website)</title>
+<!--
+  Stage 1 design study, round 3: "The Origin Machine". NOT production code.
+  One object carries the whole site: an idea goes in, a system comes out.
+    ?f=arrival   the machine, assembled, an idea waiting in the hopper
+    ?f=core      the machine comes apart: six modules, six capabilities
+    ?f=work      the machine reassembles itself into a project's architecture
+    ?f=lab       the machine runs a real-world flow: anatomy of a payment (API + webhook)
+    ?f=services  the machine prints your estimate from the real rate card
+    ?f=path      the machine's versions, 2019 to now
+  Keys: ← / → step through frames.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#2b47e3; --ink:#f6f1e7; --soft:rgba(246,241,231,.72); --line:rgba(246,241,231,.24); --card:#f6f1e7; --cardInk:#141414; --hot:#ff6a2b; }
+  html[data-f="work"]     { --bg:#ff6a2b; --ink:#141414; --soft:rgba(20,20,20,.7); --line:rgba(20,20,20,.22); --card:#141414; --cardInk:#f6f1e7; --hot:#141414; }
+  html[data-f="lab"]      { --bg:#18191d; --ink:#f6f1e7; --soft:rgba(246,241,231,.66); --line:rgba(246,241,231,.16); --card:#222328; --cardInk:#f6f1e7; --hot:#ff6a2b; }
+  html[data-f="services"] { --bg:#ffc12e; --ink:#141414; --soft:rgba(20,20,20,.7); --line:rgba(20,20,20,.22); --card:#141414; --cardInk:#f6f1e7; --hot:#141414; }
+  html[data-f="path"]     { --bg:#b49cff; --ink:#141414; --soft:rgba(20,20,20,.7); --line:rgba(20,20,20,.2); --card:#141414; --cardInk:#f6f1e7; --hot:#141414; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; background:var(--bg); color:var(--ink); overflow:hidden; font-family:"Archivo",system-ui,sans-serif; font-variation-settings:"wdth" 100; -webkit-font-smoothing:antialiased; }
+  canvas { position:fixed; inset:0; display:block; }
+  .ui { position:fixed; inset:0; pointer-events:none; }
+  .mono { font-family:"IBM Plex Mono",monospace; font-size:11.5px; font-weight:500; letter-spacing:.04em; text-transform:uppercase; }
+  .x { font-variation-settings:"wdth" 118; }
+  header { position:absolute; top:24px; left:36px; right:36px; display:flex; align-items:center; justify-content:space-between; }
+  .wm { display:flex; align-items:center; gap:10px; font-weight:850; font-size:20px; letter-spacing:.02em; font-variation-settings:"wdth" 125; }
+  .wm i { width:12px; height:12px; border-radius:50%; background:#ff6a2b; box-shadow:0 0 0 3px color-mix(in srgb,#ff6a2b 30%,transparent); }
+  html[data-f="work"] .wm i { background:#141414; box-shadow:none; }
+  nav { display:flex; gap:26px; align-items:center; font-size:14px; font-weight:550; }
+  nav span b { font-family:"IBM Plex Mono"; font-weight:500; font-size:10.5px; opacity:.6; margin-right:5px; }
+  nav span.on { text-decoration:underline; text-underline-offset:6px; text-decoration-thickness:2px; }
+  nav .btn { padding:9px 14px; border-radius:6px; background:var(--ink); color:var(--bg); }
+  .strip { position:absolute; left:36px; right:36px; bottom:22px; display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
+  .strip div { border-top:2px solid var(--line); padding-top:8px; display:flex; gap:8px; align-items:center; opacity:.75; }
+  .strip div.on { border-top-color:var(--ink); opacity:1; }
+  .strip s { width:10px; height:10px; border-radius:2px; display:block; flex:none; text-decoration:none; }
+  .pin { position:absolute; left:0; top:0; white-space:nowrap; }
+  .pin .t { display:inline-flex; align-items:center; gap:8px; padding:6px 10px 6px 8px; border-radius:5px; background:var(--card); color:var(--cardInk); font-size:12.5px; font-weight:600; transform:translate(14px,-50%); }
+  .pin .t s { width:8px; height:8px; border-radius:2px; display:block; text-decoration:none; }
+  .pin .t em { font-style:normal; font-family:"IBM Plex Mono"; font-size:10.5px; font-weight:500; opacity:.6; }
+  .pin::before { content:""; position:absolute; left:-4px; top:-4px; width:8px; height:8px; border-radius:50%; background:var(--card); box-shadow:0 0 0 3px color-mix(in srgb,var(--card) 35%,transparent); }
+  .pin.left .t { transform:translate(calc(-100% - 14px),-50%); }
+  .pin.big .t { flex-direction:column; align-items:flex-start; gap:3px; padding:10px 12px; max-width:240px; white-space:normal; }
+  .pin.big .t span { font-weight:400; font-size:12px; opacity:.75; line-height:1.35; }
+  .h1 { font-weight:850; font-variation-settings:"wdth" 112; letter-spacing:-.035em; line-height:.92; }
+  .lead { font-size:18px; line-height:1.45; color:var(--ink); max-width:36ch; }
+  .btns { display:flex; gap:10px; margin-top:26px; }
+  .b { padding:14px 18px; border-radius:7px; font-weight:650; font-size:15px; border:2px solid var(--ink); }
+  .b.p { background:var(--hot); border-color:var(--hot); color:#fff; }
+  html[data-f="work"] .b.p, html[data-f="services"] .b.p, html[data-f="path"] .b.p { color:var(--bg); }
+  .eyebrow { color:var(--soft); margin-bottom:18px; }
+  .card { background:var(--card); color:var(--cardInk); border-radius:10px; padding:22px; }
+  .facts { display:grid; grid-template-columns:auto 1fr; gap:10px 22px; margin-top:26px; font-size:14px; border-top:1px solid var(--line); padding-top:18px; }
+  .facts dt { color:var(--soft); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .chips span { font-size:12px; font-weight:600; padding:5px 8px; border-radius:4px; border:1.5px solid currentColor; opacity:.9; }
+  code, pre { font-family:"IBM Plex Mono",monospace; }
+  .frame-note { position:absolute; right:36px; bottom:64px; text-align:right; color:var(--soft); }
+  @media (max-width:760px){ nav span{display:none} header{left:20px;right:20px} .strip{left:20px;right:20px;grid-template-columns:repeat(6,1fr)} .strip div span{display:none} .frame-note{display:none} }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div class="ui">
+  <header>
+    <div class="wm"><i></i>ORIGIN</div>
+    <nav id="nav"></nav>
+  </header>
+  <div id="content"></div>
+  <div id="pins"></div>
+  <div class="strip" id="strip"></div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const FRAMES = ['arrival', 'core', 'work', 'lab', 'services', 'path'];
+const q = new URLSearchParams(location.search);
+const F = FRAMES.includes(q.get('f')) ? q.get('f') : 'arrival';
+document.documentElement.dataset.f = F;
+addEventListener('keydown', (e) => {
+  const i = FRAMES.indexOf(F);
+  if (e.key === 'ArrowRight') { q.set('f', FRAMES[(i + 1) % 6]); location.search = q; }
+  if (e.key === 'ArrowLeft') { q.set('f', FRAMES[(i + 5) % 6]); location.search = q; }
+});
+const MOBILE = innerWidth < 760;
+
+/* ---------------- Palette: one colour per module, used everywhere ---------------- */
+const COL = { cream: '#efe8d9', orange: '#ff6a2b', cobalt: '#2f55f0', sun: '#ffc12e', mint: '#2fd09c', lilac: '#b49cff', ink: '#141414', steel: '#c3c6cc' };
+const MODS = [
+  { id: '01', name: 'Engineering', col: COL.cream, line: 'The chassis everything stands on: PHP, Laravel, backend and frontend.' },
+  { id: '02', name: 'Integration', col: COL.orange, line: 'Ports and cables: REST APIs, webhooks, ToyyibPay, Billplz, Stripe, CHIP.' },
+  { id: '03', name: 'Data', col: COL.cobalt, line: 'Stacked like tables: PostgreSQL, MySQL, schemas that hold up.' },
+  { id: '04', name: 'Intelligence', col: COL.sun, line: 'The glass core: AI features, Claude Code and Codex, agents, local AI.' },
+  { id: '05', name: 'Experiments', col: COL.mint, line: 'Switches and sliders: prototypes, side projects, the lab.' },
+  { id: '06', name: 'Next', col: COL.lilac, line: 'The periscope: what I am building towards.' },
+];
+
+/* ---------------- Shell: nav, module strip ---------------- */
+const NAV = [['01', 'Core', 'core'], ['02', 'Work', 'work'], ['03', 'Lab', 'lab'], ['04', 'Services', 'services'], ['05', 'Path', 'path']];
+document.getElementById('nav').innerHTML = NAV.map(([n, l, f]) => `<span class="${f === F ? 'on' : ''}"><b>${n}</b>${l}</span>`).join('') + '<span class="btn">Contact</span>';
+const activeMod = { arrival: -1, core: 3, work: 1, lab: 1, services: 0, path: 5 }[F];
+document.getElementById('strip').innerHTML = MODS.map((m, i) => `<div class="mono ${i === activeMod ? 'on' : ''}"><s style="background:${m.col}"></s>${m.id}<span>&nbsp;${m.name}</span></div>`).join('');
+
+await Promise.all([document.fonts.load('800 60px Archivo'), document.fonts.load('500 30px "IBM Plex Mono"')]).catch(() => {});
+
+/* ---------------- Renderer, light, studio ---------------- */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.VSMShadowMap;
+const scene = new THREE.Scene();
+const BG = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+scene.background = new THREE.Color(BG);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+scene.environmentIntensity = F === 'lab' ? 0.55 : 0.85;
+
+// A photographer's cyclorama: floor sweeping up into a wall, all in the frame colour.
+(function cyclorama() {
+  const prof = [];
+  for (let z = 14; z > -2; z -= 1) prof.push([z, 0]);
+  for (let a = -Math.PI / 2; a >= -Math.PI; a -= Math.PI / 24) prof.push([-2 + 5 * Math.cos(a) + 0, 5 + 5 * Math.sin(a)]);
+  prof.push([-7, 30]);
+  const pos = [], idx = [];
+  prof.forEach(([z, y], i) => { pos.push(-40, y, z, 40, y, z); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: BG, side: THREE.DoubleSide })));
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: '#000000', opacity: F === 'lab' ? 0.45 : 0.22 }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.002; sh.receiveShadow = true; scene.add(sh);
+})();
+
+const key = new THREE.DirectionalLight('#fff4e6', F === 'lab' ? 2.2 : 2.6);
+key.position.set(-4, 9, 6); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 14; key.shadow.blurSamples = 20; key.shadow.bias = -0.0005;
+Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
+scene.add(key);
+const rim = new THREE.DirectionalLight('#ffffff', 0.9); rim.position.set(6, 4, -6); scene.add(rim);
+scene.add(new THREE.HemisphereLight('#ffffff', BG, F === 'lab' ? 0.35 : 0.55));
+
+/* ---------------- Materials ---------------- */
+const paint = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.42, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.3, ...o });
+const rubber = new THREE.MeshStandardMaterial({ color: COL.ink, roughness: 0.75 });
+const steel = new THREE.MeshStandardMaterial({ color: COL.steel, roughness: 0.28, metalness: 1 });
+const glass = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.04, transmission: 1, thickness: 0.25, ior: 1.45, transparent: true });
+const glow = (c, i = 2.2) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.4 });
+const rb = (w, h, d, r = 0.08) => new RoundedBoxGeometry(w, h, d, 5, r);
+const put = (o, p, r) => { o.position.set(...p); if (r) o.rotation.set(...r); return o; };
+const mesh = (g, m, shadow = true) => { const o = new THREE.Mesh(g, m); o.castShadow = shadow; o.receiveShadow = true; return o; };
+
+// Printed labels: small cream plates with a number and a name, like real hardware.
+function plate(num, name, w = 0.62, h = 0.16, bg = '#f6f1e7', fg = '#141414') {
+  const c = document.createElement('canvas'); c.width = 620; c.height = Math.round(620 * h / w);
+  const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = fg; g.font = '600 64px "IBM Plex Mono"'; g.textBaseline = 'middle'; g.fillText(num, 30, c.height / 2 + 2);
+  let fs = 78; g.font = `800 ${fs}px Archivo`; while (g.measureText(name.toUpperCase()).width > c.width - 180 && fs > 30) { fs -= 4; g.font = `800 ${fs}px Archivo`; } g.fillText(name.toUpperCase(), 150, c.height / 2 + 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), false);
+}
+
+/* ---------------- The Origin Machine ---------------- */
+// Every module is built at its own origin (bottom centre at 0,0,0) so it can sit on the chassis,
+// float in the exploded view, or stand on the floor as part of a project's architecture.
+function buildMachine(opts = {}) {
+  const M = { root: new THREE.Group(), mods: [] };
+  const add = (i, g, h, slot) => { Object.assign(g.userData, { i, h, slot }); M.root.add(g); M.mods[i] = g; };
+
+  // 01 Engineering: the chassis.
+  const ch = new THREE.Group();
+  ch.add(put(mesh(rb(4.6, 0.52, 2.0, 0.13), paint(COL.cream)), [0, 0.32, 0]));
+  ch.add(put(mesh(rb(4.5, 0.04, 1.9, 0.02), paint('#d9d0bd')), [0, 0.6, 0]));
+  for (const [x, z] of [[-2.0, -0.8], [2.0, -0.8], [-2.0, 0.8], [2.0, 0.8]]) ch.add(put(mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.07, 24), rubber), [x, 0.035, z]));
+  for (let k = 0; k < 7; k++) { const s = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 16), steel, false); s.rotation.x = Math.PI / 2; s.position.set(-2.05 + k * 0.17, 0.5, 1.005); ch.add(s); }
+  const p1 = plate('01', 'Origin MK-VII'); p1.position.set(-1.35, 0.3, 1.006); ch.add(p1);
+  // Output slot, where "what comes next" is printed.
+  ch.add(put(mesh(rb(1.3, 0.1, 0.12, 0.03), rubber, false), [1.45, 0.38, 0.96]));
+  add(0, ch, 0.62, new THREE.Vector3(0, 0, 0));
+
+  // 02 Integration: the port bank, orange.
+  const it = new THREE.Group();
+  it.add(put(mesh(rb(1.05, 0.95, 1.35, 0.1), paint(COL.orange)), [0, 0.475, 0]));
+  it.userData.ports = [];
+  [[-0.24, 0.62], [0.24, 0.62], [-0.24, 0.3], [0.24, 0.3]].forEach(([x, y]) => {
+    const ring = mesh(new THREE.TorusGeometry(0.1, 0.022, 12, 40), steel, false); ring.position.set(x, y, 0.68); it.add(ring);
+    const hole = mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.04, 32), rubber, false); hole.rotation.x = Math.PI / 2; hole.position.set(x, y, 0.665); it.add(hole);
+    it.userData.ports.push(new THREE.Vector3(x, y, 0.7));
+  });
+  const p2 = plate('02', 'Integration', 0.62, 0.15); p2.position.set(0, 0.84, 0.676); it.add(p2);
+  add(1, it, 0.95, new THREE.Vector3(-1.62, 0.62, -0.05));
+
+  // 03 Data: stacked trays, cobalt, each with a status light.
+  const dt = new THREE.Group();
+  for (let k = 0; k < 4; k++) {
+    const tray = new THREE.Group(); tray.position.y = 0.09 + k * 0.2; tray.userData.k = k;
+    tray.add(mesh(rb(1.0, 0.16, 1.3, 0.05), paint(COL.cobalt)));
+    tray.add(put(mesh(new THREE.SphereGeometry(0.03, 16, 12), glow(k === 2 ? COL.orange : COL.mint, 2.5), false), [0.38, 0, 0.655]));
+    const handle = mesh(rb(0.36, 0.035, 0.04, 0.015), steel, false); handle.position.set(-0.1, 0, 0.67); tray.add(handle);
+    dt.add(tray);
+  }
+  const p3 = plate('03', 'Data', 0.42, 0.12); p3.position.set(0, 0.86, 0.0); p3.rotation.x = -Math.PI / 2; dt.add(p3);
+  add(2, dt, 0.86, new THREE.Vector3(-0.45, 0.62, -0.1));
+
+  // 04 Intelligence: a sun-yellow base, glass dome, a warm core inside.
+  const ai = new THREE.Group();
+  ai.add(put(mesh(rb(1.05, 0.55, 1.2, 0.1), paint(COL.sun)), [0, 0.275, 0]));
+  ai.add(put(mesh(new THREE.TorusGeometry(0.43, 0.035, 16, 64), steel), [0, 0.56, -0.05], [Math.PI / 2, 0, 0]));
+  const dome = mesh(new THREE.SphereGeometry(0.42, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), glass, false); dome.position.set(0, 0.56, -0.05); ai.add(dome);
+  const core = mesh(new THREE.IcosahedronGeometry(0.17, 2), glow('#ffd68a', 1.6), false); core.position.set(0, 0.74, -0.05); ai.add(core); ai.userData.core = core;
+  const knob = mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.1, 48), rubber); knob.rotation.x = Math.PI / 2; knob.position.set(0.26, 0.28, 0.63); ai.add(knob);
+  const tick = mesh(new THREE.BoxGeometry(0.02, 0.1, 0.02), paint(COL.sun), false); tick.position.set(0.26, 0.33, 0.69); ai.add(tick);
+  const p4 = plate('04', 'Intelligence', 0.5, 0.12); p4.position.set(-0.2, 0.28, 0.606); ai.add(p4);
+  add(3, ai, 1.0, new THREE.Vector3(0.68, 0.62, -0.05));
+
+  // 05 Experiments: a mint control deck with toggles and sliders.
+  const ex = new THREE.Group();
+  const deck = new THREE.Group(); deck.rotation.x = -0.32; deck.position.set(0, 0.22, 0.12); ex.add(deck);
+  deck.add(mesh(rb(0.95, 0.24, 1.0, 0.07), paint(COL.mint)));
+  for (let k = 0; k < 3; k++) {
+    const base = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 20), steel, false); base.position.set(-0.28 + k * 0.2, 0.13, -0.22); deck.add(base);
+    const lever = mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.16, 12), steel); lever.position.set(-0.28 + k * 0.2, 0.2, -0.2); lever.rotation.x = k === 1 ? 0.5 : -0.5; deck.add(lever);
+  }
+  for (let k = 0; k < 2; k++) {
+    deck.add(put(mesh(rb(0.62, 0.02, 0.05, 0.01), rubber, false), [0, 0.125, 0.08 + k * 0.17]));
+    deck.add(put(mesh(rb(0.1, 0.06, 0.1, 0.02), paint(COL.cream)), [k ? 0.12 : -0.15, 0.15, 0.08 + k * 0.17]));
+  }
+  const p5 = plate('05', 'Lab', 0.34, 0.1); p5.position.set(0.26, 0.122, 0.36); p5.rotation.x = -Math.PI / 2; deck.add(p5);
+  add(4, ex, 0.45, new THREE.Vector3(1.75, 0.62, 0.15));
+
+  // 06 Next: a lilac periscope looking ahead.
+  const nx = new THREE.Group();
+  nx.add(put(mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.3, 24), steel), [0, 0.65, 0]));
+  const head = mesh(rb(0.5, 0.34, 0.42, 0.08), paint(COL.lilac)); head.position.set(0, 1.42, 0.05); nx.add(head);
+  const lens = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 40), glass, false); lens.rotation.x = Math.PI / 2; lens.position.set(0, 1.42, 0.3); nx.add(lens);
+  nx.add(put(mesh(new THREE.TorusGeometry(0.11, 0.02, 12, 40), rubber, false), [0, 1.42, 0.3]));
+  add(5, nx, 1.6, new THREE.Vector3(1.95, 0.62, -0.62));
+
+  // The idea path: a glass hopper, a glass tube, and the idea itself (an orange token).
+  const path = new THREE.Group(); M.root.add(path); M.path = path;
+  const hopper = mesh(new THREE.LatheGeometry([[0.07, 0], [0.09, 0.06], [0.5, 0.6], [0.53, 0.65]].map(([x, y]) => new THREE.Vector2(x, y)), 48), glass, false);
+  hopper.position.set(-2.05, 1.9, -0.55); path.add(hopper);
+  const tubeCurve = new THREE.CatmullRomCurve3([[-2.05, 1.92, -0.55], [-2.0, 1.75, -0.6], [-1.2, 1.8, -0.62], [-0.45, 1.7, -0.6], [0.25, 1.72, -0.5], [0.6, 1.4, -0.12]].map((p) => new THREE.Vector3(...p)));
+  path.add(mesh(new THREE.TubeGeometry(tubeCurve, 120, 0.075, 20), glass, false));
+  const idea = mesh(new THREE.SphereGeometry(0.2, 40, 24), glow(COL.orange, 2.4), false); idea.position.set(-2.05, 2.25, -0.55); path.add(idea);
+  const ideaLight = new THREE.PointLight(COL.orange, 2.5, 2.5, 2); ideaLight.position.copy(idea.position); path.add(ideaLight);
+  [0.35, 0.6, 0.82].forEach((t) => { const s = mesh(new THREE.SphereGeometry(0.06, 24, 16), glow(COL.orange, 2.2), false); s.position.copy(tubeCurve.getPointAt(t)); path.add(s); });
+  M.idea = idea; M.hopper = hopper;
+
+  M.assemble = () => M.mods.forEach((g) => g.position.copy(g.userData.slot));
+  M.assemble();
+  return M;
+}
+
+// Cables: soft rubber leads between two world points, sagging under their own weight.
+function cable(a, b, sag = 0.5, col = COL.ink, r = 0.028) {
+  const mid = a.clone().lerp(b, 0.5); mid.y -= sag; mid.z += 0.25;
+  const c = new THREE.CatmullRomCurve3([a, a.clone().add(new THREE.Vector3(0, -0.05, 0.18)), mid, b.clone().add(new THREE.Vector3(0, -0.05, 0.18)), b]);
+  return mesh(new THREE.TubeGeometry(c, 80, r, 12), col === COL.ink ? rubber : paint(col), true);
+}
+// Glass pipes between modules carry requests (orange tokens) in project and lab views.
+function pipe(a, b, lift = 0.9, tokens = [], tokenCol = COL.orange) {
+  const g = new THREE.Group();
+  const m = a.clone().lerp(b, 0.5); m.y += lift;
+  const c = new THREE.QuadraticBezierCurve3(a, m, b);
+  g.add(mesh(new THREE.TubeGeometry(c, 90, 0.06, 16), glass, false));
+  g.add(mesh(new THREE.TubeGeometry(c, 90, 0.012, 8), new THREE.MeshStandardMaterial({ color: tokenCol, roughness: 0.5, transparent: true, opacity: 0.55 }), false));
+  tokens.forEach((t) => { const s = mesh(new THREE.SphereGeometry(t.big ? 0.1 : 0.055, 24, 16), glow(tokenCol, t.big ? 3 : 2.2), false); s.position.copy(c.getPoint(t.t ?? t)); g.add(s); if (t.big) { const l = new THREE.PointLight(tokenCol, 3, 2.2, 2); l.position.copy(s.position); g.add(l); } });
+  g.userData.curve = c; scene.add(g); return g;
+}
+const wp = (g, local) => g.localToWorld(local.clone());
+const top = (g, dz = 0) => wp(g, new THREE.Vector3(0, g.userData.h, dz));
+
+/* ---------------- Frames ---------------- */
+const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.1, 200);
+let shiftX = 0; // fraction of the viewport to push the subject right (+) or left (-)
+const pins = [];
+const content = document.getElementById('content');
+const pin = (pos, html, cls = '') => pins.push({ pos, html, cls });
+
+if (F === 'arrival' || F === 'core' || F === 'services') {
+  const M = buildMachine(); scene.add(M.root);
+  M.root.rotation.y = -0.38;
+  M.root.updateMatrixWorld(true);
+  // Cables from the port bank to the other modules.
+  const it = M.mods[1];
+  const ports = it.userData.ports.map((p) => wp(it, p));
+  const ends = [wp(M.mods[2], new THREE.Vector3(-0.3, 0.2, 0.62)), wp(M.mods[3], new THREE.Vector3(-0.35, 0.12, 0.58)), wp(M.mods[4], new THREE.Vector3(-0.45, 0.12, 0.3)), wp(M.mods[0], new THREE.Vector3(0.3, 0.45, 0.98))];
+
+  if (F === 'core') {
+    // Exploded along the machine's own axes: each module lifts straight up from its slot.
+    const lift = [[0, 0, 0], [-0.45, 1.05, 0.2], [0, 1.75, 0], [0.35, 1.15, 0.1], [0.6, 0.65, 0.45], [0.75, 1.55, -0.2]];
+    M.mods.forEach((g, i) => g.position.add(new THREE.Vector3(...lift[i])));
+    M.mods[2].children.forEach((tray) => { if (tray.userData.k !== undefined) tray.position.y += tray.userData.k * 0.12; });
+    M.path.position.set(-0.3, 1.5, -0.2); M.path.children.forEach((c, k) => { if (k === 1 || k > 3) c.visible = false; });
+    M.root.updateMatrixWorld(true);
+    MODS.forEach((m, i) => {
+      const g = M.mods[i]; const p = wp(g, new THREE.Vector3(i === 0 ? 2.35 : i === 5 ? 0.3 : 0.56, i === 5 ? 1.42 : g.userData.h * (i === 0 ? 0.5 : 0.55), 0.2));
+      pin(p, `<span class="t" style="${i === 3 ? 'background:#ffc12e' : ''}"><s style="background:${m.col}"></s><em>${m.id}</em>${m.name}</span>`);
+    });
+    // Cables stretch between the separated modules instead of disappearing.
+    const it2 = M.mods[1]; const ports2 = it2.userData.ports.map((p) => wp(it2, p));
+    const ends2 = [wp(M.mods[2], new THREE.Vector3(-0.3, 0.2, 0.62)), wp(M.mods[3], new THREE.Vector3(-0.35, 0.12, 0.58)), wp(M.mods[4], new THREE.Vector3(-0.45, 0.12, 0.3)), wp(M.mods[0], new THREE.Vector3(0.3, 0.45, 0.98))];
+    camera.position.set(4.6, 4.4, 15); camera.lookAt(0.3, 1.55, 0); shiftX = 0.15;
+    content.innerHTML = `<section style="position:absolute;left:36px;top:132px;width:390px">
+      <div class="eyebrow mono">01 · The core · scroll to take it apart</div>
+      <h2 class="h1" style="font-size:64px">Six parts.<br>One way of building.</h2>
+      <p class="lead" style="margin-top:22px;font-size:17px">Every system I build uses the same six parts in different proportions. Pick one to see the proof: projects and working experiments.</p>
+      <div class="card" style="margin-top:26px">
+        <div class="mono" style="opacity:.6">Part 04 · selected</div>
+        <div style="font-weight:800;font-size:24px;margin-top:6px;font-variation-settings:'wdth' 112">Intelligence</div>
+        <div class="chips"><span>Gemini API</span><span>Claude Code</span><span>Codex</span><span>Agents</span><span>Local AI</span></div>
+        <div class="mono" style="margin-top:16px;opacity:.6">Proof</div>
+        <div style="margin-top:6px;font-size:14px;line-height:1.6">maispend → AI spending tips<br>Design Web Visualizer → AI palettes<br>Lab 03 → Agent run replay</div>
+      </div></section>`;
+  } else {
+    ports.forEach((p, k) => scene.add(cable(p, ends[k], 0.32)));
+  }
+
+  if (F === 'arrival') {
+    camera.position.set(5.6, 3.6, 10.8); camera.lookAt(0.1, 1.05, 0); shiftX = MOBILE ? 0 : 0.19;
+    pin(wp(M.path, M.idea.position.clone().add(new THREE.Vector3(0.1, 0.05, 0))), '<span class="t"><s style="background:#ff6a2b"></s>Your idea goes in here<em>click</em></span>');
+    pin(wp(M.mods[0], new THREE.Vector3(1.45, 0.42, 1.0)), '<span class="t"><s style="background:#efe8d9"></s>What comes next comes out here</span>');
+    content.innerHTML = MOBILE
+      ? `<section style="position:absolute;left:20px;right:20px;bottom:64px"><div class="eyebrow mono">Muhammad Syafiq · Software engineer · Kedah, MY</div><h1 class="h1" style="font-size:52px">Everything begins with an idea.</h1><p class="lead" style="margin-top:14px;font-size:16px">I build what comes next: business systems, payment integrations and AI tools.</p><div class="btns"><span class="b p">Hire me</span><span class="b">Start a project</span></div></section>`
+      : `<section style="position:absolute;left:36px;bottom:96px;width:620px">
+      <div class="eyebrow mono">Muhammad Syafiq · Software engineer · Kedah, Malaysia</div>
+      <h1 class="h1" style="font-size:84px">Everything begins with an idea.</h1>
+      <p class="lead" style="margin-top:24px">I build what comes next: business systems, payment integrations and AI-assisted tools. Drop an idea into the machine and watch how I build.</p>
+      <div class="btns" style="pointer-events:auto"><span class="b p">Hire me as an engineer</span><span class="b">Start a project</span></div></section>
+      <div class="frame-note mono">Frame 1 / 6 · Arrival</div>`;
+    if (MOBILE) { camera.position.set(3.4, 5.2, 22); camera.lookAt(0, -2.0, 0); pins.length = 1; }
+  }
+
+  if (F === 'services') {
+    // The machine prints your estimate: a long paper ticket curling out of the output slot.
+    const c = document.createElement('canvas'); c.width = 520; c.height = 1500; const g = c.getContext('2d');
+    g.fillStyle = '#fbf7ee'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#141414';
+    g.font = '800 54px Archivo'; g.fillText('ORIGIN', 40, 90);
+    g.font = '500 24px "IBM Plex Mono"';
+    const L = (y, a, b = '') => { g.fillText(a, 40, y); if (b) { g.textAlign = 'right'; g.fillText(b, 480, y); g.textAlign = 'left'; } };
+    L(140, 'ESTIMATE  #OM-0142'); L(176, '18 DEC 2026');
+    g.fillRect(40, 210, 440, 2);
+    L(270, 'Business Website', 'RM 1,800'); L(310, '  up to 6 pages, CMS');
+    L(380, 'Pro Care', 'RM 450/mo'); L(420, '  updates, backups, fixes');
+    g.fillRect(40, 470, 440, 2);
+    g.font = '600 30px "IBM Plex Mono"'; L(530, 'TODAY', 'RM 1,800'); L(574, 'MONTHLY', 'RM 450');
+    g.font = '500 22px "IBM Plex Mono"'; L(650, 'Valid until 30 Jun 2027'); L(686, 'Free chat before every quote');
+    for (let k = 0; k < 40; k++) g.fillRect(40 + k * 11, 760, 6 + (k * 7) % 5, 90);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const W = 1.15, H = 2.2, geo = new THREE.PlaneGeometry(W, H, 1, 80); const pa = geo.attributes.position;
+    for (let k = 0; k < pa.count; k++) {
+      const sd = H / 2 - pa.getY(k), R = 0.3, a1 = R * Math.PI / 2; let yy, zz;
+      if (sd <= a1) { yy = -R * (1 - Math.cos(sd / R)); zz = R * Math.sin(sd / R); }
+      else if (sd <= a1 + 0.07) { yy = -R - (sd - a1); zz = R; }
+      else { const u = sd - a1 - 0.07, R2 = 0.04; yy = -R - 0.07 - Math.min(u, R2) * 0.5; zz = R + u; }
+      pa.setXYZ(k, pa.getX(k), yy, zz);
+    }
+    geo.computeVertexNormals();
+    const ticket = mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide }));
+    ticket.position.set(1.45, 0.38, 1.0); M.mods[0].add(ticket);
+    M.idea.visible = true;
+    camera.position.set(6.2, 4.2, 10.8); camera.lookAt(0.7, 0.7, 0.9); shiftX = 0.2;
+    pin(wp(M.mods[0], new THREE.Vector3(1.45, 0.42, 1.0)), '<span class="t"><s style="background:#efe8d9"></s>Your estimate, printed</span>');
+    const row = (n, p, s = '', on = false, pop = false) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-top:1px solid var(--line);${on ? 'font-weight:700' : ''}"><span>${on ? '● ' : '○ '}${n}${pop ? ' <span class="mono" style="font-size:10px;padding:3px 6px;border:1.5px solid currentColor;border-radius:4px;margin-left:6px">Popular</span>' : ''}</span><span style="font-variant-numeric:tabular-nums">${p}${s}</span></div>`;
+    content.innerHTML = `<section style="position:absolute;left:36px;top:120px;width:470px">
+      <div class="eyebrow mono">04 · Services · prices in RM · updated 14 Oct 2026</div>
+      <h2 class="h1" style="font-size:76px">Work with me.</h2>
+      <p class="lead" style="margin-top:18px;font-size:17px">Clear prices before we start. Pick what you need and the machine prints your estimate.</p>
+      <div class="mono" style="display:flex;gap:18px;margin-top:26px"><span style="border-bottom:2px solid var(--ink);padding-bottom:6px">Website</span><span style="opacity:.6">Business system</span><span style="opacity:.6">Mobile app</span><span style="opacity:.6">Care</span></div>
+      <div style="margin-top:8px;font-size:15px">${row('Landing Page', 'RM 800')}${row('Business Website', 'RM 1,800', '', true, true)}${row('Website + Admin', 'from RM 3,500')}${row('Pro Care (add-on)', 'RM 450', '/mo', true)}</div>
+      <div class="btns"><span class="b p">Send on WhatsApp</span><span class="b">Download rate card</span></div></section>
+      <div class="frame-note mono">Frame 5 / 6 · Services · real prices from data/rate-card.json</div>`;
+  }
+}
+
+if (F === 'work' || F === 'lab') {
+  // The machine reassembles itself into a system's architecture: same modules, new arrangement.
+  const M = buildMachine(); scene.add(M.root);
+  M.mods[0].visible = false; M.path.visible = false;
+  const place = (i, x, z, ry = 0) => { const g = M.mods[i]; g.position.set(x, 0, z); g.rotation.y = ry; };
+  if (F === 'work') {
+    M.mods[3].visible = false;
+    place(4, -2.6, 0.9, 0.5); place(1, -0.7, 0.0, 0.15); place(2, 1.5, -1.0, -0.2); place(5, 2.4, 1.2, -0.5);
+    M.root.updateMatrixWorld(true);
+    const [cl, api, db, pay] = [M.mods[4], M.mods[1], M.mods[2], M.mods[5]];
+    pipe(top(cl), top(api), 0.9, [0.3, { t: 0.62, big: true }]);
+    pipe(top(api), top(db), 0.8, [0.45]);
+    pipe(wp(api, new THREE.Vector3(0.3, 0.5, 0.6)), wp(pay, new THREE.Vector3(0, 1.2, -0.1)), 0.6, [0.55], COL.lilac);
+    pin(top(cl).add(new THREE.Vector3(0, 0.15, 0)), '<span class="t"><s style="background:#2fd09c"></s>Booking page<em>React · TypeScript</em></span>', 'left');
+    pin(top(api).add(new THREE.Vector3(0.1, 0.1, 0)), '<span class="t"><s style="background:#ff6a2b"></s>Booking API<em>Laravel</em></span>');
+    pin(top(db).add(new THREE.Vector3(0.2, 0, 0)), '<span class="t"><s style="background:#2f55f0"></s>Bookings, clients<em>MySQL</em></span>');
+    pin(wp(pay, new THREE.Vector3(0.3, 1.45, 0)), '<span class="t"><s style="background:#b49cff"></s>Deposits<em>Stripe</em></span>');
+    camera.position.set(3.0, 5.6, 13.8); camera.lookAt(0.1, 0.6, 0.2); shiftX = 0.16;
+    content.innerHTML = `<section style="position:absolute;left:36px;top:118px;width:440px">
+      <div class="eyebrow mono">02 · Work · project 1 of 8 · live product</div>
+      <h2 class="h1" style="font-size:78px">MaiGambar.my</h2>
+      <p class="lead" style="margin-top:18px;font-size:17px">Photographers get their own booking page, take payments and manage clients in one place.</p>
+      <dl class="facts"><dt>Problem</dt><dd>Bookings lived in WhatsApp chats and bank-transfer screenshots.</dd><dt>My part</dt><dd>Product, backend, frontend, payments</dd><dt>Stack</dt><dd>Laravel · React · TypeScript · Stripe · MySQL</dd><dt>Status</dt><dd>Live · maigambar.my ↗</dd></dl>
+      <div class="btns"><span class="b p">How it works</span><span class="b">Decisions &amp; trade-offs</span></div></section>
+      <div class="frame-note mono">Frame 3 / 6 · the machine rebuilt as this project's architecture<br>problem line and architecture are placeholders to confirm with you</div>`;
+  } else {
+    M.mods[3].visible = false;
+    place(4, -1.9, 1.0, 0.45); place(1, -0.5, -0.5, 0.1); place(5, 1.5, -0.6, -0.5); place(2, 0.5, 1.6, -0.15);
+    M.root.updateMatrixWorld(true);
+    const [cl, srv, gw, db] = [M.mods[4], M.mods[1], M.mods[5], M.mods[2]];
+    pipe(top(cl), top(srv), 0.8, [0.5], COL.cream);
+    pipe(wp(srv, new THREE.Vector3(0.2, 0.95, 0)), wp(gw, new THREE.Vector3(-0.1, 1.25, 0)), 0.7, [0.3], COL.cream);
+    pipe(wp(gw, new THREE.Vector3(0, 1.15, 0.2)), wp(srv, new THREE.Vector3(0.35, 0.7, 0.4)), -0.2, [{ t: 0.45, big: true }], COL.orange);
+    pipe(wp(srv, new THREE.Vector3(0.2, 0.4, 0.6)), top(db), 0.5, [], COL.cream);
+    pin(top(cl).add(new THREE.Vector3(0, 0.1, 0)), '<span class="t"><s style="background:#2fd09c"></s>Customer<em>browser</em></span>');
+    pin(top(srv).add(new THREE.Vector3(0, 0.15, 0)), '<span class="t"><s style="background:#ff6a2b"></s>Your server<em>Laravel</em></span>', 'left');
+    pin(wp(gw, new THREE.Vector3(0.3, 1.55, 0)), '<span class="t" style="flex-direction:column;align-items:flex-start;gap:2px"><span><s style="background:#b49cff;display:inline-block;margin-right:6px"></s>Payment gateway</span><em>ToyyibPay · Billplz · CHIP · Stripe</em></span>', 'left');
+    pin(top(db).add(new THREE.Vector3(0.3, 0, 0)), '<span class="t"><s style="background:#2f55f0"></s>Orders<em>PostgreSQL</em></span>');
+    camera.position.set(0.2, 6.6, 14.5); camera.lookAt(0, 0.5, 0.4); shiftX = 0.0;
+    const steps = ['Customer clicks Pay', 'Server creates a bill', 'Redirect to the gateway', 'Customer pays', 'Gateway calls back (webhook)', 'Verify the signature', 'Mark the order paid, once'];
+    content.innerHTML = `<section class="card" style="position:absolute;left:36px;top:110px;width:330px;padding:24px">
+      <div class="mono" style="opacity:.6">03 · Lab · experiment 01</div>
+      <h2 class="h1" style="font-size:40px;margin-top:10px">Anatomy of a payment</h2>
+      <ol style="list-style:none;margin-top:20px;font-size:14px">${steps.map((s, i) => `<li style="display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);${i === 4 ? 'color:#ff6a2b;font-weight:700' : i > 4 ? 'opacity:.45' : ''}"><span class="mono" style="font-size:11px;padding-top:2px">0${i + 1}</span>${s}</li>`).join('')}</ol>
+      <div class="mono" style="margin-top:18px;opacity:.6">Break it</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;font-size:13.5px"><label>◉ Callback arrives twice</label><label style="opacity:.7">○ Customer closes the tab</label><label style="opacity:.7">○ Signature doesn't match</label></div>
+      <div style="display:flex;gap:8px;margin-top:20px"><span class="b" style="border-color:var(--line);padding:10px 14px">◀</span><span class="b p" style="padding:10px 16px">Step 5 of 7 ▶</span></div></section>
+      <section class="card" style="position:absolute;right:36px;top:110px;width:372px;padding:22px">
+      <div class="mono" style="opacity:.6">Request · arriving now</div>
+      <pre style="margin-top:12px;font-size:12.5px;line-height:1.6;white-space:pre-wrap"><span style="color:#ff6a2b">POST</span> /payments/callback
+content-type: application/x-www-form-urlencoded
+
+<span style="opacity:.55">{</span>
+  "order_id": "INV-1042",
+  "status":   "paid",
+  "amount":   "180.00",
+  "signature":"9f2c…e71a"
+<span style="opacity:.55">}</span></pre>
+      <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px;font-size:13.5px;line-height:1.7">
+        <div>✓ Signature verified (HMAC)</div><div style="color:#ff6a2b">⚠ Second callback for INV-1042</div><div>✓ Already paid → ignored (idempotent)</div><div style="opacity:.55">→ 200 OK, nothing charged twice</div></div>
+      <div class="mono" style="margin-top:16px;opacity:.5;font-size:10.5px;line-height:1.6">Simulated in your browser. No real payment provider is contacted.</div></section>
+      <div class="frame-note mono" style="bottom:64px;right:auto;left:420px;text-align:left">Frame 4 / 6 · same modules, now an API + webhook flow you can step through and break</div>`;
+  }
+}
+
+if (F === 'path') {
+  // The machine's revisions, 2019 → now, each one carrying more modules.
+  const REVS = [
+    { y: '2019', role: 'Mobile App Developer', org: 'Skynue Sdn Bhd', mods: [0, 4] },
+    { y: '2020–22', role: 'Asst. Executive Officer, IT', org: 'Lembaga Hasil Dalam Negeri', mods: [0, 2, 4] },
+    { y: '2022–24', role: 'Back End Developer', org: 'Applink Solutions', mods: [0, 1, 2, 4] },
+    { y: '2024–26', role: 'Full Stack Developer', org: 'MADAD', mods: [0, 1, 2, 3, 4] },
+    { y: '2026 →', role: 'Software Developer', org: 'GEITNA Network', mods: [0, 1, 2, 3, 4, 5] },
+  ];
+  const shelf = mesh(rb(16, 0.22, 2.6, 0.06), paint('#f6f1e7')); shelf.position.set(0, 0.11, 0); scene.add(shelf);
+  REVS.forEach((r, i) => {
+    const M = buildMachine(); M.root.scale.setScalar(0.5); M.root.position.set(-5.2 + i * 2.6, 0.22, 0); M.root.rotation.y = -0.3; scene.add(M.root);
+    M.mods.forEach((g, k) => { if (!r.mods.includes(k)) g.visible = false; });
+    if (i < 4) M.path.visible = false;
+    M.root.updateMatrixWorld(true);
+    pin(new THREE.Vector3(-5.2 + i * 2.6, 0.05, 1.35), `<span class="t" style="flex-direction:column;align-items:flex-start;gap:2px;transform:translate(-50%,8px)"><em>Rev ${String.fromCharCode(65 + i)} · ${r.y}</em>${r.role}<span style="font-weight:400;opacity:.7">${r.org}</span></span>`, 'path');
+  });
+  camera.position.set(0, 5.2, 19); camera.lookAt(0, 0.4, 0); camera.fov = 30;
+  content.innerHTML = `<section style="position:absolute;left:36px;top:110px;width:620px">
+    <div class="eyebrow mono">05 · Path · 2019 → now</div>
+    <h2 class="h1" style="font-size:76px">How the machine grew.</h2>
+    <p class="lead" style="margin-top:16px;font-size:17px;max-width:46ch">Each job added a part. Mobile apps first, then government systems, then APIs and data, then full stack, payments and AI.</p></section>
+    <div class="frame-note mono">Frame 6 / 6 · OutSystems still to place · roles from the current site, to confirm</div>`;
+}
+
+/* ---------------- Pins & render ---------------- */
+const pinsEl = document.getElementById('pins');
+pins.forEach((p) => { p.el = document.createElement('div'); p.el.className = 'pin ' + p.cls; p.el.innerHTML = p.html; pinsEl.appendChild(p.el); });
+const style = document.createElement('style'); style.textContent = '.pin.path::before{display:none}'; document.head.appendChild(style);
+
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.setViewOffset(w, h, -w * shiftX, 0, w, h); camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+const v = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  renderer.render(scene, camera);
+  pins.forEach((p) => { v.copy(p.pos).project(camera); p.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px)`; });
+});
+</script>
+</body>
+</html>

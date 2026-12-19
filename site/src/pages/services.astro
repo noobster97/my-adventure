@@ -1,0 +1,152 @@
+---
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.astro';
+import { rateCard } from '../data/rates';
+import { wa } from '../data/site';
+import { rm } from '../lib';
+const m = rateCard.meta;
+const updated = new Date(m.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const price = (p: { price: number; prefix?: string; suffix?: string; unit?: string }) => `${p.prefix ? p.prefix + ' ' : ''}${rm(p.price)}${p.suffix || p.unit || ''}`;
+---
+<Base title="Services" current="services/" description="Websites, business systems, mobile apps and care plans, with clear prices in RM before we start.">
+  <Intro eyebrow={`Services · prices in RM · updated ${updated}`}>
+    <Fragment slot="title">Let's build yours.</Fragment>
+    <Fragment slot="lead">{m.subtitle}</Fragment>
+    <div class="links"><a class="primary" href={wa('Hi Syafiq, I am interested in your services.')} rel="noopener" target="_blank">Chat on WhatsApp</a><a href={`mailto:${m.email}`}>Email me</a></div>
+  </Intro>
+
+  <section class="wrap" style="margin-top:64px" aria-label="How it works">
+    <ol class="row" style="list-style:none;padding:0;margin:0">
+      {m.process.map((s, i) => <li><span class="mono">0{i + 1} · {s.title}</span>{s.text}</li>)}
+    </ol>
+  </section>
+
+  <section class="section" id="estimate" aria-labelledby="est-h">
+    <div class="wrap est">
+      <div>
+        <p class="mono soft">Instant estimate</p>
+        <h2 id="est-h" style="font-size:clamp(30px,3.6vw,44px);margin-top:10px">What would it cost?</h2>
+        <p class="soft" style="margin-top:12px;max-width:42ch">Pick what you need. Prices come straight from the rate card below; anything marked “from” is a starting price we confirm together.</p>
+        <form class="pick" id="est-form">
+          {rateCard.categories.map((c) => (
+            <fieldset>
+              <legend class="mono soft">{c.name}</legend>
+              <label><input type="radio" name={c.id} value="" checked /> None</label>
+              {c.packages.map((p) => (
+                <label>
+                  <input type="radio" name={c.id} value={p.id} data-name={p.name} data-price={p.price} data-from={p.prefix ? '1' : ''} data-suffix={p.suffix || ''} />
+                  {p.name} <span class="soft">{price(p)}</span>
+                  {p.suffix && !/month|year/.test(p.suffix) && <input class="qty" type="number" min="1" max="200" value="1" aria-label={`${p.name}: how many (${p.suffix.replace('/', '')}s)`} data-qty-for={p.id} />}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+          <fieldset>
+            <legend class="mono soft">Add-ons</legend>
+            {rateCard.addons.map((a) => (
+              <label>
+                <input type="checkbox" name="addon" value={a.id} data-name={a.name} data-price={a.price} data-suffix={a.unit || ''} />
+                {a.name} <span class="soft">{rm(a.price)}{a.unit}</span>
+                {a.unit && <input class="qty" type="number" min="1" max="50" value="1" aria-label={`${a.name}: how many`} data-qty-for={a.id} />}
+              </label>
+            ))}
+          </fieldset>
+        </form>
+      </div>
+      <aside class="ticket" aria-live="polite">
+        <p class="mono soft">Your estimate</p>
+        <ul id="est-lines"><li class="soft">Nothing picked yet.</li></ul>
+        <div class="tot"><span>Today</span><b id="est-once">RM 0</b></div>
+        <div class="tot"><span>Monthly</span><b id="est-month">RM 0</b></div>
+        <p class="soft small" id="est-note">Free chat before every quote.</p>
+        <p class="links"><a class="primary" id="est-send" href={wa('Hi Syafiq, I am interested in your services.')} rel="noopener" target="_blank">Send this on WhatsApp</a></p>
+      </aside>
+    </div>
+    <script define:vars={{ phone: rateCard.meta.whatsapp }}>
+      window.__waPhone = phone;
+    </script>
+    <script>
+      const form = document.querySelector<HTMLFormElement>('#est-form')!;
+      const RM = (n: number) => 'RM ' + n.toLocaleString('en-MY');
+      const qty = (id: string) => Math.max(1, Number(form.querySelector<HTMLInputElement>(`[data-qty-for="${id}"]`)?.value || 1));
+      function update() {
+        const picked = [...form.querySelectorAll<HTMLInputElement>('input[type=radio]:checked, input[type=checkbox]:checked')].filter((i) => i.value);
+        let once = 0, month = 0, from = false; const lines: string[] = [];
+        for (const i of picked) {
+          const price = Number(i.dataset.price), suf = i.dataset.suffix || '', n = /month|year/.test(suf) || !suf ? 1 : qty(i.value);
+          const total = price * n; from ||= !!i.dataset.from;
+          if (/month/.test(suf)) month += total; else if (/year/.test(suf)) month += total / 12; else once += total;
+          lines.push(`${i.dataset.name}${n > 1 ? ` × ${n}` : ''}  ${i.dataset.from ? 'from ' : ''}${RM(total)}${/month|year/.test(suf) ? suf : ''}`);
+        }
+        const ul = document.querySelector('#est-lines')!; ul.textContent = '';
+        if (!lines.length) { const li = document.createElement('li'); li.className = 'soft'; li.textContent = 'Nothing picked yet.'; ul.append(li); }
+        for (const l of lines) { const li = document.createElement('li'); li.textContent = l; ul.append(li); }
+        document.querySelector('#est-once')!.textContent = (from ? 'from ' : '') + RM(Math.round(once));
+        document.querySelector('#est-month')!.textContent = RM(Math.round(month));
+        document.querySelector('#est-note')!.textContent = from ? 'Includes starting prices; we confirm the final quote after a free chat.' : 'Free chat before every quote.';
+        const msg = ['Hi Syafiq, I made an estimate on your site:', ...lines.map((l) => '• ' + l.replace(/\s{2,}/, ': ')), `Today: ${(from ? 'from ' : '') + RM(Math.round(once))}`, month ? `Monthly: ${RM(Math.round(month))}` : ''].filter(Boolean).join('\n');
+        (document.querySelector('#est-send') as HTMLAnchorElement).href = `https://wa.me/${(window as any).__waPhone}?text=${encodeURIComponent(lines.length ? msg : 'Hi Syafiq, I am interested in your services.')}`;
+      }
+      form.addEventListener('input', update); form.addEventListener('change', update); update();
+    </script>
+  </section>
+
+  {rateCard.categories.map((c) => (
+    <section class="section cat" aria-labelledby={`c-${c.id}`}>
+      <div class="wrap">
+        <div class="cat-head"><h2 id={`c-${c.id}`} style="font-size:clamp(30px,3.6vw,44px)">{c.name}</h2><p class="soft">{c.blurb}</p></div>
+        <div class="pk">
+          {c.packages.map((p) => (
+            <article class={p.popular ? 'pop' : ''}>
+              <p class="mono soft">{p.bestFor}{p.popular && <span class="tag">Most popular</span>}</p>
+              <h3>{p.name}</h3>
+              <p class="price">{price(p)}</p>
+              <p class="mono soft">{p.timeline}</p>
+              <ul>{p.features.map((f) => <li>{f}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  ))}
+
+  <section class="section" aria-labelledby="addons-h">
+    <div class="wrap">
+      <h2 id="addons-h" style="font-size:clamp(30px,3.6vw,44px);margin-bottom:24px">Add-ons</h2>
+      <table class="register"><tbody>
+        {rateCard.addons.map((a) => <tr><td>{a.name}</td><td style="text-align:right;white-space:nowrap">{rm(a.price)}{a.unit}</td></tr>)}
+      </tbody></table>
+      <div class="row" style="margin-top:48px">{m.perks.map((p) => <div><span class="mono">Good to know</span>{p.text}</div>)}</div>
+      {m.notes.map((n) => <p class="soft" style="margin-top:20px;font-size:14px">{n}</p>)}
+    </div>
+  </section>
+</Base>
+<style>
+  .est { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
+  .pick { margin-top: 24px; display: grid; gap: 18px; }
+  .pick fieldset { border: 0; border-top: 1px solid var(--line-strong); margin: 0; padding: 12px 0 0; display: grid; gap: 6px; }
+  .pick legend { padding: 0; margin-bottom: 6px; float: left; width: 100%; }
+  .pick label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 36px; font-size: 15px; cursor: pointer; }
+  .pick input[type=radio], .pick input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .qty { width: 64px; min-height: 32px; padding: 2px 8px; font: 16px var(--font); border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .ticket { position: sticky; top: 90px; background: #fbf8f3; border-radius: 10px; padding: 24px; box-shadow: 0 1px 0 var(--line), 0 18px 40px -28px rgba(38,48,59,.45); }
+  .ticket ul { list-style: none; margin: 14px 0; padding: 0 0 12px; border-bottom: 1px dashed var(--line-strong); display: grid; gap: 6px; font: 500 13px/1.5 var(--mono); }
+  .tot { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; }
+  .tot b { font-size: 26px; font-weight: 300; letter-spacing: -0.02em; }
+  .ticket .small { font-size: 13px; margin: 10px 0 14px; }
+  @media (max-width: 860px) { .est { grid-template-columns: 1fr; } .ticket { position: static; } }
+  .cat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+  .pk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .pk article { padding: 24px; display: grid; gap: 8px; align-content: start; background: #fbf8f3; border-radius: 16px; box-shadow: 0 1px 0 var(--line), 0 20px 36px -30px rgba(38, 48, 59, 0.5); transition: transform 0.3s cubic-bezier(.2, .8, .2, 1), box-shadow 0.3s; }
+  .pk article:hover { transform: translateY(-6px) rotate(-0.6deg); box-shadow: 0 1px 0 var(--line), 0 30px 50px -30px rgba(38, 48, 59, 0.6); }
+  .pk article.pop { background: #26303b; color: #eef2f6; --soft: #b9c3ce; --accent: #f0ab90; }
+  .pk article.pop .tag { border-color: #f0ab90; color: #f0ab90; }
+  .pk h3 { font-size: 22px; }
+  .price { font-size: 30px; font-weight: 300; letter-spacing: -0.03em; }
+  .pop .price { color: var(--accent); }
+  .tag { margin-left: 8px; padding: 3px 6px; border: 1px solid var(--accent); color: var(--accent); border-radius: 3px; }
+  .pk ul { margin: 6px 0 0; padding-left: 18px; color: var(--soft); font-size: 14.5px; }
+  ol.row > li { padding: 12px 18px 12px 0; font-size: 14.5px; }
+  @media (max-width: 860px) { .pk { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .pk article, .pk article:hover { transition: none; transform: none; } }
+</style>

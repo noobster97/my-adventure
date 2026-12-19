@@ -1,0 +1,27 @@
+---
+import { getCollection } from 'astro:content';
+import { url } from '../../lib';
+const path = await getCollection('experience');
+---
+<a class="pl" href={url('path/')} data-reveal>
+  <svg viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="30" x2="1000" y2="30" /></svg>
+  <ol>
+    {path.map((r, i) => <li style={`--i:${i}`}><span class="yr">{r.data.from}</span><span class="r">{r.data.role}</span></li>)}
+  </ol>
+</a>
+<style>
+  .pl { display: block; position: relative; text-decoration: none; padding-top: 8px; }
+  svg { position: absolute; left: 0; right: 0; top: 18px; width: 100%; height: 20px; }
+  line { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 1000; stroke-dashoffset: 0; }
+  :global(html.motion) .pl line { stroke-dashoffset: 1000; transition: stroke-dashoffset 1.6s cubic-bezier(.3, .8, .2, 1) 0.2s; }
+  :global(html.motion) .pl:global(.in) line { stroke-dashoffset: 0; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; position: relative; }
+  li { display: grid; gap: 6px; padding-top: 34px; position: relative; }
+  li::before { content: ''; position: absolute; top: 2px; left: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); border: 3px solid var(--accent); }
+  :global(html.motion) .pl li::before { transform: scale(0); transition: transform 0.4s cubic-bezier(.3, 1.6, .5, 1); transition-delay: calc(0.3s + var(--i) * 0.28s); }
+  :global(html.motion) .pl:global(.in) li::before { transform: scale(1); }
+  .yr { font: 300 clamp(26px, 3.2vw, 40px)/1 var(--font); letter-spacing: -0.03em; }
+  .r { font-size: 14px; color: var(--soft); }
+  .pl:hover .yr { color: var(--accent); }
+  @media (max-width: 700px) { ol { grid-template-columns: repeat(5, minmax(120px, 1fr)); overflow-x: auto; } svg { display: none; } }
+</style>

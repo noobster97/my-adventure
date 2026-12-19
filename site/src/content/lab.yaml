@@ -1,0 +1,21 @@
+- id: payment
+  order: 1
+  title: Anatomy of a payment
+  kind: simulation
+  status: ready
+  summary: Step through a hosted payment from "Pay" to "paid, once", then break it with a duplicate callback, a closed tab or a bad signature. Simulated in your browser; no payment provider is contacted.
+  parts: ["02", "03"]
+- id: schema-bench
+  order: 2
+  title: Schema bench
+  kind: live in your browser
+  status: planned
+  summary: Explore an example clinic-queue schema and run real SQL against PostgreSQL running inside your browser.
+  parts: ["03"]
+- id: agent-replay
+  order: 3
+  title: Agent run replay
+  kind: replay
+  status: planned
+  summary: A recorded AI-assisted engineering session, replayed step by step, showing where the human stays in control.
+  parts: ["04"]

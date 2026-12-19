@@ -1,0 +1,293 @@
+// Renders the live instrument over its still image. Loaded only when capability.ts says the device can take it.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildInstrument, screenTexture, productTexture, textScreen, yearScreen, addTrace, PAL, CELLS, W, D, TOP, type Instrument } from './instrument';
+import type { Tier } from './capability';
+import { setSound, note, tick, arpeggio } from './sound';
+
+type Target = { label: string; sub?: string; href?: string; action?: 'idea'; obj: THREE.Object3D };
+
+export async function mountStage(figure: HTMLElement, tier: Tier) {
+  const img = figure.querySelector('img') as HTMLImageElement;
+  const base = (figure.dataset.base || '/').replace(/\/?$/, '/');
+  // Preview builds use file links (work.html); the real site uses folder links (work/).
+  const link = (h: string) => figure.dataset.links === 'file' ? base + h.replace(/^([^#]*?)\/(#|$)/, (_m, p, e) => `${p}.html${e}`) : base + h;
+  await document.fonts.ready;
+
+  // Renderer and canvas, laid exactly over the still.
+  const canvas = document.createElement('canvas');
+  canvas.className = 'scene-canvas'; canvas.setAttribute('aria-hidden', 'true');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: tier === 'full' ? 'high-performance' : 'low-power' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, tier === 'full' ? 2 : 1.5));
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+
+  // Studio: the page colour is the backdrop; only shadows are rendered on a catcher.
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.02).texture; scene.environmentIntensity = 0.95;
+  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: PAL.shadow, opacity: 0.26 }));
+  catcher.rotation.x = -Math.PI / 2; catcher.receiveShadow = true; scene.add(catcher);
+  // Soft studio light without area-light lookup tables (keeps the download small): a broad key, a cool strip, a warm rim.
+  const key = new THREE.DirectionalLight('#fff3e6', 1.5); key.position.set(-3, 8, 5);
+  const strip = new THREE.DirectionalLight('#ffffff', 0.7); strip.position.set(7, 3.5, 1);
+  const rim = new THREE.DirectionalLight('#ffd9c2', 0.8); rim.position.set(0, 3, -6);
+  const sun = new THREE.DirectionalLight('#fff4e6', 1.1); sun.position.set(-2, 12, 4); sun.castShadow = true;
+  const sm = tier === 'full' ? 2048 : 1024; sun.shadow.mapSize.set(sm, sm); sun.shadow.radius = tier === 'full' ? 22 : 12; sun.shadow.blurSamples = tier === 'full' ? 25 : 12; sun.shadow.bias = -0.0003;
+  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
+  scene.add(key, strip, rim, sun, new THREE.HemisphereLight('#ffffff', PAL.ground, 0.6));
+
+  const I: Instrument = buildInstrument();
+  const REST_Y = -0.22;
+  I.root.rotation.y = REST_Y; scene.add(I.root);
+  I.screen.material.map = screenTexture('boot'); I.screen.material.needsUpdate = true;
+
+  // Project view (Work pages): the screen shows the real product and the parts the project uses are outlined and
+  // joined by a lit trace along the gutters. Everything comes from the project's content file.
+  let projectRoute: [number, number][] | null = null;
+  const used = (figure.dataset.parts || '').split(',').filter(Boolean);
+  if (used.length) {
+    const CELL_OF: Record<string, string> = { '02': 'integ', '03': 'data', '04': 'intel', '05': 'exp', '06': 'next' };
+    const cells = used.map((id) => CELL_OF[id]).filter(Boolean).map((k) => CELLS[k]);
+    for (const c of cells) {
+      const x0 = c.x - c.w / 2 - 0.05, x1 = c.x + c.w / 2 + 0.05, z0 = c.z - c.d / 2 - 0.05, z1 = c.z + c.d / 2 + 0.05;
+      addTrace(I, [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]);
+    }
+    // Bus along the middle gutter (z = 0) from the keys and screen (01, where every project starts) to the furthest part.
+    const far = Math.max(-0.6, ...cells.map((c) => c.x));
+    if (cells.length) { addTrace(I, [[-0.6, -0.1], [-0.6, 0], [far, 0]]); const last = cells.reduce((a, b) => (b.x > a.x ? b : a)); projectRoute = [[-0.6, -0.1], [-0.6, 0], [far, 0], [last.x, last.z < 0 ? -0.1 : 0.1]]; }
+    for (const c of cells) addTrace(I, [[c.x, 0], [c.x, c.z < 0 ? -0.1 : 0.1]]);
+  }
+  if (figure.dataset.screen) {
+    const pic = new Image(); pic.decoding = 'async'; pic.src = figure.dataset.screen;
+    pic.decode().then(() => { I.screen.material.map = productTexture(pic, figure.dataset.title || '', figure.dataset.index || '', figure.dataset.status || ''); I.screen.material.needsUpdate = true; invalidate(); }).catch(() => {});
+  }
+
+  // Camera: exactly the camera the still was rendered with (study frame 1600 x 1000, lens 17°), showing the same
+  // crop window, so the canvas lands pixel-for-pixel on the still and the handover has no jump.
+  // Each view has the camera and crop its still was rendered with (docs/planning/studies/origin-machine-v5.html, ?bare=1).
+  const VIEWS = {
+    arrival: { dir: [2.6, 6.2, 10.7], look: [0, 0, 0.1], crop: [702, 550, 2517, 1392] },
+    core: { dir: [2.4, 6.0, 14.5], look: [0, 1.6, 0], crop: [831, 442, 2466, 1543] },
+  } as const;
+  const view = figure.dataset.view === 'core' ? VIEWS.core : VIEWS.arrival;
+  const camera = new THREE.PerspectiveCamera(17, 1.6, 0.1, 200);
+  const look = new THREE.Vector3(...view.look);
+  camera.position.copy(look).add(new THREE.Vector3(...view.dir).sub(look).multiplyScalar(2.15)); camera.lookAt(look);
+  const [cx0, cy0, cx1, cy1] = view.crop;
+  const CROP = { x: cx0 / 3200, y: cy0 / 2000, w: (cx1 - cx0) / 3200, h: (cy1 - cy0) / 2000 }; // where the still was cut from that frame
+  function fit() {
+    const w = img.clientWidth, h = img.clientHeight; if (!w || !h) return; // the canvas covers the still exactly
+    renderer.setSize(w, h); // also sets the canvas's CSS size, so it covers the still exactly
+    canvas.style.left = img.offsetLeft + 'px'; canvas.style.top = img.offsetTop + 'px';
+    const fullW = w / CROP.w, fullH = h / CROP.h;
+    camera.aspect = fullW / fullH; camera.setViewOffset(fullW, fullH, CROP.x * fullW, CROP.y * fullH, w, h); camera.updateProjectionMatrix();
+    invalidate();
+  }
+
+  // Exploded view (Core page): layers separate along one axis; the active part lifts a little further.
+  const LIFT = { board: 1.2, inserts: 2.1, plate: 3.15 } as const;
+  const PART_OBJ: Record<string, THREE.Object3D> = { '01': I.layers.board, '02': I.parts.integ, '03': I.parts.data, '04': I.parts.intel, '05': I.parts.exp, '06': I.parts.next };
+  const explode = { now: figure.dataset.view === 'core' ? 1 : 0, goal: figure.dataset.view === 'core' ? 1 : 0 };
+  const lift: Record<string, { now: number; goal: number }> = {}; for (const id in PART_OBJ) lift[id] = { now: 0, goal: 0 };
+  const baseY = new Map<THREE.Object3D, number>(); for (const o of Object.values(PART_OBJ)) baseY.set(o, o.position.y);
+  // While a part is selected the top plate fades to a ghost so the part is never hidden behind it. The part lifts 0.3 in
+  // place: the tallest insert (the dial, top 2.1 + 0.635 + 0.3 = 3.04) stays clear of the plate (3.44); the board
+  // (top 1.2 + 0.245 + 0.3 = 1.75) stays clear of the inserts (2.38).
+  const ghost = { now: 0, goal: 0 };
+  const plateMats: THREE.Material[] = [];
+  I.layers.plate.traverse((o) => { if ((o as THREE.Mesh).isMesh) { const m = o as THREE.Mesh; m.material = (m.material as THREE.Material).clone(); (m.material as THREE.Material).transparent = true; plateMats.push(m.material as THREE.Material); } });
+  figure.addEventListener('explode', (e) => { explode.goal = Math.max(0, Math.min(1, (e as CustomEvent).detail)); invalidate(); });
+  figure.addEventListener('part', (e) => { const id = (e as CustomEvent).detail; for (const k in lift) lift[k].goal = k === id ? 1 : 0; ghost.goal = id ? 1 : 0; invalidate(); });
+  function applyExplode() {
+    const e = explode.now;
+    I.layers.board.position.y = e * LIFT.board; I.layers.inserts.position.y = e * LIFT.inserts; I.layers.plate.position.y = e * LIFT.plate;
+    for (const id in PART_OBJ) { const o = PART_OBJ[id]; const b = id === '01' ? e * LIFT.board : baseY.get(o)!; o.position.y = b + lift[id].now * 0.3 * e; (halos[id]?.material as THREE.MeshBasicMaterial | undefined)?.setValues({ opacity: 0.55 * lift[id].now * e }); }
+  }
+  // A soft peach glow in the slot a part lifts out of.
+  const glowMat = () => new THREE.MeshBasicMaterial({ color: PAL.c.orange, transparent: true, opacity: 0, depthWrite: false });
+  const halos: Record<string, THREE.Mesh> = {};
+  for (const id in PART_OBJ) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat()); m.rotation.x = -Math.PI / 2; m.renderOrder = 1;
+    if (id === '01') { m.scale.set(W - 0.4, D - 0.4, 1); m.position.y = 0.305; I.layers.base.add(m); }
+    else { const k = ({ '02': 'integ', '03': 'data', '04': 'intel', '05': 'exp', '06': 'next' } as Record<string, string>)[id]; const c = CELLS[k];
+      m.scale.set(c.w - 0.12, c.d - 0.12, 1); m.position.set(c.x, TOP - 0.13, c.z); I.layers.inserts.add(m); }
+    halos[id] = m;
+  }
+  applyExplode();
+
+  // Interaction targets.
+  const targets: Target[] = [];
+  I.keys.forEach((k) => targets.push({ label: k.userData.name, sub: 'key', href: k.userData.href, obj: k }));
+  targets.push({ label: 'Your idea', sub: 'press to start', action: 'idea', obj: I.ball });
+  targets.push({ label: 'Work', sub: 'turn the dial for projects', href: 'work/', obj: I.dial });
+  for (const k of ['integ', 'data', 'exp', 'next']) { const c = CELLS[k]; targets.push({ label: `${c.id} ${c.name}`, sub: k === 'exp' ? 'the lab' : 'part', href: c.href, obj: I.parts[k] }); }
+  const pickables = targets.map((t) => t.obj);
+  const findTarget = (o: THREE.Object3D | null) => { while (o) { const t = targets.find((x) => x.obj === o); if (t) return t; o = o.parent; } return null; };
+
+  const tip = document.createElement('div'); tip.className = 'scene-tip'; tip.setAttribute('aria-hidden', 'true'); figure.appendChild(tip);
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  let hovered: Target | null = null;
+  const tilt = new THREE.Vector2(), tiltGoal = new THREE.Vector2();
+  const fine = matchMedia('(pointer: fine)').matches;
+
+  function pick(e: PointerEvent) {
+    const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(pickables, true)[0];
+    return { t: hit ? findTarget(hit.object) : null, x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function setHover(t: Target | null, x = 0, y = 0) {
+    if (hovered !== t) {
+      if (hovered?.obj.userData.kind === 'key') hovered.obj.position.y = hovered.obj.userData.rest;
+      hovered = t; canvas.style.cursor = t ? 'pointer' : '';
+      if (t?.obj.userData.kind === 'key') { t.obj.position.y = t.obj.userData.rest - 0.032; tick(); }
+      invalidate();
+    }
+    tip.classList.toggle('on', !!t);
+    if (t) { tip.innerHTML = `<b>${t.label}</b>${t.sub ? `<span>${t.sub}</span>` : ''}`; tip.style.transform = `translate(${x + 14}px, ${y + 14}px)`; }
+  }
+  canvas.addEventListener('pointermove', (e) => { const p = pick(e); setHover(p.t, p.x, p.y); });
+  canvas.addEventListener('pointerleave', () => setHover(null));
+  canvas.addEventListener('click', (e) => {
+    const p = pick(e as PointerEvent); if (!p.t) return;
+    if (p.t.action === 'idea') return runIdea();
+    if (p.t.obj.userData.kind === 'key') note(p.t.obj.userData.index);
+    if (p.t.href) { const to = link(p.t.href); setTimeout(() => (location.href = to), 160); }
+  });
+  if (fine) addEventListener('pointermove', (e) => { tiltGoal.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); invalidate(); }, { passive: true });
+
+  // The idea sequence: the idea sinks into the well, the screen answers, traces light up module by module.
+  let ideaT = -1; const timers: number[] = [];
+  function runIdea() {
+    if (ideaT >= 0) return; ideaT = performance.now(); figure.dataset.idea = 'sent'; arpeggio(); scope.on = false;
+    const t = targets.find((x) => x.action === 'idea'); if (t) { t.sub = 'received'; if (hovered === t) tip.innerHTML = `<b>${t.label}</b><span>${t.sub}</span>`; }
+    I.screen.material.map = screenTexture('idea'); I.screen.material.needsUpdate = true;
+    const y0 = 0.6, routes: [number, number][][] = [
+      [[0, y0 - 0.5], [0, 0], [0, -0.1]], [[0.1, 0], [0.6, 0], [0.6, -0.6], [0.7, -0.6]], [[0.6, 0], [1.8, 0], [1.8, -0.6], [1.9, -0.6]],
+    ];
+    routes.forEach((r, i) => timers.push(window.setTimeout(() => { addTrace(I, r); invalidate(); }, 500 + i * 450)));
+    timers.push(window.setTimeout(() => setPulse([[0, 0.1], [0, 0], [1.8, 0], [1.8, -0.1]]), 500 + routes.length * 450));
+    invalidate();
+  }
+
+  figure.addEventListener('idea', () => runIdea());
+  figure.addEventListener('sound', (e) => setSound(!!(e as CustomEvent).detail));
+
+  // Screen content from the page (Lab steps, Path years).
+  figure.addEventListener('screen', (e) => {
+    const d = (e as CustomEvent).detail as { head?: string; lines?: string[]; year?: string; role?: string; org?: string; note?: string };
+    scope.on = false; if (I.screen.material.map !== scope.tex) I.screen.material.map?.dispose();
+    I.screen.material.map = d.year ? yearScreen(d.year, d.role || '', d.org || '', d.note || '') : textScreen(d.head || '', d.lines || []);
+    I.screen.material.needsUpdate = true; invalidate();
+  });
+  // Lit traces from the page: a list of routes of grid points; replaces the previous ones.
+  figure.addEventListener('traces', (e) => {
+    const routes = (e as CustomEvent).detail as [number, number][][]; I.traces.clear(); for (const r of routes) addTrace(I, r); setPulse(routes[0] || null);
+  });
+  // Path page: which parts were installed by the selected year. Controls of the others sink into their insert and
+  // disappear (never above it), leaving blank covers.
+  const CELL_ID: Record<string, string> = { integ: '02', data: '03', intel: '04', exp: '05', next: '06', idea: '00', keys: 'keys', screen: 'screen' };
+  const install: Record<string, { now: number; goal: number; kids: { o: THREE.Object3D; y: number }[] }> = {};
+  for (const k of ['integ', 'data', 'intel', 'exp', 'next']) install[CELL_ID[k]] = { now: 1, goal: 1, kids: I.parts[k].children.slice(1).map((o) => ({ o, y: o.position.y })) };
+  figure.addEventListener('install', (e) => { const on = new Set((e as CustomEvent).detail as string[]); for (const id in install) install[id].goal = on.has(id) ? 1 : 0; invalidate(); });
+  function applyInstall() {
+    for (const id in install) { const s = install[id]; for (const k of s.kids) { k.o.visible = s.now > 0.5; k.o.position.y = k.y - (1 - s.now) * 0.25; } }
+  }
+
+  // A light pulse that travels along a route of grid points (project pages, lab steps). Off under reduced motion.
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pulse = { pts: [] as THREE.Vector3[], lens: [] as number[], total: 0, t: 0, last: 0 };
+  const pulseMesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 14), new THREE.MeshBasicMaterial({ color: '#fff1e6' }));
+  const pulseHalo = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), new THREE.MeshBasicMaterial({ color: PAL.c.orange, transparent: true, opacity: 0.45, depthWrite: false }));
+  pulseMesh.add(pulseHalo); pulseMesh.visible = false; I.layers.plate.add(pulseMesh);
+  function setPulse(route: [number, number][] | null) {
+    pulse.pts = (route || []).map(([x, z]) => new THREE.Vector3(x, TOP + 0.03, z)); pulse.lens = []; pulse.total = 0;
+    for (let k = 1; k < pulse.pts.length; k++) { const l = pulse.pts[k].distanceTo(pulse.pts[k - 1]); pulse.lens.push(l); pulse.total += l; }
+    pulse.t = 0; pulseMesh.visible = !reduceMotion && pulse.total > 0; invalidate();
+  }
+  function stepPulse(now: number) {
+    if (!pulseMesh.visible) return false;
+    const dt = Math.min(0.05, (now - (pulse.last || now)) / 1000); pulse.last = now;
+    pulse.t = (pulse.t + dt * 1.6) % (pulse.total + 0.8); // short rest at the end of each run
+    let d = Math.min(pulse.t, pulse.total), k = 0; while (k < pulse.lens.length - 1 && d > pulse.lens[k]) { d -= pulse.lens[k]; k++; }
+    pulseMesh.position.copy(pulse.pts[k]).lerp(pulse.pts[k + 1], pulse.lens[k] ? Math.min(1, d / pulse.lens[k]) : 0);
+    pulseHalo.scale.setScalar(1 + 0.25 * Math.sin(now / 120));
+    return true;
+  }
+
+  // Home page: the instrument idles like a powered-on device. The lens watches the cursor, the data bars move like a
+  // level meter, the faders drift, the light blinks, and the screen shows a waveform driven by pointer speed.
+  const alive = figure.dataset.alive === '1' && !reduceMotion;
+  const scope = { on: alive && tier === 'full', canvas: null as HTMLCanvasElement | null, tex: null as THREE.CanvasTexture | null, last: 0, energy: 0.15 };
+  let lastPointer = { x: 0, y: 0, t: 0 };
+  if (alive) addEventListener('pointermove', (e) => { const dt = Math.max(16, e.timeStamp - lastPointer.t); const v = Math.hypot(e.clientX - lastPointer.x, e.clientY - lastPointer.y) / dt; scope.energy = Math.min(1, scope.energy + v * 0.08); lastPointer = { x: e.clientX, y: e.clientY, t: e.timeStamp }; invalidate(); }, { passive: true });
+  if (scope.on) {
+    scope.canvas = document.createElement('canvas'); scope.canvas.width = 1360; scope.canvas.height = 573;
+    scope.tex = new THREE.CanvasTexture(scope.canvas); scope.tex.colorSpace = THREE.SRGBColorSpace; scope.tex.anisotropy = 4;
+    I.screen.material.map = scope.tex; I.screen.material.needsUpdate = true;
+  }
+  function drawScope(t: number) {
+    const c = scope.canvas!, g = c.getContext('2d')!, w = c.width, h = c.height;
+    g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#1f1f1f'; g.lineWidth = 1; for (let x = 0; x < w; x += 45) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    g.fillStyle = '#efede8'; g.font = '200 114px "Geist Variable", system-ui'; g.fillText('syafiq', 60, 170);
+    g.fillStyle = PAL.hot; g.font = '500 28px "Geist Mono Variable", monospace'; g.fillText('WAITING FOR AN IDEA', 64, 240);
+    g.fillStyle = '#8b8984'; g.font = '500 22px "Geist Mono Variable", monospace'; g.fillText('PRESS THE BALL · OR A KEY TO NAVIGATE', 64, 284);
+    const amp = 18 + scope.energy * 90, y0 = 430;
+    for (const [col, ph, a] of [[PAL.c.orange, 0, 1], [PAL.c.mint, 1.7, 0.55]] as const) {
+      g.strokeStyle = col; g.lineWidth = 4; g.beginPath();
+      for (let x = 40; x < w - 40; x += 6) { const k = x / w; const y = y0 + Math.sin(k * 18 + t * 3.2 + ph) * amp * a * Math.sin(k * Math.PI) + Math.sin(k * 61 + t * 7) * amp * 0.18 * a; x === 40 ? g.moveTo(x, y) : g.lineTo(x, y); }
+      g.stroke();
+    }
+    scope.tex!.needsUpdate = true;
+  }
+  function stepAlive(now: number) {
+    if (!alive) return false;
+    const t = now / 1000;
+    I.alive.bars.forEach((b, k) => { const s = 0.35 + 0.65 * Math.abs(Math.sin(t * (1.6 + k * 0.37) + k * 1.3) * (0.55 + scope.energy * 0.6)); b.scale.x = Math.min(1, s); b.position.x = b.userData.base.x - (1 - b.scale.x) * 0.34; });
+    (I.alive.led.material as THREE.MeshStandardMaterial).emissiveIntensity = Math.sin(t * 5) > 0 ? 1.2 : 0.15;
+    I.alive.faders.forEach((f, k) => { f.position.z = f.userData.base.z + Math.sin(t * 0.9 + k * 2.1) * 0.12 + tilt.x * (k ? -0.12 : 0.12); });
+    const lx = fine ? tilt.x * 0.09 : Math.sin(t * 0.7) * 0.06, lz = fine ? tilt.y * 0.09 : Math.cos(t * 0.5) * 0.05;
+    I.alive.pupil.forEach((o) => { o.position.x = o.userData.base.x + lx; o.position.z = o.userData.base.z + lz; });
+    scope.energy += (0.15 - scope.energy) * 0.03;
+    if (scope.on && now - scope.last > 50) { scope.last = now; drawScope(t); }
+    return true;
+  }
+
+  // Render on demand: only while something is moving.
+  let raf = 0, running = true;
+  function invalidate() { if (!raf && running) raf = requestAnimationFrame(frame); }
+  function frame(now: number) {
+    raf = 0; let moving = false;
+    tilt.lerp(tiltGoal, 0.08); if (tilt.distanceTo(tiltGoal) > 0.0005) moving = true;
+    I.root.rotation.y = REST_Y + tilt.x * 0.12; I.root.rotation.x = tilt.y * 0.05;
+    explode.now += (explode.goal - explode.now) * 0.18; if (Math.abs(explode.goal - explode.now) > 0.001) moving = true; else explode.now = explode.goal;
+    for (const id in lift) { const l = lift[id]; l.now += (l.goal - l.now) * 0.16; if (Math.abs(l.goal - l.now) > 0.002) moving = true; else l.now = l.goal; }
+    const g = ghost.goal * explode.now; ghost.now += (g - ghost.now) * 0.14; if (Math.abs(g - ghost.now) > 0.002) moving = true;
+    for (const m of plateMats) { m.opacity = 1 - 0.78 * ghost.now; m.depthWrite = ghost.now < 0.05; }
+    applyExplode();
+    for (const id in install) { const s = install[id]; s.now += (s.goal - s.now) * 0.25; if (Math.abs(s.goal - s.now) > 0.003) moving = true; else s.now = s.goal; }
+    applyInstall();
+    if (stepPulse(now)) moving = true;
+    if (stepAlive(now)) moving = true;
+    if (ideaT >= 0) {
+      const k = Math.min(1, (now - ideaT) / 700), e = k * k * (3 - 2 * k);
+      I.ball.position.y = I.ball.userData.rest - 0.11 * e; I.dial.rotation.y = -e * 1.2;
+      if (k < 1) moving = true;
+    }
+    renderer.render(scene, camera);
+    if (moving) invalidate();
+  }
+
+  // Pause when off-screen or hidden; give up cleanly if the GPU context is lost.
+  new IntersectionObserver(([en]) => { running = en.isIntersecting && !document.hidden; if (running) invalidate(); }).observe(figure);
+  document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) invalidate(); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); canvas.remove(); tip.remove(); img.style.opacity = ''; figure.dataset.scene = 'lost'; timers.forEach(clearTimeout); });
+  new ResizeObserver(fit).observe(img);
+
+  if (projectRoute) setPulse(projectRoute);
+  figure.appendChild(canvas); fit();
+  renderer.render(scene, camera);
+  // Hand over from the still to the canvas.
+  requestAnimationFrame(() => { canvas.classList.add('on'); img.style.opacity = '0'; figure.dataset.scene = 'live'; });
+}

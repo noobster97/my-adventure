@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORIGIN · Direction studies (Stage 1, not the website)</title>
+<!--
+  Stage 1 design study. NOT production code.
+  Three candidate art directions for the ORIGIN arrival scene, sharing one object model:
+    ?d=a  Machined Origin   (dark architectural niche, physically lit metal assembly)
+    ?d=b  Drafting Table    (light paper, orthographic engineering drawing, line only)
+    ?d=c  Signal Strata     (generative instanced field, digital-art leaning)
+  Keys: 1 / 2 / 3 switch direction · E toggles exploded view · move the cursor to look around.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0d0d0c; --ink:#e8e3d8; --dim:#8b867c; --line:rgba(232,227,216,.18); --accent:#ff5b1f; }
+  html[data-d="b"] { --bg:#ebe7dd; --ink:#1b1a17; --dim:#6f6a5f; --line:rgba(27,26,23,.22); --accent:#2347d6; }
+  html[data-d="c"] { --bg:#08090a; --ink:#d9dde0; --dim:#6b7378; --line:rgba(217,221,224,.14); --accent:#c8ff3d; }
+  * { box-sizing:border-box; margin:0; }
+  html,body { height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family:"Inter Tight",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  canvas { position:fixed; inset:0; display:block; }
+  .ui { position:fixed; inset:0; pointer-events:none; }
+  .mono { font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
+  header { position:absolute; top:28px; left:40px; right:40px; display:flex; justify-content:space-between; align-items:center; }
+  .mark { display:flex; align-items:center; gap:12px; font-weight:600; letter-spacing:.32em; font-size:12px; }
+  .mark svg { width:18px; height:18px; }
+  nav { display:flex; gap:28px; color:var(--dim); }
+  nav span:first-child { color:var(--ink); }
+  .title { position:absolute; left:40px; bottom:72px; max-width:520px; }
+  .title h1 { font-family:"Instrument Serif",serif; font-weight:400; font-size:clamp(56px,8.4vw,128px); line-height:.86; letter-spacing:-.02em; }
+  .title h1 em { font-style:italic; color:var(--dim); }
+  .title p { margin-top:22px; font-size:17px; line-height:1.45; max-width:30ch; color:var(--ink); }
+  .title p b { font-weight:500; }
+  .coords { position:absolute; right:40px; bottom:72px; text-align:right; color:var(--dim); line-height:1.9; }
+  .coords .v { color:var(--ink); }
+  .rule { position:absolute; left:40px; right:40px; bottom:48px; height:1px; background:var(--line); }
+  .foot { position:absolute; left:40px; right:40px; bottom:22px; display:flex; justify-content:space-between; color:var(--dim); }
+  .label { position:absolute; left:0; top:0; white-space:nowrap; color:var(--ink); opacity:0; transition:opacity .5s; display:flex; align-items:center; gap:10px; }
+  .label i { display:block; width:56px; height:1px; background:var(--ink); opacity:.55; }
+  .label b { color:var(--accent); font-weight:500; }
+  html.exploded .label { opacity:1; }
+  .tag { position:absolute; top:84px; left:40px; color:var(--dim); }
+  html[data-d="c"] .title h1 { font-family:"Inter Tight",sans-serif; font-weight:500; letter-spacing:-.05em; font-size:clamp(56px,8vw,120px); }
+  @media (max-width:720px){ nav{display:none} .coords{display:none} .title{left:22px;right:22px;bottom:64px} header{left:22px;right:22px} .rule,.foot{left:22px;right:22px} }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div class="ui">
+  <header>
+    <div class="mark"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="10" cy="10" r="3.2"/><path d="M10 0v6.5M10 13.5V20M0 10h6.5M13.5 10H20"/></svg>ORIGIN</div>
+    <nav class="mono"><span>00 Origin</span><span>01 Core</span><span>02 Work</span><span>03 Lab</span><span>04 Path</span><span>05 Contact</span></nav>
+  </header>
+  <div class="tag mono" id="tag">Study A · Machined Origin</div>
+  <div class="title">
+    <h1>Every system<br>has an <em>origin.</em></h1>
+    <p><b>Muhammad Syafiq</b>, software engineer. I build business systems, payment integrations and AI-assisted tools, and I build what comes next.</p>
+  </div>
+  <div class="coords mono">
+    <div>X <span class="v" id="cx">0.000</span></div>
+    <div>Y <span class="v" id="cy">0.000</span></div>
+    <div>Z <span class="v">0.000</span></div>
+  </div>
+  <div class="rule"></div>
+  <div class="foot mono"><span>Scroll to disassemble</span><span>Kedah, MY · 05.64°N 100.49°E</span></div>
+  <div id="labels"></div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const params = new URLSearchParams(location.search);
+const D = (params.get('d') || 'a').toLowerCase();
+document.documentElement.dataset.d = D;
+if (params.has('explode')) document.documentElement.classList.add('exploded');
+document.getElementById('tag').textContent =
+  { a: 'Study A · Machined Origin', b: 'Study B · Drafting Table', c: 'Study C · Signal Strata' }[D];
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = D === 'b' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = D === 'a' ? 0.95 : 1;
+renderer.shadowMap.enabled = D === 'a';
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const bg = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+scene.background = bg;
+
+/* ---------- Shared object model: six parts on one axis ---------- */
+// Profiles are lathe (turned) sections, like a part made on a machine.
+const lathe = (pts, seg = 128) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+const PARTS = [
+  { id: '01', name: 'Engineering', y: -0.62, geo: lathe([[0,0],[1.18,0],[1.22,.04],[1.22,.14],[1.12,.18],[.62,.18],[.6,.2],[0,.2]]) },
+  { id: '02', name: 'Systems & integration', y: -0.40, geo: gear(0.98, 0.74, 36, 0.12) },
+  { id: '03', name: 'Data & architecture', y: -0.24, geo: lathe([[.7,0],[.92,0],[.92,.05],[.8,.05],[.8,.09],[.92,.09],[.92,.14],[.8,.14],[.8,.18],[.92,.18],[.92,.23],[.7,.23]]) },
+  { id: '04', name: 'Intelligence & AI', y: 0.08, geo: new THREE.SphereGeometry(0.56, 128, 64), core: true },
+  { id: '05', name: 'Experimentation', y: 0.40, geo: new THREE.TorusGeometry(0.74, 0.035, 24, 160), tilt: 0.32 },
+  { id: '06', name: 'Future', y: 0.62, geo: lathe([[0,0],[.34,0],[.34,.06],[.12,.1],[.06,.42],[0,.46]]) },
+];
+function gear(rOut, rIn, teeth, h) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a0 = (i / (teeth * 2)) * Math.PI * 2, a1 = ((i + 1) / (teeth * 2)) * Math.PI * 2;
+    const r = i % 2 ? rOut - 0.06 : rOut;
+    if (i === 0) s.moveTo(Math.cos(a0) * r, Math.sin(a0) * r); else s.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+    s.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+  }
+  const hole = new THREE.Path(); hole.absarc(0, 0, rIn, 0, Math.PI * 2, true); s.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelThickness: .012, bevelSize: .01, bevelSegments: 2, curveSegments: 48 });
+  g.rotateX(-Math.PI / 2); return g;
+}
+
+const root = new THREE.Group(); scene.add(root);
+const meshes = [];
+let camera;
+
+if (D === 'a') {
+  camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  camera.position.set(0, 0.6, 7.2);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.35;
+  scene.fog = new THREE.Fog(bg, 7, 16);
+
+  const steel = new THREE.MeshPhysicalMaterial({ color: 0x8d8a84, metalness: 1, roughness: 0.32, clearcoat: 0.2 });
+  const dark = new THREE.MeshPhysicalMaterial({ color: 0x2a2927, metalness: 0.9, roughness: 0.45 });
+  const brass = new THREE.MeshPhysicalMaterial({ color: 0xb08d57, metalness: 1, roughness: 0.28 });
+  const core = new THREE.MeshPhysicalMaterial({ color: 0x1b1a19, metalness: 0.2, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0xff5b1f, emissiveIntensity: 0.0 });
+  const mats = [dark, steel, dark, core, brass, steel];
+  PARTS.forEach((p, i) => {
+    const m = new THREE.Mesh(p.geo, mats[i]); m.castShadow = m.receiveShadow = true;
+    m.userData = p; root.add(m); meshes.push(m);
+  });
+  // A thin orange equator line on the core: the only accent in the scene.
+  const eq = new THREE.Mesh(new THREE.TorusGeometry(0.562, 0.004, 8, 200), new THREE.MeshBasicMaterial({ color: 0xff5b1f }));
+  eq.rotation.x = Math.PI / 2; meshes[3].add(eq);
+
+  // Architecture: a tall arched niche cut into a wall, a floor that catches one raking light.
+  const wallShape = new THREE.Shape(); wallShape.moveTo(-14, -2); wallShape.lineTo(14, -2); wallShape.lineTo(14, 12); wallShape.lineTo(-14, 12); wallShape.lineTo(-14, -2);
+  const arch = new THREE.Path(); arch.moveTo(-1.7, -1.2); arch.lineTo(1.7, -1.2); arch.lineTo(1.7, 2.1); arch.absarc(0, 2.1, 1.7, 0, Math.PI, false); arch.lineTo(-1.7, -1.2); wallShape.holes.push(arch);
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x1a1917, roughness: 0.95 });
+  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(wallShape, { depth: 0.6, bevelEnabled: false }), wallMat);
+  wall.position.z = -2.2; wall.receiveShadow = true; scene.add(wall);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshStandardMaterial({ color: 0x24221f, roughness: 1 }));
+  back.position.set(0, 2, -3.4); back.receiveShadow = true; scene.add(back);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x151413, roughness: 0.85, metalness: 0.0 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.2; floor.receiveShadow = true; scene.add(floor);
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.55, 0.3, 96), new THREE.MeshStandardMaterial({ color: 0x1f1d1b, roughness: 0.7 }));
+  plinth.position.y = -1.05; plinth.receiveShadow = plinth.castShadow = true; scene.add(plinth);
+  root.position.y = -0.05;
+
+  const key = new THREE.SpotLight(0xfff1de, 90, 20, 0.42, 0.6, 1.6);
+  key.position.set(-3.2, 5.5, 2.6); key.target.position.set(0, -0.3, 0); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.radius = 6;
+  scene.add(key, key.target);
+  const rim = new THREE.DirectionalLight(0xc7d6ff, 1.4); rim.position.set(3, 2, -3); scene.add(rim);
+  const fill = new THREE.HemisphereLight(0x3a3631, 0x0c0b0a, 0.5); scene.add(fill);
+  // Light leaking from inside the niche, so the object sits against a soft glow.
+  const glow = new THREE.PointLight(0xffb48a, 6, 6, 2); glow.position.set(0, 1.4, -3.0); scene.add(glow);
+}
+
+if (D === 'b') {
+  const aspect = innerWidth / innerHeight, s = 2.2;
+  camera = new THREE.OrthographicCamera(-s * aspect, s * aspect, s, -s, 0.1, 100);
+  camera.position.set(5, 3.6, 5); camera.lookAt(0, 0, 0);
+  const ink = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--ink').trim());
+  const fillMat = new THREE.MeshBasicMaterial({ color: bg, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const lineMat = new THREE.LineBasicMaterial({ color: ink });
+  const hiddenMat = new THREE.LineDashedMaterial({ color: ink, dashSize: 0.04, gapSize: 0.035, transparent: true, opacity: 0.28, depthFunc: THREE.GreaterDepth });
+  PARTS.forEach((p) => {
+    const g = new THREE.Group(); g.userData = p;
+    g.add(new THREE.Mesh(p.geo, fillMat));
+    const edges = new THREE.EdgesGeometry(p.geo, 28);
+    g.add(new THREE.LineSegments(edges, lineMat));
+    const hidden = new THREE.LineSegments(edges, hiddenMat); hidden.computeLineDistances(); g.add(hidden);
+    // Smooth parts have no hard edges, so draw them the way a draughtsman would: section circles.
+    const ring = (r, y = 0, rx = Math.PI / 2) => { const c = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new THREE.EllipseCurve(0, 0, r, r).getPoints(160)), lineMat); c.rotation.x = rx; c.position.y = y; return c; };
+    if (p.core) { [-.42,-.24,0,.24,.42].forEach(y => g.add(ring(Math.sqrt(.56*.56 - y*y), y))); const m = ring(.56, 0, 0); m.rotation.y = Math.PI / 4; g.add(m); const m2 = ring(.56, 0, 0); m2.rotation.y = -Math.PI / 4; g.add(m2); }
+    if (p.id === '05') { g.add(ring(.705, 0, 0), ring(.775, 0, 0)); g.children[0].rotation.x = 0; }
+    root.add(g); meshes.push(g);
+  });
+  // Ground plane grid, drawn as a drafting sheet.
+  const grid = new THREE.GridHelper(8, 32, ink, ink); grid.material.transparent = true; grid.material.opacity = 0.08; grid.position.y = -1.0; scene.add(grid);
+  // The origin triad: the brand mark, drawn in blue ink.
+  const accent = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+  const axisMat = new THREE.LineBasicMaterial({ color: accent });
+  [[1.6,0,0],[0,1.6,0],[0,0,1.6]].forEach(v => { const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-1,0), new THREE.Vector3(v[0],-1+v[1],v[2])]); root.add(new THREE.Line(g, axisMat)); });
+  grid.position.x = 0; root.add(grid);
+}
+
+if (D === 'c') {
+  camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+  camera.position.set(0, 0.5, 7.4);
+  scene.fog = new THREE.FogExp2(bg, 0.12);
+  // The same six parts, rebuilt as strata of thin instanced bars: the object as data.
+  const bar = new THREE.BoxGeometry(0.012, 1, 0.012);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xd9dde0 });
+  const accentMat = new THREE.MeshBasicMaterial({ color: 0xc8ff3d });
+  const tmp = new THREE.Object3D();
+  const radii = [1.2, 0.98, 0.92, 0.56, 0.74, 0.34];
+  const heights = [0.2, 0.12, 0.23, 1.0, 0.07, 0.46];
+  PARTS.forEach((p, i) => {
+    const n = i === 3 ? 900 : 360;
+    const inst = new THREE.InstancedMesh(bar, i === 3 ? accentMat : mat, n);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 * (i === 3 ? 9 : 1);
+      let r = radii[i], y = 0, h = heights[i];
+      if (i === 3) { const t = k / n; y = (t - 0.5) * 1.1; r = Math.sqrt(Math.max(0, 0.56 * 0.56 - y * y)); h = 0.02 + 0.05 * Math.abs(Math.sin(k * 0.37)); }
+      else h *= 0.55 + 0.45 * Math.abs(Math.sin(k * 0.21 + i));
+      tmp.position.set(Math.cos(a) * r, y + h / 2, Math.sin(a) * r); tmp.scale.set(1, h, 1); tmp.updateMatrix();
+      inst.setMatrixAt(k, tmp.matrix);
+    }
+    const g = new THREE.Group(); g.add(inst); g.userData = p; root.add(g); meshes.push(g);
+  });
+}
+
+/* ---------- Labels (exploded view) ---------- */
+const labelsEl = document.getElementById('labels');
+const labels = PARTS.map((p) => {
+  const el = document.createElement('div'); el.className = 'label mono';
+  el.innerHTML = `<i></i><b>${p.id}</b>${p.name}`; labelsEl.appendChild(el); return el;
+});
+
+/* ---------- Motion ---------- */
+let explode = document.documentElement.classList.contains('exploded') ? 1 : 0, explodeT = explode;
+addEventListener('keydown', (e) => {
+  if (e.key === 'e' || e.key === 'E') { explodeT = explodeT ? 0 : 1; document.documentElement.classList.toggle('exploded', !!explodeT); }
+  if ('123'.includes(e.key)) { params.set('d', 'abc'[+e.key - 1]); location.search = params; }
+});
+addEventListener('wheel', (e) => { explodeT = e.deltaY > 0 ? 1 : 0; document.documentElement.classList.toggle('exploded', !!explodeT); }, { passive: true });
+const mouse = new THREE.Vector2(); addEventListener('pointermove', (e) => mouse.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);
+  if (camera.isPerspectiveCamera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  else { const s = 2.2, a = w / h; Object.assign(camera, { left: -s * a, right: s * a, top: s, bottom: -s }); camera.updateProjectionMatrix(); }
+  // Compose the object right of centre on wide screens, so the headline owns the left.
+  root.position.x = w > 900 ? (D === 'b' ? 0.9 : 0.85) : 0;
+}
+addEventListener('resize', resize); resize();
+
+const v = new THREE.Vector3(), clock = new THREE.Clock();
+const cx = document.getElementById('cx'), cy = document.getElementById('cy');
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime();
+  explode += (explodeT - explode) * (reduce ? 1 : 0.06);
+  meshes.forEach((m, i) => {
+    const p = m.userData; const spread = (i - 2.5) * (D === 'b' ? 0.36 : 0.3);
+    m.position.y = p.y + explode * spread + (D === 'b' ? 0 : 0);
+    m.rotation.y = (reduce ? 0 : t * 0.08) * (i % 2 ? -1 : 1) + explode * (i - 2.5) * 0.2;
+    if (p.tilt) m.rotation.x = Math.PI / 2 + p.tilt;
+    else if (D !== 'c' && p.id === '05') m.rotation.x = Math.PI / 2;
+  });
+  if (D === 'a') { meshes[3].material.emissiveIntensity = explode * 0.015; root.position.y = -0.05 + explode * 0.25; }
+  if (!reduce && camera.isPerspectiveCamera) {
+    camera.position.x += (mouse.x * 0.9 - camera.position.x) * 0.04;
+    camera.position.y += (0.6 - mouse.y * 0.5 - camera.position.y) * 0.04;
+    camera.lookAt(root.position.x * 0.55, 0, 0);
+  }
+  cx.textContent = (mouse.x * 2).toFixed(3); cy.textContent = (-mouse.y * 2).toFixed(3);
+  renderer.render(scene, camera);
+  meshes.forEach((m, i) => {
+    v.set(0, 0, 0); m.getWorldPosition(v); v.x += 1.35; v.project(camera);
+    labels[i].style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight - 8}px)`;
+  });
+});
+</script>
+</body>
+</html>

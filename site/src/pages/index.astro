@@ -1,0 +1,107 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Sticker from '../components/home/Sticker.astro';
+import Instrument from '../components/Instrument.astro';
+import { url } from '../lib';
+import { fromPrices } from '../data/rates';
+import Parts from '../components/home/Parts.astro';
+import Gallery from '../components/home/Gallery.astro';
+import PathLine from '../components/home/PathLine.astro';
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+---
+<Base current="">
+  <section class="hero">
+    <div class="wrap top">
+      <h1>Ideas in.<br />Systems out.</h1>
+      <div class="side">
+        <p class="lead"><b>I'm Syafiq,</b> a software engineer in Kedah, Malaysia. I build the business systems, payment integrations and AI-assisted tools that real businesses run on.</p>
+        <div class="links"><a class="primary" href={url('work/')}>See my work</a><a href={url('services/')}>Start a project</a></div>
+      </div>
+      <div class="stk"><Sticker /></div>
+    </div>
+    <div class="stage"><Instrument priority live idea alive /></div>
+    <div class="wrap bar">
+      <button type="button" class="snd" aria-pressed="false"><span class="ic" aria-hidden="true"></span><span class="lbl">Sound off</span></button>
+      <p class="facts soft"><span>Building since 2019</span><span>{projects.length} projects</span><span>ToyyibPay · Billplz · Stripe · CHIP</span><span>Bahasa Melayu · English</span></p>
+    </div>
+    <script>
+      const btn = document.querySelector<HTMLButtonElement>('.hero .snd')!, fig = document.querySelector<HTMLElement>('.hero figure')!;
+      btn.addEventListener('click', () => { const on = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', String(on)); btn.querySelector('.lbl')!.textContent = on ? 'Sound on · play the keys' : 'Sound off'; fig.dispatchEvent(new CustomEvent('sound', { detail: on })); });
+    </script>
+  </section>
+
+  <section class="section band-cream" aria-labelledby="core-h">
+    <div class="wrap">
+      <div class="head" data-reveal><h2 id="core-h">Six parts, one way of building.</h2><a class="more" href={url('core/')}>Take it apart →</a></div>
+      <Parts />
+    </div>
+  </section>
+
+  <section class="section band-dark" aria-labelledby="work-h">
+    <div class="wrap">
+      <div class="head" data-reveal><h2 id="work-h">Things I've built.</h2><a class="more" href={url('work/')}>All {projects.length} →</a></div>
+      <Gallery />
+    </div>
+  </section>
+
+  <section class="section band-peach" aria-labelledby="services-h">
+    <div class="wrap">
+      <div class="head" data-reveal><h2 id="services-h">Let's build yours.</h2><a class="more" href={url('services/#estimate')}>Instant estimate →</a></div>
+      <ul class="prices" data-reveal>
+        {fromPrices.map((c, i) => (
+          <li style={`--i:${i}`}><span class="mono soft">{c.name}</span><span class="big"><small>from RM</small><span data-count={c.price}>{c.price.toLocaleString('en-MY')}</span>{c.suffix && <small>{c.suffix}</small>}</span></li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="path-h">
+    <div class="wrap">
+      <div class="head" data-reveal><h2 id="path-h">How I got here.</h2><a class="more" href={url('path/')}>The full path →</a></div>
+      <PathLine />
+    </div>
+  </section>
+
+  <script is:inline>
+    // Old links from the previous site (#/work, #projects, ...) keep working.
+    (function () {
+      var map = { '#/work': 'work/', '#projects': 'work/', '#/rates': 'services/', '#rates': 'services/', '#/about': 'path/', '#about': 'path/', '#experience': 'path/', '#/contact': 'contact/', '#contact': 'contact/' };
+      var to = map[location.hash];
+      if (to) location.replace(document.baseURI.replace(/[^/]*$/, '') + to);
+    })();
+  </script>
+</Base>
+<style>
+  .head { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px 24px; margin-bottom: 36px; }
+  .more { font-size: 15px; font-weight: 500; text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 2px; white-space: nowrap; }
+  .more:hover { color: var(--accent); }
+  .split .head { margin-bottom: 28px; }
+  .prices { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .prices li { display: grid; gap: 10px; border-top: 1px solid var(--line-strong); padding-top: 14px; }
+  .big { font-size: clamp(36px, 4.6vw, 60px); font-weight: 300; letter-spacing: -0.04em; line-height: 1; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .big small { font: 500 12px var(--mono); letter-spacing: 0.04em; color: var(--soft); }
+  @media (max-width: 760px) { .prices { grid-template-columns: repeat(2, minmax(0, 1fr)); } .head { grid-template-columns: 1fr; } }
+</style>
+<style>
+  .hero { padding-top: clamp(28px, 4vw, 56px); overflow: hidden; }
+  .top { position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px 48px; align-items: end; }
+  .top h1 { font-size: clamp(64px, 10.5vw, 156px); line-height: 0.88; letter-spacing: -0.06em; font-weight: 300; }
+  .side { display: grid; gap: 18px; padding-bottom: 12px; }
+  .side .lead { color: var(--ink); font-size: 18px; }
+  .stk { position: absolute; right: var(--pad); top: -8px; }
+  .stk :global(.sticker) { transition: rotate 0.5s cubic-bezier(.3, 1.6, .5, 1); }
+  .stk:hover :global(.sticker) { rotate: 8deg; }
+  .stage { max-width: 1400px; margin: clamp(8px, 2vw, 24px) auto 0; }
+  .stage :global(.instrument) { max-width: 1400px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; justify-content: space-between; padding-top: 8px; padding-bottom: clamp(40px, 6vw, 72px); }
+  .snd { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: 500 14px var(--font); cursor: pointer; }
+  .snd .ic { width: 18px; height: 18px; border-radius: 50%; background: var(--soft); box-shadow: inset 0 0 0 5px var(--surface); }
+  .snd[aria-pressed='true'] { background: #26303b; color: #eef2f6; border-color: #26303b; }
+  .snd[aria-pressed='true'] .ic { background: #f0ab90; box-shadow: inset 0 0 0 5px #26303b; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.18); } }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; }
+  .facts span::before { content: '•'; margin-right: 8px; color: var(--peach); }
+  @media (max-width: 860px) { .top { grid-template-columns: 1fr; } .stk { position: static; justify-self: end; margin-top: -12px; } .stk :global(.sticker) { width: 88px; } }
+  @media (prefers-reduced-motion: reduce) { .snd[aria-pressed='true'] .ic { animation: none; } }
+</style>

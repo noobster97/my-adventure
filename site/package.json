@@ -1,0 +1,26 @@
+{
+  "name": "syafiq-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check:content": "node scripts/content-report.mjs",
+    "test": "node scripts/smoke.mjs",
+    "build:preview": "PREVIEW=1 astro build && node scripts/make-preview.mjs",
+    "check:links": "node scripts/linkcheck.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "astro": "^7.5.2",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "axe-core": "^4.14.1"
+  }
+}
