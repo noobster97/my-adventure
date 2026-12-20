@@ -18,12 +18,34 @@ html:not(.film) .build, html:not(.film) .about .years { display: grid; gap: 40px
 /* ---- Film ---- */
 html.film body { background: var(--film-bg, var(--bg)); }
 html.film .film-track { pointer-events: none; }
-html.film main.film .scene {
-  position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none;
-  opacity: calc(var(--enter, 0) * (1 - var(--leave, 0)));
-  transform: scale(calc(0.9 + 0.1 * var(--enter, 0) + 0.28 * var(--leave, 0)));
-  transform-origin: 50% 55%;
+html.film main.film .scene { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; will-change: transform, clip-path; }
+/* A scene fully out of view is simply not drawn (it is off screen either way, so this is never seen as a fade). */
+html.film main.film .scene:not(.shown) { opacity: 0; }
+
+/* Each hand-over is its own move, played by the scroll (--enter and --leave run 0 → 1, eased):
+   hero      words scroll away upward while the camera closes in on the instrument
+   work      opens out of the instrument's screen after the camera dives into it
+   services  slides up over Work like a curtain; Work sinks back and darkens
+   services  leaves by swiping away to the left like a card, uncovering the instrument for About
+   about     its words wipe in from the left
+   contact   grows as a circle from the bottom of the screen */
+html.film #top .say { transform: translate3d(0, calc(var(--leave, 0) * -85vh), 0); }
+html.film #top .cue { opacity: calc(1 - var(--leave, 0) * 3); }
+html.film #work {
+  --g: calc(1 - var(--enter, 0));
+  clip-path: inset(calc(var(--g) * (50% - 20.2vw)) calc(var(--g) * 2vw) round calc(var(--g) * 1.4vw + var(--leave, 0) * 0px));
 }
+html.film #work .frame { transform: translate3d(0, calc(var(--leave, 0) * -18vh), 0) scale(calc(1 + var(--g) * 0.04)); }
+html.film #work::after { content: ''; position: absolute; inset: 0; background: #0d1116; opacity: calc(var(--leave, 0) * 0.55); pointer-events: none; }
+html.film #services {
+  transform: translate3d(calc(var(--leave, 0) * -112vw), calc((1 - var(--enter, 0)) * 100vh), 0) rotate(calc(var(--leave, 0) * -5deg)) scale(calc(1 - var(--leave, 0) * 0.12));
+  transform-origin: 0% 100%;
+  border-radius: calc((1 - var(--enter, 0)) * 56px + var(--leave, 0) * 40px) calc((1 - var(--enter, 0)) * 56px + var(--leave, 0) * 40px) calc(var(--leave, 0) * 40px) calc(var(--leave, 0) * 40px);
+  box-shadow: 0 -30px 80px -30px rgba(13, 17, 22, calc(0.5 * (1 - var(--enter, 0)) + 0.4 * var(--leave, 0)));
+}
+html.film #about .who { clip-path: inset(0 calc((1 - var(--enter, 0)) * 100%) 0 0); transform: translate3d(calc((1 - var(--enter, 0)) * -60px), 0, 0); }
+html.film #contact { clip-path: circle(calc(var(--enter, 0) * 150%) at 50% 100%); }
+html.film #contact .frame { transform: translate3d(0, calc((1 - var(--enter, 0)) * 12vh), 0); }
 /* Scenes off screen are only transparent, never hidden, so Tab still reaches them (film.ts then brings them on screen). */
 html.film main.film .scene.solid { background: var(--scene-bg); }
 html.film #work { --scene-bg: #1c232b; } html.film #services { --scene-bg: #f6d9cb; } html.film #contact { --scene-bg: #26303b; }
@@ -34,8 +56,7 @@ html.film .inline-still { display: none; }
 html.film .scene[data-tone='dark'] { color: #eef2f6; }
 
 /* The instrument layer */
-.stage3d { position: fixed; inset: 0; z-index: 1; margin: 0; pointer-events: none; transition: opacity 0.35s ease; }
-.stage3d.off { opacity: 0; }
+.stage3d { position: fixed; inset: 0; z-index: 1; margin: 0; pointer-events: none; }
 .stage3d canvas { pointer-events: auto; }
 .stage3d .scene-canvas.film { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s ease; touch-action: pan-y; }
 .stage3d .scene-canvas.film.on { opacity: 1; }
@@ -82,10 +103,14 @@ html.film .scene[data-tone='dark'] { color: #eef2f6; }
 
 /* ---- How I build ---- */
 .build { max-width: 1440px; margin: 0 auto; padding: calc(var(--hh) + 24px) var(--pad) 40px; }
-html.film .build .card { position: absolute; left: var(--pad); top: 50%; width: min(520px, 40vw); transform: translateY(-50%); }
-html.film .build .card { opacity: 0; transition: opacity 0.45s ease, transform 0.6s cubic-bezier(.2, .8, .2, 1); transform: translateY(calc(-50% + 40px)) scale(0.96); }
-html.film .build .card.on { opacity: 1; transform: translateY(-50%); }
-html.film .build .card.past { transform: translateY(calc(-50% - 40px)) scale(1.04); }
+html.film .build .card { position: absolute; left: var(--pad); top: 50%; width: min(520px, 40vw); }
+/* Words wipe in from below as their step starts and wipe out upward as it ends, following the scroll (--s: 0 → 1). */
+html.film .card[data-at] {
+  --in: clamp(0, calc(var(--s, 0) / 0.22), 1); --out: clamp(0, calc((var(--s, 0) - 0.8) / 0.2), 1);
+  clip-path: inset(calc((1 - var(--in)) * 100%) -40px calc(var(--out) * 100%) -40px);
+  transform: translate3d(0, calc(-50% + (1 - var(--in)) * 70px - var(--out) * 70px), 0);
+}
+html.film .build .card[data-at] .pi { transform: scale(calc(0.6 + var(--in) * 0.4)) rotate(calc((1 - var(--in)) * -30deg)); transition: none; }
 .card { display: grid; gap: 14px; }
 .card h2 { font-size: clamp(48px, 6vw, 96px); letter-spacing: -0.055em; line-height: 0.92; }
 .part h3 { font-size: clamp(44px, 5vw, 80px); letter-spacing: -0.05em; font-weight: 300; line-height: 0.95; }
@@ -95,9 +120,8 @@ html.film .build .card.past { transform: translateY(calc(-50% - 40px)) scale(1.0
 .part .proof a:hover { color: var(--accent); border-color: currentColor; }
 .dive .big { font-size: clamp(40px, 5vw, 80px); font-weight: 300; letter-spacing: -0.05em; line-height: 0.95; }
 @media (max-aspect-ratio: 11/10) {
-  html.film .build .card { width: auto; right: var(--pad); top: auto; bottom: 28px; transform: translateY(30px); }
-  html.film .build .card.on { transform: none; }
-  html.film .build .card.past { transform: translateY(-30px); }
+  html.film .build .card { width: auto; right: var(--pad); top: auto; bottom: 28px; }
+  html.film .build .card[data-at] { transform: translate3d(0, calc((1 - var(--in)) * 50px - var(--out) * 50px), 0); }
   .card h2 { font-size: clamp(40px, 11vw, 60px); }
   .part h3 { font-size: clamp(36px, 10vw, 52px); }
   .part .pi { width: 44px; height: 44px; }
@@ -112,9 +136,12 @@ html.film .build .card.past { transform: translateY(calc(-50% - 40px)) scale(1.0
 .years { list-style: none; margin: 0; padding: 0; position: relative; }
 html.film .about { grid-template-columns: minmax(0, 520px); }
 html.film .years { height: 210px; }
-html.film .yr { position: absolute; inset: 0; opacity: 0; transform: translateY(30px); transition: opacity 0.45s, transform 0.6s cubic-bezier(.2, .8, .2, 1); }
-html.film .yr.on { opacity: 1; transform: none; }
-html.film .yr.past { transform: translateY(-30px); }
+html.film .yr { position: absolute; inset: 0; }
+html.film .yr[data-at] {
+  --in: clamp(0, calc(var(--s, 0) / 0.25), 1); --out: clamp(0, calc((var(--s, 0) - 0.8) / 0.2), 1);
+  clip-path: inset(0 calc((1 - var(--in)) * 100%) 0 calc(var(--out) * 100%) round 18px);
+  transform: translate3d(calc((1 - var(--in)) * 40px - var(--out) * 40px), 0, 0);
+}
 .yr { background: #fbf8f3; border-radius: 18px; padding: 20px 22px; gap: 6px; align-content: start; }
 .yr .year { font-size: clamp(40px, 4.4vw, 64px); font-weight: 300; letter-spacing: -0.05em; line-height: 1; color: var(--accent); }
 .yr .year span { font-size: 0.5em; color: var(--soft); }

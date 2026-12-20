@@ -16,15 +16,22 @@ const K = {
   hero: (): Cam => (wide() ? { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.04 } : { az: 14, el: 34, look: [0, 0, 0], size: 7, fit: 1.06, sx: 0, sy: 0.24 }),
   build: (): Cam => (wide() ? { az: 26, el: 22, look: [0, 1.6, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.02 } : { az: 24, el: 24, look: [0, 1.6, 0], size: 7, fit: 0.86, sx: 0, sy: -0.24 }),
   // Straight down into the screen (it lies flat at the left of the top plate; the body is turned by -0.22 rad).
-  dive: (): Cam => ({ az: -12.6, el: 87, look: [-1.72, 0.41, -0.96], size: 2.04, fit: 1.35, sx: 0, sy: 0 }),
+  dive: (): Cam => ({ az: -12.6, el: 89, look: [-1.72, 0.41, -0.96], size: 2.04, fit: 0.96, sx: 0, sy: 0 }),
   about: (): Cam => (wide() ? { az: 4, el: 48, look: [0, 0, 0], size: 7, fit: 0.48, sx: 0.21, sy: 0.04 } : { az: 4, el: 50, look: [0, 0, 0], size: 7, fit: 0.9, sx: 0, sy: -0.26 }),
 };
 const mix = (a: Cam, b: Cam, k: number): Cam => ({
   az: a.az + (b.az - a.az) * k, el: a.el + (b.el - a.el) * k, size: a.size + (b.size - a.size) * k, fit: a.fit + (b.fit - a.fit) * k,
   sx: a.sx + (b.sx - a.sx) * k, sy: a.sy + (b.sy - a.sy) * k, look: a.look.map((v, i) => v + (b.look[i] - v) * k),
 });
-const PART_X: Record<string, number> = { '01': 0, '02': 0, '03': 1.2, '04': 2.4, '05': 1.2, '06': 2.4 };
+// Where each part sits once the instrument is apart (world units; the body is turned by -0.22 rad). The camera flies
+// to each one in turn and zooms in on it.
 const PARTS = ['01', '02', '03', '04', '05', '06'];
+const PART_LOOK: Record<string, number[]> = {
+  '01': [0.4, 1.35, 0.1], '02': [0.13, 2.75, -0.59], '03': [1.3, 2.75, -0.32], '04': [2.47, 2.75, -0.06], '05': [1.04, 2.75, 0.85], '06': [2.21, 2.75, 1.11],
+};
+const partCam = (id: string): Cam => ({ ...K.build(), look: PART_LOOK[id], size: id === '01' ? 5 : 2.7 });
+// A position that holds for most of each step and moves only near its end: n + eased glide.
+const hold = (x: number, from = 0.55) => { const n = Math.floor(x); return n + smooth((x - n - from) / (1 - from)); };
 
 // Only send the instrument what changed.
 const last: Record<string, string> = {};
@@ -37,42 +44,47 @@ const slides = [...document.querySelectorAll<HTMLElement>('#work .slide')];
 const rail = [...document.querySelectorAll<HTMLAnchorElement>('#work .rail a')];
 
 function direct({ u }: FilmDetail) {
-  const b = u.build, w = u.work, a = u.about;
+  const b = u.build, w = u.work, a = u.about, c = u.contact;
   // Instrument: comes apart through "how I build", goes back together, then the camera dives into its screen.
-  const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - 7) / 0.4));
-  const n = Math.floor(b - 1), part = b >= 1 && b < 7 && n >= 0 && n < 6 ? PARTS[n] : '';
+  const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - 6.75) / 0.45));
+  const q = clamp(hold(clamp(b - 1, 0, 5), 0.6), 0, 5), qi = Math.min(4, Math.floor(q)), qf = q - qi;
+  const part = b >= 0.85 && b < 6.75 ? PARTS[Math.round(q)] : '';
   let cam: Cam;
-  if (a > -0.8) cam = K.about();
-  else if (b < -0.8) cam = K.hero();
-  else if (b < 7) { cam = mix(K.hero(), K.build(), smooth((b + 0.8) / 1.3)); if (part) cam.look = [PART_X[part] * 0.35, cam.look[1], cam.look[2]]; }
-  else cam = mix(K.build(), K.dive(), smooth((b - 7.05) / 1.0));
+  if (a > -0.75) cam = K.about();
+  else if (b < 0.4) cam = mix(K.hero(), K.build(), smooth((b + 0.8) / 1.2));
+  else if (b < 1) cam = mix(K.build(), partCam('01'), smooth((b - 0.4) / 0.6));
+  else if (b < 6.6) cam = mix(partCam(PARTS[qi]), partCam(PARTS[qi + 1]), qf);
+  else if (b < 7.05) cam = mix(partCam('06'), K.build(), smooth((b - 6.6) / 0.45));
+  else cam = mix(K.build(), K.dive(), smooth((b - 7.05) / 0.95));
   send('camera', cam);
-  send('explode', a > -0.8 ? 0 : explode);
+  send('explode', a > -0.75 ? 0 : explode);
   send('part', part);
-  // The 3D is hidden while the solid scenes (work, services, contact) cover it.
-  const visible = w < 0.15 || (a > -0.8 && u.contact < 0);
-  send('visible', visible);
-  fig.classList.toggle('off', !visible);
+  // The 3D sits behind every scene. Work opens out of its screen and covers it; About uncovers it again as Services
+  // swipes away; Contact's circle covers it. Its opacity follows the scroll, never a timed fade.
+  const op = w < 0 ? 1 : a < -0.75 ? 0 : c < -0.75 ? smooth((a + 0.75) / 0.4) : c < 0 ? 1 : 0;
+  fig.style.opacity = op.toFixed(3);
+  send('visible', op > 0.001);
   // Screen: the idle waveform, "work" during the dive, the year on About.
-  if (a > -0.8) {
-    const i = clamp(Math.floor(a), 0, steps.length - 1), s = steps[i];
+  if (a > -0.75) {
+    const i = clamp(Math.floor(a + 0.15), 0, steps.length - 1), s = steps[i];
     send('install', s.installed);
     send('screen', { year: s.from, role: s.role, org: s.org, note: s.adds.length ? `+ ${s.adds.length} part${s.adds.length > 1 ? 's' : ''} installed` : `${s.installed.length + 1} of 6 parts` });
   } else {
     send('install', ['02', '03', '04', '05', '06']);
-    send('screen', b > 7 ? { head: 'WORK', lines: [`+ ${count} projects`, 'live and delivered', '', 'scroll to play'] } : { scope: true });
+    send('screen', b > 7 ? { head: 'WORK', lines: [`+ ${count} projects`, 'live and delivered'] } : { scope: true });
   }
   // Stills (before the 3D is live, or instead of it).
   fig.style.setProperty('--ex', explode.toFixed(3));
-  fig.style.setProperty('--dv', smooth((b - 7.05) / 1.0).toFixed(3));
-  fig.dataset.at = a > -0.8 ? 'about' : b > -0.4 ? 'build' : 'hero';
+  fig.style.setProperty('--dv', smooth((b - 7.05) / 0.95).toFixed(3));
+  fig.dataset.at = a > -0.75 ? 'about' : b > -0.4 ? 'build' : 'hero';
 
-  // Work: one project per screen. Each zooms in, holds, then flies past.
-  let cur = 0, best = -1;
+  // Work: a film strip. Each project holds, then its screenshot slides out sideways as the next slides in, and the
+  // words wipe out upward as the next ones wipe in. --d: 0 = showing, 1 = waiting on the right, -1 = gone left.
+  const f = Math.min(slides.length - 1, hold(Math.max(0, w), 0.5));
+  let cur = 0;
   slides.forEach((el, i) => {
-    const e = i === 0 ? 1 : smooth((w - (i - 0.25)) / 0.25), x = i === slides.length - 1 ? 0 : smooth((w - (i + 0.72)) / 0.28);
-    el.style.setProperty('--e', e.toFixed(3)); el.style.setProperty('--x', x.toFixed(3));
-    const v = e * (1 - x); if (v > best) { best = v; cur = i; }
+    const d = clamp(i - f, -1, 1); el.style.setProperty('--d', d.toFixed(4));
+    if (Math.abs(d) < 0.5) cur = i;
   });
   slides.forEach((el, i) => el.classList.toggle('cur', i === cur));
   rail.forEach((r, i) => r.toggleAttribute('aria-current', i === cur));
@@ -83,7 +95,7 @@ if (filmOn) addEventListener('film', (e) => { latest = (e as CustomEvent<FilmDet
 new MutationObserver(() => { if (fig.dataset.scene === 'live' && latest) { for (const k in last) delete last[k]; direct(latest); } }).observe(fig, { attributes: true, attributeFilter: ['data-scene'] });
 
 // The rail jumps to a project.
-rail.forEach((r, i) => r.addEventListener('click', (e) => { if (!filmOn) return; e.preventDefault(); e.stopPropagation(); scrollToPx(at('work', i + (i ? 0.05 : 0))); }));
+rail.forEach((r, i) => r.addEventListener('click', (e) => { if (!filmOn) return; e.preventDefault(); e.stopPropagation(); scrollToPx(at('work', i + 0.05)); }));
 
 // ---- Sheets: project details and the package list grow out of what was clicked.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,7 +129,7 @@ function openProject(slug: string, from?: Element | null, push = true) {
   const d = document.querySelector<HTMLDialogElement>(`#sheet-${CSS.escape(slug)}`); if (!d) return;
   // Bring the project's slide on screen behind the sheet, so closing it lands there.
   const i = slides.findIndex((s) => s.querySelector(`[data-open="${slug}"]`));
-  if (filmOn && i >= 0) scrollToPx(at('work', i + (i ? 0.05 : 0)), true);
+  if (filmOn && i >= 0) scrollToPx(at('work', i + 0.05), true);
   show(d, from);
   if (push) history.pushState(null, '', `#work/${slug}`);
 }

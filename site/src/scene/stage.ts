@@ -95,8 +95,9 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   const camGoal: Cam = { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0, sy: 0 };
   const camNow = { ...camGoal, look: [...camGoal.look], ok: false };
   figure.addEventListener('camera', (e) => { Object.assign(camGoal, (e as CustomEvent).detail); invalidate(); });
-  figure.addEventListener('visible', (e) => { const was = shown; shown = !!(e as CustomEvent).detail; if (shown && !was) camNow.ok = false; /* reappear in place, no swoop */ canvas.classList.toggle('on', shown); if (shown) invalidate(); });
+  figure.addEventListener('visible', (e) => { const was = shown; shown = !!(e as CustomEvent).detail; if (shown && !was) camNow.ok = false; /* reappear in place, no swoop */ if (shown) invalidate(); });
   let shown = true;
+  const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
   function stepCamera() {
     let moving = false;
     for (const k of KEYS_CAM) { const d = camGoal[k] - camNow[k]; camNow[k] += camNow.ok ? d * 0.16 : d; if (Math.abs(d) > 0.0005) moving = true; }
@@ -104,7 +105,8 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     camNow.ok = true;
     const w = innerWidth, h = innerHeight, aspect = w / h, tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     // Far enough that `size` fills `fit` of the width, and never so close that the instrument overflows the height.
-    const dist = Math.max(camNow.size / (camNow.fit * 2 * tan * aspect), (camNow.size * 0.55) / (Math.min(0.95, camNow.fit * 1.2) * 2 * tan));
+    const top = clamp01((camNow.el - 60) / 25); // looking straight down: only the width matters
+    const dist = Math.max(camNow.size / (camNow.fit * 2 * tan * aspect), (1 - top) * (camNow.size * 0.55) / (Math.min(0.95, camNow.fit * 1.2) * 2 * tan));
     const az = THREE.MathUtils.degToRad(camNow.az), el = THREE.MathUtils.degToRad(camNow.el);
     const L = new THREE.Vector3(...(camNow.look as [number, number, number]));
     camera.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist).add(L);
@@ -324,5 +326,5 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   figure.appendChild(canvas); fit();
   renderer.render(scene, camera);
   // Hand over from the still to the canvas.
-  requestAnimationFrame(() => { canvas.classList.toggle('on', !film || shown); img.style.opacity = '0'; figure.dataset.scene = 'live'; });
+  requestAnimationFrame(() => { canvas.classList.add('on'); img.style.opacity = '0'; figure.dataset.scene = 'live'; });
 }

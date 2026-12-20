@@ -58,7 +58,8 @@ if (main && filmOn) {
     let best = 0, bg = [0, 0, 0], wsum = 0;
     for (const [i, sc] of scenes.entries()) {
       const k = t - sc.start; u[sc.id] = k;
-      const enter = i === 0 ? 1 : clamp((k + T) / T), leave = i === scenes.length - 1 ? 0 : clamp((k - sc.len) / T);
+      const ease = (x: number) => x * x * (3 - 2 * x);
+      const enter = i === 0 ? 1 : ease(clamp((k + T) / T)), leave = i === scenes.length - 1 ? 0 : ease(clamp((k - sc.len) / T));
       const vis = enter * (1 - leave);
       const st = sc.el.style;
       st.setProperty('--enter', enter.toFixed(4)); st.setProperty('--leave', leave.toFixed(4)); st.setProperty('--p', clamp(k / sc.len).toFixed(4));
