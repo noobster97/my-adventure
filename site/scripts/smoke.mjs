@@ -131,10 +131,10 @@ const sceneState = async (query, opts = {}) => {
   if (r.state.scene !== 'live') fail('scene', `expected live, got ${r.state.scene}`);
   if (r.errors.length) fail('scene', `console: ${r.errors.join(' | ')}`);
   // Scrolling through "how I build" and into Work hides the 3D under the solid Work scene.
-  await r.pg.evaluate(() => scrollTo(0, window.__film.at('work', 1.5))); await r.pg.waitForTimeout(800);
-  if ((await r.pg.evaluate(() => getComputedStyle(document.querySelector('figure.stage3d')).opacity)) !== '0') fail('scene', '3D still showing under Work');
-  await r.pg.evaluate(() => scrollTo(0, window.__film.at('about', 1))); await r.pg.waitForTimeout(800);
-  if ((await r.pg.evaluate(() => getComputedStyle(document.querySelector('figure.stage3d')).opacity)) !== '1') fail('scene', '3D not back on About');
+  await r.pg.evaluate(() => scrollTo(0, window.__film.at('work', 1.5))); await r.pg.waitForTimeout(4000);
+  if ((await r.pg.evaluate(() => [document.getElementById('work').style.transform, document.getElementById('work').style.opacity].join())) !== 'none,1') fail('scene', 'Work page does not fill the view');
+  await r.pg.evaluate(() => scrollTo(0, window.__film.at('about', 1))); await r.pg.waitForTimeout(3000);
+  if ((await r.pg.evaluate(() => [document.getElementById('work').style.opacity, document.getElementById('services').style.opacity].join())) !== '0,0') fail('scene', 'pages still showing on About');
   if (r.errors.length) fail('scene', `console after scrolling: ${r.errors.join(' | ')}`);
   await r.ctx.close(); }
 for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motion', '', { reducedMotion: 'reduce' }]]) {

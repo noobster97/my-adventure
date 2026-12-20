@@ -12,7 +12,7 @@ type Step = { el: HTMLElement; a: number; b: number };
 type Scene = { el: HTMLElement; id: string; frame: HTMLElement; min: number; len: number; start: number; anchor: number; steps: Step[]; dark: boolean; bg: number[] };
 export type FilmDetail = { t: number; vh: number; u: Record<string, number> };
 
-const T = 0.75; // screens of scrolling for one scene to hand over to the next
+const T = 1; // screens of scrolling for one scene to hand over to the next
 const q = new URLSearchParams(location.search).get('film');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const filmOn = q !== 'off' && (!reduce || q === 'on');
@@ -65,7 +65,7 @@ if (main && filmOn) {
       st.setProperty('--enter', enter.toFixed(4)); st.setProperty('--leave', leave.toFixed(4)); st.setProperty('--p', clamp(k / sc.len).toFixed(4));
       sc.el.classList.toggle('shown', vis > 0.001);
       const over = Number(sc.el.dataset.over);
-      if (over) sc.frame.style.transform = `translate3d(0, ${(-over * clamp((k - 0.4) / (sc.len - 0.8))).toFixed(1)}px, 0)`;
+      if (over) sc.frame.style.transform = `translate3d(var(--sx, 0px), ${(-over * clamp((k - 0.4) / (sc.len - 0.8))).toFixed(1)}px, 0)`;
       for (const s of sc.steps) {
         const on = k >= s.a && k < s.b;
         s.el.classList.toggle('on', on); s.el.classList.toggle('past', k >= s.b);
@@ -124,5 +124,6 @@ export function go(id: string, now = false) {
 /** Scroll position (in px) for a point inside a scene, in screens from its start. */
 export function at(id: string, k: number) { const sc = scenes.find((s) => s.id === id); return sc ? (sc.start + k) * vh : 0; }
 export const scrollToPx = (px: number, now = false) => (lenis ? lenis.scrollTo(px, { immediate: now, force: true, duration: 1.1 }) : scrollTo({ top: px }));
+export const lenOf = (id: string) => scenes.find((s) => s.id === id)?.len ?? 1;
 export const pause = (on: boolean) => (on ? lenis?.stop() : lenis?.start());
 (window as any).__film = { go, at, scenes };

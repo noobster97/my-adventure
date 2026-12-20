@@ -10,28 +10,31 @@ const smooth = (x: number) => { const k = clamp(x); return k * k * (3 - 2 * k); 
 
 // ---- Camera keyframes (see stage.ts for what each value means). Wide screens put the instrument on the right of the
 // words; tall screens put it above or below them.
-type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number };
+type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number; lock: number; zf: number };
 const wide = () => innerWidth / innerHeight > 1.1;
+const ZF0 = () => (wide() ? 0.42 : 0.88); // how much of the view the screen fills when the camera sits back from it
 const K = {
-  hero: (): Cam => (wide() ? { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.04 } : { az: 14, el: 34, look: [0, 0, 0], size: 7, fit: 1.06, sx: 0, sy: 0.24 }),
-  build: (): Cam => (wide() ? { az: 26, el: 22, look: [0, 1.6, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.02 } : { az: 24, el: 24, look: [0, 1.6, 0], size: 7, fit: 0.86, sx: 0, sy: -0.24 }),
-  // Straight down into the screen (it lies flat at the left of the top plate; the body is turned by -0.22 rad).
-  dive: (): Cam => ({ az: -12.6, el: 89, look: [-1.72, 0.41, -0.96], size: 2.04, fit: 0.96, sx: 0, sy: 0 }),
-  about: (): Cam => (wide() ? { az: 4, el: 48, look: [0, 0, 0], size: 7, fit: 0.48, sx: 0.21, sy: 0.04 } : { az: 4, el: 50, look: [0, 0, 0], size: 7, fit: 0.9, sx: 0, sy: -0.26 }),
+  hero: (): Cam => (wide() ? { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.04, lock: 0, zf: ZF0() } : { az: 14, el: 34, look: [0, 0, 0], size: 7, fit: 1.06, sx: 0, sy: 0.24, lock: 0, zf: ZF0() }),
+  build: (): Cam => (wide() ? { az: 26, el: 22, look: [0, 1.6, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.02, lock: 0, zf: ZF0() } : { az: 24, el: 24, look: [0, 1.6, 0], size: 7, fit: 0.86, sx: 0, sy: -0.24, lock: 0, zf: ZF0() }),
+  about: (): Cam => (wide() ? { az: 4, el: 48, look: [0, 0, 0], size: 7, fit: 0.48, sx: 0.21, sy: 0.04, lock: 0, zf: ZF0() } : { az: 4, el: 50, look: [0, 0, 0], size: 7, fit: 0.9, sx: 0, sy: -0.26, lock: 0, zf: ZF0() }),
 };
-const mix = (a: Cam, b: Cam, k: number): Cam => ({
-  az: a.az + (b.az - a.az) * k, el: a.el + (b.el - a.el) * k, size: a.size + (b.size - a.size) * k, fit: a.fit + (b.fit - a.fit) * k,
-  sx: a.sx + (b.sx - a.sx) * k, sy: a.sy + (b.sy - a.sy) * k, look: a.look.map((v, i) => v + (b.look[i] - v) * k),
-});
+// Square above the screen; z 0 = sitting back (the screen fills ZF0 of the view), 1 = the screen's page fills the view.
+const onScreen = (base: Cam, z: number): Cam => ({ ...base, lock: 1, zf: ZF0() + (1 - ZF0()) * z });
+const mix = (a: Cam, b: Cam, k: number): Cam => {
+  const o = { ...a } as Cam;
+  for (const key of ['az', 'el', 'size', 'fit', 'sx', 'sy', 'lock', 'zf'] as const) o[key] = a[key] + (b[key] - a[key]) * k;
+  o.look = a.look.map((v, i) => v + (b.look[i] - v) * k); return o;
+};
 // Where each part sits once the instrument is apart (world units; the body is turned by -0.22 rad). The camera flies
-// to each one in turn and zooms in on it.
+// to each one in turn and zooms in on it, keeping it on the side away from the words.
 const PARTS = ['01', '02', '03', '04', '05', '06'];
 const PART_LOOK: Record<string, number[]> = {
   '01': [0.4, 1.35, 0.1], '02': [0.13, 2.75, -0.59], '03': [1.3, 2.75, -0.32], '04': [2.47, 2.75, -0.06], '05': [1.04, 2.75, 0.85], '06': [2.21, 2.75, 1.11],
 };
-const partCam = (id: string): Cam => ({ ...K.build(), look: PART_LOOK[id], size: id === '01' ? 5 : 2.7 });
+const partCam = (id: string): Cam => ({ ...K.build(), look: PART_LOOK[id], size: id === '01' ? 5.4 : 3.2, fit: wide() ? 0.44 : 0.8, sx: wide() ? 0.24 : 0 });
 // A position that holds for most of each step and moves only near its end: n + eased glide.
 const hold = (x: number, from = 0.55) => { const n = Math.floor(x); return n + smooth((x - n - from) / (1 - from)); };
+const seg = (x: number, a: number, b: number) => smooth((x - a) / (b - a));
 
 // Only send the instrument what changed.
 const last: Record<string, string> = {};
@@ -43,40 +46,109 @@ function send(type: string, detail: unknown) {
 const slides = [...document.querySelectorAll<HTMLElement>('#work .slide')];
 const rail = [...document.querySelectorAll<HTMLAnchorElement>('#work .rail a')];
 
+// ---- Pages on the screen. Work, Services and Contact live on the instrument's screen: the camera zooms into the
+// screen until its page fills the view, and pulls back out to change page. Each page is drawn by the browser and laid
+// exactly onto the screen with a CSS matrix3d (the corners come from the 3D view every frame), so the page and the
+// screen are one surface: nothing fades and nothing is laid over anything.
+type Page = { z: number; s: number; on: boolean };
+const PAGES = ['work', 'services', 'contact'] as const;
+const pageEl = Object.fromEntries(PAGES.map((id) => [id, document.getElementById(id)!])) as Record<string, HTMLElement>;
+const state: Record<string, Page> = { work: { z: 0, s: 1, on: false }, services: { z: 0, s: 1, on: false }, contact: { z: 0, s: 1, on: false } };
+let quad: number[][] | null = null, quadZ = -1;
+// With no live 3D (still images), the page grows from the middle of the view instead.
+const fakeQuad = (zf: number) => { const W = innerWidth, H = innerHeight, w = W * zf, h = H * zf, x = (W - w) / 2, y = (H - h) / 2; return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; };
+function homography(q: number[][], W: number, H: number) {
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+  const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+  const den = dx1 * dy2 - dx2 * dy1 || 1e-9;
+  const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
+  return `matrix3d(${a / W},${d / W},0,${g / W},${b / H},${e / H},0,${h / H},0,0,1,0,${x0},${y0},0,1)`;
+}
+let full = false; // a page fills the view exactly: the 3D underneath can rest
+function placePages() {
+  const W = innerWidth, H = innerHeight, live = fig.dataset.scene === 'live';
+  // The band of the page that the screen shows (the screen is wider than the view's proportions).
+  const band = Math.min(1, (0.86 / 2.04) * (W / H)), inset = ((1 - band) / 2) * H;
+  full = false; let fullDark = false;
+  for (const id of PAGES) {
+    const p = state[id], el = pageEl[id];
+    if (!p.on || Math.abs(p.s) >= 0.999) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; continue; }
+    const q = live && quad ? quad : fakeQuad(ZF0() + (1 - ZF0()) * p.z);
+    const exact = p.z >= 0.999 && q.every(([x, y], i) => Math.abs(x - [0, W, W, 0][i]) < 2 && Math.abs(y - [0, 0, H, H][i]) < 2);
+    el.style.opacity = '1';
+    el.style.transform = exact ? 'none' : homography(q, W, H);
+    // Inside the screen the page is cut to the glass; in the last part of the zoom the cut opens to the whole view.
+    const open = seg(p.z, 0.55, 1);
+    el.style.clipPath = exact || open >= 1 ? 'none' : `inset(${(inset * (1 - open)).toFixed(1)}px 0px ${(inset * (1 - open)).toFixed(1)}px 0px)`;
+    el.style.setProperty('--sx', `${(p.s * W).toFixed(1)}px`);
+    el.style.pointerEvents = exact && p.s === 0 && p.z >= 0.999 ? '' : 'none';
+    if (exact && p.s === 0) full = true;
+    if (p.z > 0.85 && Math.abs(p.s) < 0.5 && el.dataset.tone === 'dark') fullDark = true;
+  }
+  send('visible', !full);
+  // Light header text only while a dark page fills the view.
+  document.documentElement.dataset.tone = fullDark ? 'dark' : 'light';
+}
+fig.addEventListener('quad', (e) => { quad = (e as CustomEvent).detail; placePages(); });
+
 function direct({ u }: FilmDetail) {
-  const b = u.build, w = u.work, a = u.about, c = u.contact;
-  // Instrument: comes apart through "how I build", goes back together, then the camera dives into its screen.
-  const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - 6.75) / 0.45));
+  const b = u.build, w = u.work, sv = u.services, a = u.about, c = u.contact;
+  for (const id of PAGES) state[id] = { z: 0, s: 1, on: false };
+  // Instrument: comes apart through "how I build", goes back together, then the camera settles square above the screen.
+  const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - 6.7) / 0.45));
   const q = clamp(hold(clamp(b - 1, 0, 5), 0.6), 0, 5), qi = Math.min(4, Math.floor(q)), qf = q - qi;
-  const part = b >= 0.85 && b < 6.75 ? PARTS[Math.round(q)] : '';
+  const part = b >= 0.85 && b < 6.7 ? PARTS[Math.round(q)] : '';
   let cam: Cam;
-  if (a > -0.75) cam = K.about();
-  else if (b < 0.4) cam = mix(K.hero(), K.build(), smooth((b + 0.8) / 1.2));
-  else if (b < 1) cam = mix(K.build(), partCam('01'), smooth((b - 0.4) / 0.6));
-  else if (b < 6.6) cam = mix(partCam(PARTS[qi]), partCam(PARTS[qi + 1]), qf);
-  else if (b < 7.05) cam = mix(partCam('06'), K.build(), smooth((b - 6.6) / 0.45));
-  else cam = mix(K.build(), K.dive(), smooth((b - 7.05) / 0.95));
+  if (sv < -1) {
+    // Hero → how I build → onto the screen → into Work.
+    if (b < 0.4) cam = mix(K.hero(), K.build(), smooth((b + 0.8) / 1.2));
+    else if (b < 1) cam = mix(K.build(), partCam('01'), seg(b, 0.4, 1));
+    else if (b < 6.6) cam = mix(partCam(PARTS[qi]), partCam(PARTS[qi + 1]), qf);
+    else if (b < 7.05) cam = mix(partCam('06'), K.build(), seg(b, 6.6, 7.05));
+    else cam = mix(K.build(), onScreen(K.build(), 0), seg(b, 7.05, 7.75));
+    // Work slides onto the screen like a phone changing page, then the camera zooms in until it is the view.
+    if (b > 7.6) { const z = seg(w, -1, 0); state.work = { z, s: 1 - seg(b, 7.6, 7.95), on: true }; if (w > -1) cam = onScreen(K.build(), z); }
+  } else if (a < -1) {
+    // Work → Services: out to the screen, swipe to the next page, back in.
+    const z1 = 1 - seg(sv, -1, -0.62), sw = seg(sv, -0.62, -0.38), z2 = seg(sv, -0.38, 0);
+    state.work = { z: z1, s: -sw, on: true };
+    state.services = { z: sv < -0.38 ? z1 : z2, s: 1 - sw, on: true };
+    cam = onScreen(K.build(), sv < -0.38 ? z1 : z2);
+  } else if (c < -1) {
+    // Services → About: out to the screen, the page swipes away to the year on the screen, the camera swings round.
+    const z1 = 1 - seg(a, -1, -0.66), sw = seg(a, -0.66, -0.42);
+    state.services = { z: z1, s: -sw, on: true };
+    cam = a < -0.42 ? onScreen(K.about(), z1) : mix(onScreen(K.about(), 0), K.about(), seg(a, -0.42, 0));
+    if (a > -0.42) state.services.on = false;
+    // About → Contact begins: handled below once c > -1.
+  } else {
+    // About → Contact: the camera returns to the screen, Contact swipes on, and the camera zooms in.
+    cam = mix(K.about(), onScreen(K.about(), 0), seg(c, -0.95, -0.5));
+    const sw = seg(c, -0.5, -0.28), z = seg(c, -0.28, 0);
+    state.contact = { z, s: 1 - sw, on: c > -0.5 };
+    if (c > -0.28) cam = onScreen(K.about(), z);
+  }
   send('camera', cam);
-  send('explode', a > -0.75 ? 0 : explode);
+  document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, 6.6, 7))).toFixed(3));
+  send('explode', a > -1 ? 0 : explode);
   send('part', part);
-  // The 3D sits behind every scene. Work opens out of its screen and covers it; About uncovers it again as Services
-  // swipes away; Contact's circle covers it. Its opacity follows the scroll, never a timed fade.
-  const op = w < 0 ? 1 : a < -0.75 ? 0 : c < -0.75 ? smooth((a + 0.75) / 0.4) : c < 0 ? 1 : 0;
-  fig.style.opacity = op.toFixed(3);
-  send('visible', op > 0.001);
-  // Screen: the idle waveform, "work" during the dive, the year on About.
-  if (a > -0.75) {
+  placePages();
+  // Words on About wipe in as the camera arrives and out as it leaves.
+  document.getElementById('about')!.style.setProperty('--aw', (seg(a, -0.3, 0.05) * (1 - seg(c, -1, -0.78))).toFixed(3));
+  // Screen: the idle waveform, the year on About.
+  if (a > -0.95 && c < 0) {
     const i = clamp(Math.floor(a + 0.15), 0, steps.length - 1), s = steps[i];
     send('install', s.installed);
     send('screen', { year: s.from, role: s.role, org: s.org, note: s.adds.length ? `+ ${s.adds.length} part${s.adds.length > 1 ? 's' : ''} installed` : `${s.installed.length + 1} of 6 parts` });
   } else {
     send('install', ['02', '03', '04', '05', '06']);
-    send('screen', b > 7 ? { head: 'WORK', lines: [`+ ${count} projects`, 'live and delivered'] } : { scope: true });
+    send('screen', { scope: true });
   }
   // Stills (before the 3D is live, or instead of it).
   fig.style.setProperty('--ex', explode.toFixed(3));
-  fig.style.setProperty('--dv', smooth((b - 7.05) / 0.95).toFixed(3));
-  fig.dataset.at = a > -0.75 ? 'about' : b > -0.4 ? 'build' : 'hero';
+  fig.style.setProperty('--dv', (a > -1 ? 0 : seg(b, 7.05, 7.75)).toFixed(3));
+  fig.dataset.at = a > -0.5 ? 'about' : b > -0.4 ? 'build' : 'hero';
 
   // Work: a film strip. Each project holds, then its screenshot slides out sideways as the next slides in, and the
   // words wipe out upward as the next ones wipe in. --d: 0 = showing, 1 = waiting on the right, -1 = gone left.

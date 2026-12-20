@@ -81,7 +81,7 @@ const since = path[0]?.data.from;
       </div>
       <ol class="years">
         {steps.map((s, i) => (
-          <li class="card yr" data-at={`${i === 0 ? -1 : i},${i === steps.length - 1 ? steps.length + 1 : i + 1}`} data-i={i}>
+          <li class="card yr" data-at={`${i === 0 ? -0.3 : i},${i === steps.length - 1 ? steps.length + 0.3 : i + 1}`} data-i={i}>
             <p class="year">{s.from}<span>{s.to !== s.from ? `–${s.to}` : ''}</span></p>
             <h3>{s.role}</h3>
             <p><b>{s.org}</b></p>

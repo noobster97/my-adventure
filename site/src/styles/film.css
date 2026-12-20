@@ -22,32 +22,20 @@ html.film main.film .scene { position: fixed; inset: 0; z-index: 2; overflow: hi
 /* A scene fully out of view is simply not drawn (it is off screen either way, so this is never seen as a fade). */
 html.film main.film .scene:not(.shown) { opacity: 0; }
 
-/* Each hand-over is its own move, played by the scroll (--enter and --leave run 0 → 1, eased):
-   hero      words scroll away upward while the camera closes in on the instrument
-   work      opens out of the instrument's screen after the camera dives into it
-   services  slides up over Work like a curtain; Work sinks back and darkens
-   services  leaves by swiping away to the left like a card, uncovering the instrument for About
-   about     its words wipe in from the left
-   contact   grows as a circle from the bottom of the screen */
+/* Hand-overs. The hero's words scroll away while the camera closes in; How I build plays on the 3D instrument; Work,
+   Services and Contact are pages on the instrument's screen (home.ts lays them onto it and zooms in and out), so they
+   carry no move of their own here; About's words wipe in and out with the camera (--aw from home.ts). */
 html.film #top .say { transform: translate3d(0, calc(var(--leave, 0) * -85vh), 0); }
 html.film #top .cue { opacity: calc(1 - var(--leave, 0) * 3); }
-html.film #work {
-  --g: calc(1 - var(--enter, 0));
-  clip-path: inset(calc(var(--g) * (50% - 20.2vw)) calc(var(--g) * 2vw) round calc(var(--g) * 1.4vw + var(--leave, 0) * 0px));
-}
-html.film #work .frame { transform: translate3d(0, calc(var(--leave, 0) * -18vh), 0) scale(calc(1 + var(--g) * 0.04)); }
-html.film #work::after { content: ''; position: absolute; inset: 0; background: #0d1116; opacity: calc(var(--leave, 0) * 0.55); pointer-events: none; }
-html.film #services {
-  transform: translate3d(calc(var(--leave, 0) * -112vw), calc((1 - var(--enter, 0)) * 100vh), 0) rotate(calc(var(--leave, 0) * -5deg)) scale(calc(1 - var(--leave, 0) * 0.12));
-  transform-origin: 0% 100%;
-  border-radius: calc((1 - var(--enter, 0)) * 56px + var(--leave, 0) * 40px) calc((1 - var(--enter, 0)) * 56px + var(--leave, 0) * 40px) calc(var(--leave, 0) * 40px) calc(var(--leave, 0) * 40px);
-  box-shadow: 0 -30px 80px -30px rgba(13, 17, 22, calc(0.5 * (1 - var(--enter, 0)) + 0.4 * var(--leave, 0)));
-}
-html.film #about .who { clip-path: inset(0 calc((1 - var(--enter, 0)) * 100%) 0 0); transform: translate3d(calc((1 - var(--enter, 0)) * -60px), 0, 0); }
-html.film #contact { clip-path: circle(calc(var(--enter, 0) * 150%) at 50% 100%); }
-html.film #contact .frame { transform: translate3d(0, calc((1 - var(--enter, 0)) * 12vh), 0); }
-/* Scenes off screen are only transparent, never hidden, so Tab still reaches them (film.ts then brings them on screen). */
-html.film main.film .scene.solid { background: var(--scene-bg); }
+html.film #about .who { clip-path: inset(0 calc((1 - var(--aw, 0)) * 100%) 0 0); transform: translate3d(calc((1 - var(--aw, 0)) * -60px), 0, 0); }
+/* Pages on the screen: drawn from the top-left so the matrix maps the page's corners; their colour slides with them. */
+html.film main.film .scene.solid { transform-origin: 0 0; background: none; }
+html.film main.film .scene.solid::before { content: ''; position: absolute; inset: 0; background: var(--scene-bg); transform: translate3d(var(--sx, 0px), 0, 0); }
+html.film main.film .scene.solid > .frame { transform: translate3d(var(--sx, 0px), 0, 0); }
+/* While the camera is close on a part, a soft wash of the background sits behind the words so they stay easy to read. */
+html.film #build::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: var(--veil, 0); background: linear-gradient(90deg, #f3eee6 0%, #f3eee6 30%, rgba(243, 238, 230, 0.85) 42%, rgba(243, 238, 230, 0) 60%); }
+@media (max-aspect-ratio: 11/10) { html.film #build::before { background: linear-gradient(0deg, #f3eee6 0%, #f3eee6 34%, rgba(243, 238, 230, 0.85) 46%, rgba(243, 238, 230, 0) 62%); } }
+
 html.film #work { --scene-bg: #1c232b; } html.film #services { --scene-bg: #f6d9cb; } html.film #contact { --scene-bg: #26303b; }
 html.film .frame { position: relative; height: 100%; }
 html.film .scene.cur .frame > * { pointer-events: auto; }

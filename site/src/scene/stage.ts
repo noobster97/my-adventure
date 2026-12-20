@@ -90,18 +90,35 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   // Film mode (the one-page home): the canvas fills the screen and the page steers the camera with 'camera' events.
   // az/el: degrees around the look point; size: world units that should fill `fit` of the screen width;
   // sx/sy: lens shift as a fraction of the screen (positive moves the instrument right / down).
-  type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number };
-  const KEYS_CAM = ['az', 'el', 'size', 'fit', 'sx', 'sy'] as const;
-  const camGoal: Cam = { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0, sy: 0 };
+  // lock (0..1) blends towards a camera square above the screen, page-up aligned, with the screen's width filling `zf`
+  // of the view; at lock 1 and zf 1 a page laid on the screen (see 'quad' below) covers the view exactly.
+  type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number; lock: number; zf: number };
+  const KEYS_CAM = ['az', 'el', 'size', 'fit', 'sx', 'sy', 'lock', 'zf'] as const;
+  const camGoal: Cam = { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0, sy: 0, lock: 0, zf: 0.4 };
   const camNow = { ...camGoal, look: [...camGoal.look], ok: false };
   figure.addEventListener('camera', (e) => { Object.assign(camGoal, (e as CustomEvent).detail); invalidate(); });
   figure.addEventListener('visible', (e) => { const was = shown; shown = !!(e as CustomEvent).detail; if (shown && !was) camNow.ok = false; /* reappear in place, no swoop */ if (shown) invalidate(); });
   let shown = true;
   const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+  const SCREEN_W = 2.04;
+  // Where a page the size of the view lands when laid on the screen (full screen width, the view's proportions,
+  // centred), in view pixels, corners TL TR BR BL. The page layer is mapped onto these with a CSS matrix3d.
+  function sendQuad() {
+    const w = innerWidth, h = innerHeight, hh = (SCREEN_W / 2) * (h / w), hw = SCREEN_W / 2;
+    const q = [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]].map(([x, y]) => {
+      const v = I.screen.localToWorld(new THREE.Vector3(x, y, 0)).project(camera);
+      return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h];
+    });
+    figure.dispatchEvent(new CustomEvent('quad', { detail: q }));
+  }
+  let camT = 0;
   function stepCamera() {
     let moving = false;
-    for (const k of KEYS_CAM) { const d = camGoal[k] - camNow[k]; camNow[k] += camNow.ok ? d * 0.16 : d; if (Math.abs(d) > 0.0005) moving = true; }
-    camNow.look = camNow.look.map((v, i) => { const d = camGoal.look[i] - v; if (Math.abs(d) > 0.0005) moving = true; return camNow.ok ? v + d * 0.16 : camGoal.look[i]; });
+    // Ease towards the goal by time, not by frame, so slow devices arrive as soon as fast ones.
+    const now = performance.now(), dt = Math.min(0.25, (now - (camT || now)) / 1000) || 1 / 60; camT = now;
+    const ease = camNow.ok ? 1 - Math.exp(-dt * 10) : 1;
+    for (const k of KEYS_CAM) { const d = camGoal[k] - camNow[k]; camNow[k] += d * ease; if (Math.abs(d) > 0.0005) moving = true; }
+    camNow.look = camNow.look.map((v, i) => { const d = camGoal.look[i] - v; if (Math.abs(d) > 0.0005) moving = true; return v + d * ease; });
     camNow.ok = true;
     const w = innerWidth, h = innerHeight, aspect = w / h, tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     // Far enough that `size` fills `fit` of the width, and never so close that the instrument overflows the height.
@@ -112,7 +129,16 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     camera.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist).add(L);
     camera.up.set(0, 1, 0); if (camNow.el > 80) camera.up.set(-Math.sin(az), 0, -Math.cos(az));
     camera.lookAt(L);
-    camera.aspect = aspect; camera.setViewOffset(w, h, -camNow.sx * w, -camNow.sy * h, w, h); camera.updateProjectionMatrix();
+    const lock = clamp01(camNow.lock);
+    if (lock > 0) {
+      I.root.updateMatrixWorld(true);
+      const c = I.screen.getWorldPosition(new THREE.Vector3());
+      const n = new THREE.Vector3(0, 0, 1).transformDirection(I.screen.matrixWorld), up = new THREE.Vector3(0, 1, 0).transformDirection(I.screen.matrixWorld);
+      const p2 = c.clone().addScaledVector(n, SCREEN_W / (camNow.zf * 2 * tan * aspect));
+      const q2 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p2, c, up));
+      camera.position.lerp(p2, lock); camera.quaternion.slerp(q2, lock);
+    }
+    camera.aspect = aspect; camera.setViewOffset(w, h, -camNow.sx * (1 - lock) * w, -camNow.sy * (1 - lock) * h, w, h); camera.updateProjectionMatrix();
     return moving;
   }
 
@@ -290,14 +316,15 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   }
 
   // Render on demand: only while something is moving.
-  let raf = 0, running = true;
-  function invalidate() { if (!raf && running) raf = requestAnimationFrame(frame); }
+  let raf = 0, running = true, moving0 = false; // moving0: the last frame was still moving (the loop is running)
+  function invalidate() { if (!raf && running) { if (!moving0) camT = 0; raf = requestAnimationFrame(frame); } }
   function frame(now: number) {
     raf = 0; let moving = false;
     if (film && !shown) return;
-    if (film && stepCamera()) moving = true;
     tilt.lerp(tiltGoal, 0.08); if (tilt.distanceTo(tiltGoal) > 0.0005) moving = true;
-    I.root.rotation.y = REST_Y + tilt.x * (film ? 0.06 : 0.12); I.root.rotation.x = tilt.y * 0.05;
+    const still = film ? 1 - clamp01(camNow.lock) : 1; // no pointer tilt while the camera sits on the screen
+    I.root.rotation.y = REST_Y + tilt.x * (film ? 0.06 : 0.12) * still; I.root.rotation.x = tilt.y * 0.05 * still;
+    if (film && stepCamera()) moving = true;
     explode.now += (explode.goal - explode.now) * 0.18; if (Math.abs(explode.goal - explode.now) > 0.001) moving = true; else explode.now = explode.goal;
     for (const id in lift) { const l = lift[id]; l.now += (l.goal - l.now) * 0.16; if (Math.abs(l.goal - l.now) > 0.002) moving = true; else l.now = l.goal; }
     const g = ghost.goal * explode.now; ghost.now += (g - ghost.now) * 0.14; if (Math.abs(g - ghost.now) > 0.002) moving = true;
@@ -313,6 +340,8 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
       if (k < 1) moving = true;
     }
     renderer.render(scene, camera);
+    if (film) sendQuad();
+    moving0 = moving;
     if (moving) invalidate();
   }
 
