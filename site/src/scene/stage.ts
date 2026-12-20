@@ -16,7 +16,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
 
   // Renderer and canvas, laid exactly over the still.
   const canvas = document.createElement('canvas');
-  canvas.className = 'scene-canvas'; canvas.setAttribute('aria-hidden', 'true');
+  canvas.className = 'scene-canvas'; if (figure.dataset.mode === 'film') canvas.classList.add('film'); canvas.setAttribute('aria-hidden', 'true');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: tier === 'full' ? 'high-performance' : 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, tier === 'full' ? 2 : 1.5));
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -71,18 +71,47 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     core: { dir: [2.4, 6.0, 14.5], look: [0, 1.6, 0], crop: [831, 442, 2466, 1543] },
   } as const;
   const view = figure.dataset.view === 'core' ? VIEWS.core : VIEWS.arrival;
-  const camera = new THREE.PerspectiveCamera(17, 1.6, 0.1, 200);
+  const film = figure.dataset.mode === 'film';
+  const camera = new THREE.PerspectiveCamera(film ? 20 : 17, 1.6, 0.1, 400);
   const look = new THREE.Vector3(...view.look);
   camera.position.copy(look).add(new THREE.Vector3(...view.dir).sub(look).multiplyScalar(2.15)); camera.lookAt(look);
   const [cx0, cy0, cx1, cy1] = view.crop;
   const CROP = { x: cx0 / 3200, y: cy0 / 2000, w: (cx1 - cx0) / 3200, h: (cy1 - cy0) / 2000 }; // where the still was cut from that frame
   function fit() {
+    if (film) { renderer.setSize(innerWidth, innerHeight); camNow.ok = false; invalidate(); return; }
     const w = img.clientWidth, h = img.clientHeight; if (!w || !h) return; // the canvas covers the still exactly
     renderer.setSize(w, h); // also sets the canvas's CSS size, so it covers the still exactly
     canvas.style.left = img.offsetLeft + 'px'; canvas.style.top = img.offsetTop + 'px';
     const fullW = w / CROP.w, fullH = h / CROP.h;
     camera.aspect = fullW / fullH; camera.setViewOffset(fullW, fullH, CROP.x * fullW, CROP.y * fullH, w, h); camera.updateProjectionMatrix();
     invalidate();
+  }
+
+  // Film mode (the one-page home): the canvas fills the screen and the page steers the camera with 'camera' events.
+  // az/el: degrees around the look point; size: world units that should fill `fit` of the screen width;
+  // sx/sy: lens shift as a fraction of the screen (positive moves the instrument right / down).
+  type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number };
+  const KEYS_CAM = ['az', 'el', 'size', 'fit', 'sx', 'sy'] as const;
+  const camGoal: Cam = { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0, sy: 0 };
+  const camNow = { ...camGoal, look: [...camGoal.look], ok: false };
+  figure.addEventListener('camera', (e) => { Object.assign(camGoal, (e as CustomEvent).detail); invalidate(); });
+  figure.addEventListener('visible', (e) => { const was = shown; shown = !!(e as CustomEvent).detail; if (shown && !was) camNow.ok = false; /* reappear in place, no swoop */ canvas.classList.toggle('on', shown); if (shown) invalidate(); });
+  let shown = true;
+  function stepCamera() {
+    let moving = false;
+    for (const k of KEYS_CAM) { const d = camGoal[k] - camNow[k]; camNow[k] += camNow.ok ? d * 0.16 : d; if (Math.abs(d) > 0.0005) moving = true; }
+    camNow.look = camNow.look.map((v, i) => { const d = camGoal.look[i] - v; if (Math.abs(d) > 0.0005) moving = true; return camNow.ok ? v + d * 0.16 : camGoal.look[i]; });
+    camNow.ok = true;
+    const w = innerWidth, h = innerHeight, aspect = w / h, tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    // Far enough that `size` fills `fit` of the width, and never so close that the instrument overflows the height.
+    const dist = Math.max(camNow.size / (camNow.fit * 2 * tan * aspect), (camNow.size * 0.55) / (Math.min(0.95, camNow.fit * 1.2) * 2 * tan));
+    const az = THREE.MathUtils.degToRad(camNow.az), el = THREE.MathUtils.degToRad(camNow.el);
+    const L = new THREE.Vector3(...(camNow.look as [number, number, number]));
+    camera.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist).add(L);
+    camera.up.set(0, 1, 0); if (camNow.el > 80) camera.up.set(-Math.sin(az), 0, -Math.cos(az));
+    camera.lookAt(L);
+    camera.aspect = aspect; camera.setViewOffset(w, h, -camNow.sx * w, -camNow.sy * h, w, h); camera.updateProjectionMatrix();
+    return moving;
   }
 
   // Exploded view (Core page): layers separate along one axis; the active part lifts a little further.
@@ -120,8 +149,8 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   const targets: Target[] = [];
   I.keys.forEach((k) => targets.push({ label: k.userData.name, sub: 'key', href: k.userData.href, obj: k }));
   targets.push({ label: 'Your idea', sub: 'press to start', action: 'idea', obj: I.ball });
-  targets.push({ label: 'Work', sub: 'turn the dial for projects', href: 'work/', obj: I.dial });
-  for (const k of ['integ', 'data', 'exp', 'next']) { const c = CELLS[k]; targets.push({ label: `${c.id} ${c.name}`, sub: k === 'exp' ? 'the lab' : 'part', href: c.href, obj: I.parts[k] }); }
+  targets.push({ label: 'Work', sub: 'turn the dial for projects', href: '#work', obj: I.dial });
+  for (const k of ['integ', 'data', 'exp', 'next']) { const c = CELLS[k]; targets.push({ label: `${c.id} ${c.name}`, sub: k === 'exp' ? 'the lab' : 'how I build', href: c.href, obj: I.parts[k] }); }
   const pickables = targets.map((t) => t.obj);
   const findTarget = (o: THREE.Object3D | null) => { while (o) { const t = targets.find((x) => x.obj === o); if (t) return t; o = o.parent; } return null; };
 
@@ -175,7 +204,11 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
 
   // Screen content from the page (Lab steps, Path years).
   figure.addEventListener('screen', (e) => {
-    const d = (e as CustomEvent).detail as { head?: string; lines?: string[]; year?: string; role?: string; org?: string; note?: string };
+    const d = (e as CustomEvent).detail as { head?: string; lines?: string[]; year?: string; role?: string; org?: string; note?: string; scope?: boolean };
+    if (d.scope) { // back to the idle screen
+      if (I.screen.material.map !== scope.tex) I.screen.material.map?.dispose();
+      scope.on = !!scope.tex; I.screen.material.map = scope.tex || screenTexture('boot'); I.screen.material.needsUpdate = true; invalidate(); return;
+    }
     scope.on = false; if (I.screen.material.map !== scope.tex) I.screen.material.map?.dispose();
     I.screen.material.map = d.year ? yearScreen(d.year, d.role || '', d.org || '', d.note || '') : textScreen(d.head || '', d.lines || []);
     I.screen.material.needsUpdate = true; invalidate();
@@ -259,8 +292,10 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   function invalidate() { if (!raf && running) raf = requestAnimationFrame(frame); }
   function frame(now: number) {
     raf = 0; let moving = false;
+    if (film && !shown) return;
+    if (film && stepCamera()) moving = true;
     tilt.lerp(tiltGoal, 0.08); if (tilt.distanceTo(tiltGoal) > 0.0005) moving = true;
-    I.root.rotation.y = REST_Y + tilt.x * 0.12; I.root.rotation.x = tilt.y * 0.05;
+    I.root.rotation.y = REST_Y + tilt.x * (film ? 0.06 : 0.12); I.root.rotation.x = tilt.y * 0.05;
     explode.now += (explode.goal - explode.now) * 0.18; if (Math.abs(explode.goal - explode.now) > 0.001) moving = true; else explode.now = explode.goal;
     for (const id in lift) { const l = lift[id]; l.now += (l.goal - l.now) * 0.16; if (Math.abs(l.goal - l.now) > 0.002) moving = true; else l.now = l.goal; }
     const g = ghost.goal * explode.now; ghost.now += (g - ghost.now) * 0.14; if (Math.abs(g - ghost.now) > 0.002) moving = true;
@@ -283,11 +318,11 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   new IntersectionObserver(([en]) => { running = en.isIntersecting && !document.hidden; if (running) invalidate(); }).observe(figure);
   document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) invalidate(); });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); canvas.remove(); tip.remove(); img.style.opacity = ''; figure.dataset.scene = 'lost'; timers.forEach(clearTimeout); });
-  new ResizeObserver(fit).observe(img);
+  if (film) addEventListener('resize', fit); else new ResizeObserver(fit).observe(img);
 
   if (projectRoute) setPulse(projectRoute);
   figure.appendChild(canvas); fit();
   renderer.render(scene, camera);
   // Hand over from the still to the canvas.
-  requestAnimationFrame(() => { canvas.classList.add('on'); img.style.opacity = '0'; figure.dataset.scene = 'live'; });
+  requestAnimationFrame(() => { canvas.classList.toggle('on', !film || shown); img.style.opacity = '0'; figure.dataset.scene = 'live'; });
 }

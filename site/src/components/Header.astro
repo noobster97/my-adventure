@@ -1,37 +1,52 @@
 ---
+// One header for the one-page site. Links point at scenes on the home page; on the home page they glide there
+// (src/scripts/film.ts), from other pages they open the home page at that scene.
 import { url } from '../lib';
-interface Props { current?: string }
-const { current } = Astro.props;
-const nav = [ ['01', 'Core', 'core/'], ['02', 'Work', 'work/'], ['03', 'Lab', 'lab/'], ['04', 'Services', 'services/'], ['05', 'Path', 'path/'] ];
+const nav = [['build', 'How I build'], ['work', 'Work'], ['services', 'Services'], ['about', 'About']];
 ---
 <header class="site-header">
-  <div class="wrap bar">
-    <a class="wm" href={url()} aria-label="SYAFIQ MS-06, home">SYAFIQ <span>MS-06</span></a>
-    <nav aria-label="Main">
-      <ul>
-        {nav.map(([n, label, path]) => (
-          <li><a href={url(path)} aria-current={current === path ? 'page' : undefined}>{label}<sup>{n}</sup></a></li>
-        ))}
-      </ul>
+  <div class="bar">
+    <a class="wm" href={url('#top')} data-nav="top"><span class="mk" aria-hidden="true"></span>Syafiq<span class="sub">Freelance software engineer</span></a>
+    <nav aria-label="Main" id="main-nav">
+      <ul>{nav.map(([id, label]) => <li><a href={url(`#${id}`)} data-nav={id}>{label}</a></li>)}</ul>
     </nav>
-    <a class="contact" href={url('contact/')} aria-current={current === 'contact/' ? 'page' : undefined}>Contact</a>
+    <a class="btn cta" href={url('#contact')} data-nav="contact">Let's talk</a>
+    <button type="button" class="menu" aria-expanded="false" aria-controls="main-nav">Menu</button>
   </div>
 </header>
+<script>
+  const h = document.querySelector<HTMLElement>('.site-header')!, b = h.querySelector<HTMLButtonElement>('.menu')!;
+  const set = (on: boolean) => { h.classList.toggle('open', on); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Close' : 'Menu'; };
+  b.addEventListener('click', () => set(!h.classList.contains('open')));
+  h.querySelectorAll('nav a, .cta, .wm').forEach((a) => a.addEventListener('click', () => set(false)));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+</script>
 <style>
-  .site-header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.2) blur(10px); border-bottom: 1px solid var(--line); }
-  .bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 64px; }
-  .wm { font: 600 13px/1 var(--mono); letter-spacing: 0.32em; text-decoration: none; }
-  .wm span { font-weight: 400; letter-spacing: 0.08em; color: var(--soft); margin-left: 10px; font-size: 11px; }
-  ul { display: flex; gap: 30px; list-style: none; margin: 0; padding: 0; }
-  nav a { position: relative; text-decoration: none; color: var(--soft); font-size: 14px; }
-  nav a:hover { color: var(--ink); }
-  nav sup { font: 500 9.5px var(--mono); margin-left: 3px; }
-  nav a[aria-current='page'] { color: var(--ink); }
-  nav a[aria-current='page']::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 5px; height: 5px; border-radius: 50%; background: var(--ink); transform: translateX(-50%); }
-  .contact { justify-self: end; font-size: 14px; text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
-  @media (max-width: 820px) {
-    .bar { grid-template-columns: 1fr auto; grid-template-rows: 56px auto; height: auto; }
-    nav { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; padding-bottom: 12px; }
-    ul { gap: 22px; }
+  .site-header { position: fixed; top: 0; left: 0; right: 0; z-index: 20; height: var(--hh, 64px); transition: color 0.3s; }
+  .bar { height: 100%; max-width: 1440px; margin: 0 auto; padding: 0 var(--pad); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
+  .wm { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; }
+  .mk { width: 14px; height: 14px; border-radius: 4px; background: var(--peach); box-shadow: 5px 5px 0 -1px var(--slate); }
+  .sub { font: 500 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); margin-left: 4px; }
+  nav ul { display: flex; gap: 4px; list-style: none; margin: 0; padding: 4px; border-radius: 999px; background: color-mix(in srgb, #fbf8f3 70%, transparent); backdrop-filter: blur(10px); box-shadow: 0 1px 0 var(--line); }
+  nav a { display: block; padding: 8px 14px; border-radius: 999px; text-decoration: none; font-size: 14px; color: #26303b; transition: background 0.25s, color 0.25s; }
+  nav a:hover { background: rgba(38, 48, 59, 0.08); }
+  nav a[aria-current] { background: #26303b; color: #eef2f6; }
+  .cta { justify-self: end; min-height: 42px; padding: 0 18px; font-size: 14px; }
+  .menu { display: none; }
+  :global(html[data-tone='dark']) .site-header { color: #eef2f6; }
+  :global(html[data-tone='dark']) .sub { color: #b9c3ce; }
+  :global(html[data-tone='dark']) nav ul { background: rgba(238, 242, 246, 0.92); }
+  :global(html[data-tone='dark']) .cta { background: #f0ab90; border-color: #f0ab90; color: #26303b; }
+  @media (max-width: 900px) {
+    .bar { grid-template-columns: 1fr auto auto; }
+    .sub { display: none; }
+    nav { display: none; position: fixed; inset: var(--hh, 64px) 0 auto 0; padding: 12px var(--pad) 24px; }
+    .open nav { display: block; animation: drop 0.3s cubic-bezier(.2, .8, .2, 1); }
+    nav ul { flex-direction: column; padding: 10px; border-radius: 20px; background: #fbf8f3; box-shadow: 0 30px 60px -30px rgba(38, 48, 59, 0.5); }
+    nav a { font-size: 22px; padding: 12px 16px; letter-spacing: -0.02em; }
+    .menu { display: inline-flex; align-items: center; min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid currentColor; background: none; color: inherit; font: 500 14px var(--font); cursor: pointer; }
+    .cta { padding: 0 14px; }
   }
+  @keyframes drop { from { opacity: 0; transform: translateY(-10px); } }
+  @media (prefers-reduced-motion: reduce) { .open nav { animation: none; } }
 </style>

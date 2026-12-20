@@ -1,0 +1,17 @@
+---
+// The instrument for the one-page film: one fixed layer behind every scene. The page script (src/scripts/home.ts)
+// steers its camera as you scroll. Until the 3D is live, and on devices that keep the still, two stills stand in:
+// the assembled instrument and the exploded view, cross-faded by the same scroll position.
+import { Image } from 'astro:assets';
+import arrival from '../../assets/instrument/arrival.webp';
+import core from '../../assets/instrument/core.webp';
+---
+<figure class="stage3d" data-mode="film" data-scene="ready" data-alive="1" data-base={import.meta.env.BASE_URL} aria-hidden="true">
+  <Image class="still s-arrival" src={arrival} alt="" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="eager" fetchpriority="high" />
+  <Image class="still s-core" src={core} alt="" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="lazy" />
+</figure>
+<script>
+  import { bootScenes } from '../../scene/boot';
+  import { filmOn } from '../../scripts/film';
+  if (filmOn) bootScenes();
+</script>

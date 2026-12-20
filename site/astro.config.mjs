@@ -12,7 +12,8 @@ export default defineConfig({
   trailingSlash: preview ? 'ignore' : 'always',
   outDir: preview ? './dist-preview' : './dist',
   build: preview ? { format: 'file', assets: 'assets' } : {},
-  integrations: [sitemap()],
+  // Old addresses are only redirects now; the sitemap lists the real pages.
+  integrations: [sitemap({ filter: (p) => !/\/(core|services|path|contact|work(\/[^/]+)?|lab)\/$/.test(p) })],
   vite: {
     // The 3D scene is a lazy chunk (≈147 KB gzipped), loaded only on capable devices after first paint.
     build: { chunkSizeWarningLimit: 900 },

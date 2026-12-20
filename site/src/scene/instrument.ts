@@ -16,16 +16,16 @@ type Cell = { x: number; z: number; w: number; d: number; id?: string; name?: st
 export const CELLS: Record<string, Cell> = {
   screen: { x: -1.8, z: -0.6, w: 2.2, d: 1.0 },
   keys: { x: -1.8, z: 0.6, w: 2.2, d: 1.0 },
-  integ: { x: 0, z: -0.6, w: 1.0, d: 1.0, id: '02', name: 'Integration', href: 'core/#part-02' },
-  data: { x: 1.2, z: -0.6, w: 1.0, d: 1.0, id: '03', name: 'Data', href: 'core/#part-03' },
-  intel: { x: 2.4, z: -0.6, w: 1.0, d: 1.0, id: '04', name: 'Intelligence', href: 'core/#part-04' },
+  integ: { x: 0, z: -0.6, w: 1.0, d: 1.0, id: '02', name: 'Integration', href: '#build' },
+  data: { x: 1.2, z: -0.6, w: 1.0, d: 1.0, id: '03', name: 'Data', href: '#build' },
+  intel: { x: 2.4, z: -0.6, w: 1.0, d: 1.0, id: '04', name: 'Intelligence', href: '#build' },
   idea: { x: 0, z: 0.6, w: 1.0, d: 1.0, id: '00', name: 'Idea in' },
-  exp: { x: 1.2, z: 0.6, w: 1.0, d: 1.0, id: '05', name: 'Experiments', href: 'lab/' },
-  next: { x: 2.4, z: 0.6, w: 1.0, d: 1.0, id: '06', name: 'Next', href: 'core/#part-06' },
+  exp: { x: 1.2, z: 0.6, w: 1.0, d: 1.0, id: '05', name: 'Experiments', href: 'lab/payment/' },
+  next: { x: 2.4, z: 0.6, w: 1.0, d: 1.0, id: '06', name: 'Next', href: '#build' },
 };
 export const KEYS = [
-  { label: 'CORE', name: 'Core', href: 'core/' }, { label: 'WORK', name: 'Work', href: 'work/' }, { label: 'LAB', name: 'Lab', href: 'lab/' },
-  { label: 'SERV', name: 'Services', href: 'services/' }, { label: 'PATH', name: 'Path', href: 'path/' }, { label: 'CONT', name: 'Contact', href: 'contact/' },
+  { label: 'CORE', name: 'Core', href: '#build' }, { label: 'WORK', name: 'Work', href: '#work' }, { label: 'LAB', name: 'Lab', href: 'lab/payment/' },
+  { label: 'SERV', name: 'Services', href: '#services' }, { label: 'PATH', name: 'Path', href: '#about' }, { label: 'CONT', name: 'Contact', href: '#contact' },
 ];
 
 const alu = new THREE.MeshPhysicalMaterial({ color: '#e6e4df', metalness: 1, roughness: 0.4, anisotropy: 0.6, anisotropyRotation: Math.PI / 2 });

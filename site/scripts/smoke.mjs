@@ -53,80 +53,103 @@ for (const [label, viewport, js] of [['desktop', { width: 1440, height: 900 }, t
   await ctx.close();
   console.log(`  checked ${routes.length} routes`);
 }
-// The instant estimate adds up from the rate card.
-{ const p = await browser.newPage(); await p.goto(origin + BASE + 'services/');
-  await p.check('input[value="web-business"]'); await p.check('input[value="care-pro"]'); await p.check('input[value="addon-page"]'); await p.fill('[data-qty-for="addon-page"]', '2');
-  const [once, month] = [await p.textContent('#est-once'), await p.textContent('#est-month')];
+// Redirect pages are not in the sitemap; check they forward to the right scene.
+const page = async (opts = {}) => { const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...opts }); const pg = await ctx.newPage(); const errors = []; pg.on('pageerror', (e) => errors.push(e.message)); pg.on('console', (m) => m.type() === 'error' && errors.push(m.text())); return { ctx, pg, errors }; };
+console.log('\none page');
+{ const { ctx, pg } = await page();
+  for (const [from, hash] of [['core/', '#build'], ['work/', '#work'], ['services/', '#services'], ['path/', '#about'], ['contact/', '#contact'], ['work/maigambar/', '#work/maigambar']]) {
+    await pg.goto(origin + BASE + from); await pg.waitForURL(`**/my-adventure/${hash}`, { timeout: 4000 }).catch(() => fail(from, `did not forward to ${hash}`));
+  }
+  await pg.goto(origin + BASE + 'lab/'); await pg.waitForURL('**/lab/payment/', { timeout: 4000 }).catch(() => fail('lab/', 'did not forward to lab/payment/'));
+  // Old hash links from the previous site land on the matching scene.
+  for (const [hash, to] of [['#/work', '#work'], ['#/rates', '#services'], ['#experience', '#about']]) {
+    await pg.goto('about:blank'); await pg.goto(origin + BASE + hash); if ((await pg.evaluate(() => location.hash)) !== to) fail(hash, `expected ${to}`);
+  }
+  await ctx.close(); }
+// The phone number and email address never appear in the pages; the buttons put them together on click.
+{ const { readdir } = await import('node:fs/promises');
+  const files = (await readdir(DIST, { recursive: true })).filter((f) => /\.(html|js|xml)$/.test(f));
+  for (const f of files) { const t = await readFile(join(DIST, f), 'utf8'); if (/1114648597|11-1464|muhammadsyafiq1102/.test(t)) fail(f, 'phone number or email address in the page'); }
+  const { ctx, pg } = await page(); await pg.goto(origin + BASE + '?film=off');
+  await pg.hover('#contact .ways a[data-wa]'); const wa = await pg.getAttribute('#contact .ways a[data-wa]', 'href');
+  if (!/^https:\/\/wa\.me\/601114648597\?text=/.test(wa || '')) fail('contact', `WhatsApp button link is ${wa}`);
+  await pg.hover('#contact .ways a[data-mail]'); const mail = await pg.getAttribute('#contact .ways a[data-mail]', 'href');
+  if (!(mail || '').startsWith('mailto:muhammadsyafiq1102@gmail.com')) fail('contact', `email button link is ${mail}`);
+  // The instant estimate adds up from the rate card and fills the WhatsApp message and the contact form.
+  await pg.check('input[value="web-business"]'); await pg.check('input[value="care-pro"]'); await pg.check('input[value="addon-page"]'); await pg.fill('[data-qty-for="addon-page"]', '2');
+  const [once, month] = [await pg.textContent('#est-once'), await pg.textContent('#est-month')];
   if (once !== 'RM 2,100' || month !== 'RM 450') fail('estimate', `got ${once} / ${month}, expected RM 2,100 / RM 450`);
-  const href = decodeURIComponent((await p.getAttribute('#est-send', 'href')) || '');
-  if (!href.includes('Business Website') || !href.includes('Today: RM 2,100')) fail('estimate', 'WhatsApp message missing the estimate');
-  await p.close(); }
-// Old hash links from the previous site must land on the new pages.
-const p = await browser.newPage();
-for (const [hash, to] of [['#/work', 'work/'], ['#/rates', 'services/'], ['#experience', 'path/']]) {
-  await p.goto('about:blank'); await p.goto(origin + BASE + hash); await p.waitForURL('**/' + to, { timeout: 3000 }).catch(() => fail(hash, `did not redirect to ${to}`));
-}
+  const msg = await pg.getAttribute('#est-send', 'data-wa');
+  if (!msg?.includes('Business Website') || !msg.includes('Today: RM 2,100')) fail('estimate', 'WhatsApp message missing the estimate');
+  if (!(await pg.inputValue('#cf-msg')).includes('Business Website')) fail('estimate', 'contact form did not pick up the estimate');
+  await ctx.close(); }
+// The film: menu links glide to scenes, keyboard focus brings its scene on screen, projects open as sheets.
+{ const { ctx, pg, errors } = await page({ reducedMotion: 'no-preference' });
+  await pg.goto(origin + BASE + '?scene=off');
+  if (!(await pg.evaluate(() => document.documentElement.classList.contains('film')))) fail('film', 'film did not start');
+  const cur = () => pg.evaluate(() => document.querySelector('main.film > .scene.cur')?.id);
+  await pg.click('.site-header nav a[data-nav="services"]'); await pg.waitForTimeout(3200);
+  if ((await cur()) !== 'services') fail('film', `menu "Services" showed ${await cur()}`);
+  await pg.click('.site-header a[data-nav="top"]'); await pg.waitForTimeout(3200);
+  if ((await cur()) !== 'top') fail('film', `brand link showed ${await cur()}`);
+  await pg.focus('#work .slide[data-i="2"] .btn'); await pg.waitForTimeout(400);
+  if ((await cur()) !== 'work') fail('film', 'focusing a project did not bring Work on screen');
+  if (!(await pg.evaluate(() => document.querySelector('#work .slide[data-i="2"]').classList.contains('cur')))) fail('film', 'focused project slide is not the one showing');
+  await pg.keyboard.press('Enter'); await pg.waitForTimeout(700);
+  if (!(await pg.evaluate(() => document.querySelector('#sheet-design-web-visualizer')?.open))) fail('film', 'Open project did not open its sheet');
+  if ((await pg.evaluate(() => location.hash)) !== '#work/design-web-visualizer') fail('film', 'sheet did not set its address');
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
+  if (await pg.evaluate(() => !!document.querySelector('dialog[open]'))) fail('film', 'Escape did not close the sheet');
+  await pg.click('#services [data-sheet="packages"]', { force: true }).catch(() => {});
+  await pg.goto(origin + BASE + '?scene=off#work/maispend'); await pg.waitForTimeout(900);
+  if (!(await pg.evaluate(() => document.querySelector('#sheet-maispend')?.open))) fail('film', 'a #work/<project> link did not open the sheet');
+  if (errors.length) fail('film', `console: ${errors.join(' | ')}`);
+  await ctx.close(); }
+{ // Phone: the menu opens and a link closes it.
+  const { ctx, pg } = await page({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' });
+  await pg.goto(origin + BASE + '?scene=off'); await pg.click('.site-header .menu');
+  if (!(await pg.isVisible('.site-header nav a[data-nav="work"]'))) fail('phone menu', 'menu did not open');
+  await pg.click('.site-header nav a[data-nav="work"]'); await pg.waitForTimeout(3000);
+  if (await pg.isVisible('.site-header nav a[data-nav="work"]')) fail('phone menu', 'menu did not close');
+  if ((await pg.evaluate(() => document.querySelector('main.film > .scene.cur')?.id)) !== 'work') fail('phone menu', 'Work link did not reach Work');
+  await ctx.close(); }
 
 // The live instrument: needs software WebGL here, so it runs in its own browser.
 console.log('\nscene');
 const gl = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const FIG = 'figure.stage3d, figure.instrument';
 const sceneState = async (query, opts = {}) => {
   const ctx = await gl.newContext({ viewport: { width: 1440, height: 900 }, ...opts });
   const pg = await ctx.newPage(); const errors = [];
   pg.on('console', (m) => m.type() === 'error' && errors.push(m.text())); pg.on('pageerror', (e) => errors.push(e.message));
   await pg.goto(origin + BASE + query);
-  await pg.waitForFunction(() => ['live', 'failed', 'lost'].includes(document.querySelector('figure.instrument')?.dataset.scene), null, { timeout: 45000 }).catch(() => {});
+  await pg.waitForFunction((f) => ['live', 'failed', 'lost'].includes(document.querySelector(f)?.dataset.scene), FIG, { timeout: 45000 }).catch(() => {});
   await pg.waitForTimeout(500);
-  const state = await pg.evaluate(() => ({ scene: document.querySelector('figure.instrument')?.dataset.scene, img: getComputedStyle(document.querySelector('figure.instrument img')).opacity, btn: !document.querySelector('.idea-btn')?.hidden }));
+  const state = await pg.evaluate((f) => ({ scene: document.querySelector(f)?.dataset.scene, img: getComputedStyle(document.querySelector(f + ' img') || document.querySelector('figure img')).opacity }), FIG);
   return { pg, ctx, state, errors };
 };
 { const r = await sceneState('?scene=full');
   if (r.state.scene !== 'live') fail('scene', `expected live, got ${r.state.scene}`);
   if (r.errors.length) fail('scene', `console: ${r.errors.join(' | ')}`);
-  if (!r.state.btn) fail('scene', 'idea button not shown when live');
-  await r.pg.focus('.idea-btn'); await r.pg.keyboard.press('Enter'); await r.pg.waitForTimeout(300);
-  const sent = await r.pg.evaluate(() => [document.querySelector('figure.instrument').dataset.idea, document.querySelector('.idea-status').textContent]);
-  if (sent[0] !== 'sent' || !sent[1]) fail('scene', 'keyboard idea did not start the sequence');
+  // Scrolling through "how I build" and into Work hides the 3D under the solid Work scene.
+  await r.pg.evaluate(() => scrollTo(0, window.__film.at('work', 1.5))); await r.pg.waitForTimeout(800);
+  if (!(await r.pg.evaluate(() => document.querySelector('figure.stage3d').classList.contains('off')))) fail('scene', '3D still showing under Work');
+  await r.pg.evaluate(() => scrollTo(0, window.__film.at('about', 1))); await r.pg.waitForTimeout(800);
+  if (await r.pg.evaluate(() => document.querySelector('figure.stage3d').classList.contains('off'))) fail('scene', '3D not back on About');
+  if (r.errors.length) fail('scene', `console after scrolling: ${r.errors.join(' | ')}`);
   await r.ctx.close(); }
 for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motion', '', { reducedMotion: 'reduce' }]]) {
   const r = await sceneState(q, opts);
-  if (r.state.scene === 'live' || r.state.img === '0') fail('scene', `${label}: the live scene should not load`);
-  if (r.state.btn) fail('scene', `${label}: idea button should stay hidden`);
+  if (r.state.scene === 'live') fail('scene', `${label}: the live scene should not load`);
   await r.ctx.close();
 }
 { // A failed scene download must leave the still image in place.
   const ctx = await gl.newContext({ viewport: { width: 1440, height: 900 } }); const pg = await ctx.newPage();
   await pg.route('**/_astro/stage.*.js', (rt) => rt.abort());
   await pg.goto(origin + BASE + '?scene=full'); await pg.waitForTimeout(3000);
-  const st = await pg.evaluate(() => [document.querySelector('figure.instrument').dataset.scene, getComputedStyle(document.querySelector('figure.instrument img')).opacity]);
+  const st = await pg.evaluate(() => [document.querySelector('figure.stage3d').dataset.scene, getComputedStyle(document.querySelector('figure.stage3d .s-arrival')).opacity]);
   if (st[0] !== 'failed' || st[1] !== '1') fail('scene', `blocked download should keep the still (got ${st.join(', ')})`);
   await ctx.close(); }
-{ // Core page: live exploded view, the part list drives it, and the assemble button toggles.
-  const r = await sceneState('core/?scene=full');
-  if (r.state.scene !== 'live') fail('core scene', `expected live, got ${r.state.scene}`);
-  if (r.errors.length) fail('core scene', `console: ${r.errors.join(' | ')}`);
-  await r.pg.evaluate(() => document.getElementById('part-03').scrollIntoView({ block: 'center' })); await r.pg.waitForTimeout(600);
-  if (!(await r.pg.evaluate(() => document.getElementById('part-03').classList.contains('on')))) fail('core scene', 'scrolling to part 03 did not select it');
-  await r.pg.focus('.assemble'); await r.pg.keyboard.press('Enter');
-  if ((await r.pg.getAttribute('.assemble', 'aria-pressed')) !== 'true') fail('core scene', 'assemble button did not toggle');
-  await r.ctx.close(); }
-{ // A project page: the instrument goes live and shows the project's parts.
-  const r = await sceneState('work/maispend/?scene=full');
-  if (r.state.scene !== 'live') fail('project scene', `expected live, got ${r.state.scene}`);
-  if (r.errors.length) fail('project scene', `console: ${r.errors.join(' | ')}`);
-  const parts = await r.pg.getAttribute('figure.instrument', 'data-parts');
-  if (parts !== '01,02,03,04') fail('project scene', `unexpected parts ${parts}`);
-  await r.ctx.close(); }
-{ // Path: the year buttons and slider change the role shown.
-  const r = await sceneState('path/?scene=full');
-  if (r.state.scene !== 'live') fail('path scene', `expected live, got ${r.state.scene}`);
-  await r.pg.click('.ticks button[data-i="0"]');
-  const shown = await r.pg.locator('.now article:not([hidden]) h2').textContent();
-  if (shown?.trim() !== 'Mobile App Developer') fail('path', `year 2019 shows "${shown}"`);
-  await r.pg.focus('#year'); await r.pg.keyboard.press('End');
-  if ((await r.pg.locator('.now article:not([hidden]) h2').textContent())?.trim() !== 'Software Developer') fail('path', 'slider End key did not reach today');
-  if (r.errors.length) fail('path scene', `console: ${r.errors.join(' | ')}`);
-  await r.ctx.close(); }
 { // Lab: every fault walks to a sensible end state, by keyboard.
   const r = await sceneState('lab/payment/?scene=full');
   if (r.state.scene !== 'live') fail('lab scene', `expected live, got ${r.state.scene}`);
@@ -139,7 +162,7 @@ for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motio
   if (r.errors.length) fail('lab scene', `console: ${r.errors.join(' | ')}`);
   await r.ctx.close(); }
 await gl.close();
-console.log('  checked live, keyboard, off, reduced motion, failed download, core, project, path, lab');
+console.log('  checked live + scroll, off, reduced motion, failed download, lab');
 await browser.close(); server.close();
 console.log(failures ? `\n${failures} problem(s)` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
