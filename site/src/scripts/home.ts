@@ -25,13 +25,12 @@ const mix = (a: Cam, b: Cam, k: number): Cam => {
   for (const key of ['az', 'el', 'size', 'fit', 'sx', 'sy', 'lock', 'zf'] as const) o[key] = a[key] + (b[key] - a[key]) * k;
   o.look = a.look.map((v, i) => v + (b.look[i] - v) * k); return o;
 };
-// Where each part sits once the instrument is apart (world units; the body is turned by -0.22 rad). The camera flies
-// to each one in turn and zooms in on it, keeping it on the side away from the words.
-const PARTS = ['01', '02', '03', '04', '05', '06'];
-const PART_LOOK: Record<string, number[]> = {
-  '01': [0.4, 1.35, 0.1], '02': [0.13, 2.75, -0.59], '03': [1.3, 2.75, -0.32], '04': [2.47, 2.75, -0.06], '05': [1.04, 2.75, 0.85], '06': [2.21, 2.75, 1.11],
-};
-const partCam = (id: string): Cam => ({ ...K.build(), look: PART_LOOK[id], size: id === '01' ? 5.4 : 3.2, fit: wide() ? 0.44 : 0.8, sx: wide() ? 0.24 : 0 });
+// How I build: the camera visits the four layers of the instrument, top to bottom, while the others dim. Each layer's
+// height once the instrument is apart (world units).
+const LAYER_IDS = ['ui', 'features', 'backend', 'data'];
+const LAYER_Y: Record<string, number> = { ui: 3.5, features: 2.45, backend: 1.4, data: 0.2 };
+const NL = LAYER_IDS.length, E = 1 + NL; // build scene: intro 0..1, layers 1..E, then onto the screen
+const layerCam = (id: string): Cam => ({ ...K.build(), el: 30, look: [0.3, LAYER_Y[id], 0], size: 6.6 });
 // A position that holds for most of each step and moves only near its end: n + eased glide.
 const hold = (x: number, from = 0.55) => { const n = Math.floor(x); return n + smooth((x - n - from) / (1 - from)); };
 const seg = (x: number, a: number, b: number) => smooth((x - a) / (b - a));
@@ -45,6 +44,8 @@ function send(type: string, detail: unknown) {
 
 const slides = [...document.querySelectorAll<HTMLElement>('#work .slide')];
 const rail = [...document.querySelectorAll<HTMLAnchorElement>('#work .rail a')];
+const stacks = slides.map((el) => el.querySelector<HTMLElement>('[data-stack]'));
+const PER = Number(document.getElementById('work')?.dataset.per || 1);
 
 // ---- Pages on the screen. Work, Services and Contact live on the instrument's screen: the camera zooms into the
 // screen until its page fills the view, and pulls back out to change page. Each page is drawn by the browser and laid
@@ -96,19 +97,19 @@ function direct({ u }: FilmDetail) {
   const b = u.build, w = u.work, sv = u.services, a = u.about, c = u.contact;
   for (const id of PAGES) state[id] = { z: 0, s: 1, on: false };
   // Instrument: comes apart through "how I build", goes back together, then the camera settles square above the screen.
-  const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - 6.7) / 0.45));
-  const q = clamp(hold(clamp(b - 1, 0, 5), 0.6), 0, 5), qi = Math.min(4, Math.floor(q)), qf = q - qi;
-  const part = b >= 0.85 && b < 6.7 ? PARTS[Math.round(q)] : '';
+  const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - (E - 0.3)) / 0.45));
+  const q = clamp(hold(clamp(b - 1, 0, NL - 1), 0.6), 0, NL - 1), qi = Math.min(NL - 2, Math.floor(q)), qf = q - qi;
+  const layer = b >= 0.85 && b < E - 0.3 ? LAYER_IDS[Math.round(q)] : '';
   let cam: Cam;
   if (sv < -1) {
-    // Hero → how I build → onto the screen → into Work.
+    // Hero → how I build (layer by layer) → onto the screen → into Work.
     if (b < 0.4) cam = mix(K.hero(), K.build(), smooth((b + 0.8) / 1.2));
-    else if (b < 1) cam = mix(K.build(), partCam('01'), seg(b, 0.4, 1));
-    else if (b < 6.6) cam = mix(partCam(PARTS[qi]), partCam(PARTS[qi + 1]), qf);
-    else if (b < 7.05) cam = mix(partCam('06'), K.build(), seg(b, 6.6, 7.05));
-    else cam = mix(K.build(), onScreen(K.build(), 0), seg(b, 7.05, 7.75));
+    else if (b < 1) cam = mix(K.build(), layerCam('ui'), seg(b, 0.4, 1));
+    else if (b < E - 0.4) cam = mix(layerCam(LAYER_IDS[qi]), layerCam(LAYER_IDS[qi + 1]), qf);
+    else if (b < E + 0.05) cam = mix(layerCam('data'), K.build(), seg(b, E - 0.4, E + 0.05));
+    else cam = mix(K.build(), onScreen(K.build(), 0), seg(b, E + 0.05, E + 0.75));
     // Work slides onto the screen like a phone changing page, then the camera zooms in until it is the view.
-    if (b > 7.6) { const z = seg(w, -1, 0); state.work = { z, s: 1 - seg(b, 7.6, 7.95), on: true }; if (w > -1) cam = onScreen(K.build(), z); }
+    if (b > E + 0.6) { const z = seg(w, -1, 0); state.work = { z, s: 1 - seg(b, E + 0.6, E + 0.95), on: true }; if (w > -1) cam = onScreen(K.build(), z); }
   } else if (a < -1) {
     // Work → Services: out to the screen, swipe to the next page, back in.
     const z1 = 1 - seg(sv, -1, -0.62), sw = seg(sv, -0.62, -0.38), z2 = seg(sv, -0.38, 0);
@@ -130,9 +131,10 @@ function direct({ u }: FilmDetail) {
     if (c > -0.28) cam = onScreen(K.about(), z);
   }
   send('camera', cam);
-  document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, 6.6, 7))).toFixed(3));
+  document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, E - 0.4, E))).toFixed(3));
   send('explode', a > -1 ? 0 : explode);
-  send('part', part);
+  send('part', '');
+  send('layer', a > -1 ? '' : layer);
   placePages();
   // Words on About wipe in as the camera arrives and out as it leaves.
   document.getElementById('about')!.style.setProperty('--aw', (seg(a, -0.3, 0.05) * (1 - seg(c, -1, -0.78))).toFixed(3));
@@ -147,16 +149,20 @@ function direct({ u }: FilmDetail) {
   }
   // Stills (before the 3D is live, or instead of it).
   fig.style.setProperty('--ex', explode.toFixed(3));
-  fig.style.setProperty('--dv', (a > -1 ? 0 : seg(b, 7.05, 7.75)).toFixed(3));
+  fig.style.setProperty('--dv', (a > -1 ? 0 : seg(b, E + 0.05, E + 0.75)).toFixed(3));
   fig.dataset.at = a > -0.5 ? 'about' : b > -0.4 ? 'build' : 'hero';
 
-  // Work: a film strip. Each project holds, then its screenshot slides out sideways as the next slides in, and the
-  // words wipe out upward as the next ones wipe in. --d: 0 = showing, 1 = waiting on the right, -1 = gone left.
-  const f = Math.min(slides.length - 1, hold(Math.max(0, w), 0.5));
+  // Work: each project holds, opens into its own build (its layers part and are labelled with its stack), a light
+  // runs down from the screen to the data, the build closes, and the next project slides in like a film strip.
+  // --d: 0 = showing, 1 = waiting on the right, -1 = gone left. --e: how open the build is. --f: where the light is.
+  const wp = Math.max(0, w) / PER;
+  const f = Math.min(slides.length - 1, hold(wp, 0.72));
   let cur = 0;
   slides.forEach((el, i) => {
     const d = clamp(i - f, -1, 1); el.style.setProperty('--d', d.toFixed(4));
     if (Math.abs(d) < 0.5) cur = i;
+    const fr = wp - i, open = w < 0 ? 0 : seg(fr, 0.04, 0.24) * (1 - seg(fr, 0.56, 0.72));
+    const stk = stacks[i]; if (stk) { stk.style.visibility = Math.abs(d) >= 0.999 ? 'hidden' : ''; stk.style.setProperty('--e', open.toFixed(4)); stk.style.setProperty('--f', seg(fr, 0.26, 0.5).toFixed(4)); }
   });
   slides.forEach((el, i) => el.classList.toggle('cur', i === cur));
   rail.forEach((r, i) => r.toggleAttribute('aria-current', i === cur));
@@ -167,7 +173,7 @@ if (filmOn) addEventListener('film', (e) => { latest = (e as CustomEvent<FilmDet
 new MutationObserver(() => { if (fig.dataset.scene === 'live' && latest) { for (const k in last) delete last[k]; direct(latest); } }).observe(fig, { attributes: true, attributeFilter: ['data-scene'] });
 
 // The rail jumps to a project.
-rail.forEach((r, i) => r.addEventListener('click', (e) => { if (!filmOn) return; e.preventDefault(); e.stopPropagation(); scrollToPx(at('work', i + 0.05)); }));
+rail.forEach((r, i) => r.addEventListener('click', (e) => { if (!filmOn) return; e.preventDefault(); e.stopPropagation(); scrollToPx(at('work', i * PER + 0.35 * PER)); }));
 
 // ---- Sheets: project details and the package list grow out of what was clicked.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -201,7 +207,7 @@ function openProject(slug: string, from?: Element | null, push = true) {
   const d = document.querySelector<HTMLDialogElement>(`#sheet-${CSS.escape(slug)}`); if (!d) return;
   // Bring the project's slide on screen behind the sheet, so closing it lands there.
   const i = slides.findIndex((s) => s.querySelector(`[data-open="${slug}"]`));
-  if (filmOn && i >= 0) scrollToPx(at('work', i + 0.05), true);
+  if (filmOn && i >= 0) scrollToPx(at('work', i * PER + 0.05), true);
   show(d, from);
   if (push) history.pushState(null, '', `#work/${slug}`);
 }

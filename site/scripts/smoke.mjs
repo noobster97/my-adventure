@@ -82,6 +82,11 @@ console.log('\none page');
   const msg = await pg.getAttribute('#est-send', 'data-wa');
   if (!msg?.includes('Business Website') || !msg.includes('Today: RM 2,100')) fail('estimate', 'WhatsApp message missing the estimate');
   if (!(await pg.inputValue('#cf-msg')).includes('Business Website')) fail('estimate', 'contact form did not pick up the estimate');
+  // The picture beside the estimate lights the layers that were picked and drops in the payment module.
+  const lit = await pg.evaluate(() => { const s = document.querySelector('#services [data-stack]'); const li = (l) => s.querySelector(`.labels li[data-layer="${l}"]`); return { ui: !li('ui').classList.contains('off') && li('ui').textContent.includes('Business website'), backend: li('backend').classList.contains('off'), pay: s.querySelector('[data-mod="pay"]').classList.contains('on') }; });
+  if (!lit.ui || !lit.backend || lit.pay) fail('estimate picture', JSON.stringify(lit));
+  await pg.check('input[value="addon-payment"]');
+  if (!(await pg.evaluate(() => document.querySelector('#services [data-mod="pay"]').classList.contains('on')))) fail('estimate picture', 'online payment did not add the payment module');
   await ctx.close(); }
 // The film: menu links glide to scenes, keyboard focus brings its scene on screen, projects open as sheets.
 { const { ctx, pg, errors } = await page({ reducedMotion: 'no-preference' });

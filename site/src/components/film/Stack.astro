@@ -1,0 +1,83 @@
+---
+// A system drawn as the instrument's four layers, stacked. Flat at rest (--e: 0) it looks like the top plate alone;
+// as --e goes to 1 it tilts and the layers separate, each labelled with what is on it. --f (0..1) moves a light
+// down through the layers, the way a request travels from the screen to the data.
+// Work: the top plate is the project's screenshot (the slot). Services: the layers light up with what is picked.
+import { LAYERS, MODULES, type LayerId } from '../../data/layers';
+interface Props { items: Partial<Record<LayerId, string[]>>; mods?: string[]; only?: boolean; flow?: boolean; estimate?: boolean }
+const { items, mods = [], only = false, flow = false, estimate = false } = Astro.props;
+// only: show just the layers that have something on them (a project lists only part of its stack).
+const shown = LAYERS.filter((l) => !only || l.id === 'ui' || (items[l.id]?.length ?? 0) > 0);
+const n = shown.length;
+---
+<div class:list={['stk', { estimate }]} style={`--n:${n}`} data-stack>
+  <div class="stk-3d">
+    {flow && <span class="flow" aria-hidden="true"><i></i></span>}
+    {shown.map((l, i) => (
+      <div class={`pl pl-${l.id}`} style={`--i:${i}`} data-layer={l.id}>
+        {l.id === 'ui' && (Astro.slots.has('default') ? <slot /> : <span class="wire" aria-hidden="true"><i></i><i></i><i></i><i></i></span>)}
+        {l.id === 'features' && <span class="mods" aria-hidden="true">{MODULES.map((m) => <i class:list={['mod', { on: mods.includes(m.id) }]} data-mod={m.id} style={`--c:${m.color}`}></i>)}</span>}
+        {l.id === 'backend' && <span class="board" aria-hidden="true"><i></i><i></i></span>}
+        {l.id === 'data' && <span class="disks" aria-hidden="true"><i></i><i></i><i></i></span>}
+      </div>
+    ))}
+  </div>
+  <ol class="labels">
+    {shown.map((l, i) => (
+      <li style={`--i:${i}`} data-layer={l.id} class:list={[{ bare: !estimate && !(items[l.id]?.length) }]}>
+        <span class="mono">{l.name}</span>
+        <span class="what" data-what>{(items[l.id] ?? []).join(' · ') || (estimate ? '—' : '')}</span>
+      </li>
+    ))}
+  </ol>
+</div>
+<style>
+  .stk { --e: 0; --f: 0; --gap: max(13.5cqw, 44px); --lw: clamp(40%, calc(220px - 20cqw), 48%); container-type: inline-size; position: relative; aspect-ratio: 16 / 10; }
+  .stk-3d { position: absolute; left: 0; top: 0; height: 100%; width: calc(100% - var(--e) * var(--lw)); perspective: 1800px; }
+  .pl {
+    position: absolute; inset: 0; border-radius: 14px; z-index: calc(10 - var(--i));
+    transform: translate3d(0, calc((var(--i) - (var(--n) - 1) / 2) * var(--e) * var(--gap)), 0) rotateX(calc(var(--e) * 56deg)) rotateZ(calc(var(--e) * -32deg)) scale(calc(1 - var(--e) * 0.22));
+    box-shadow: 0 calc(10px + var(--e) * 18px) calc(30px + var(--e) * 20px) calc(-14px) rgba(13, 17, 22, 0.55);
+  }
+  .pl-ui { overflow: hidden; background: #2a333e; }
+  .pl-ui :global(.shot) { height: 100%; }
+  .pl-features { background: #efe9df; }
+  .pl-backend { background: #56606b; }
+  .pl-data { background: #353e49; }
+  /* What is on each layer, in the instrument's colours. */
+  .mods { position: absolute; inset: 14%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8%; }
+  .mod { border-radius: 10px; background: var(--c); box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.12); transition: transform 0.35s cubic-bezier(.3, 1.5, .5, 1), opacity 0.25s; }
+  .board { position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(0deg, transparent 0 18px, rgba(240, 171, 144, 0.55) 18px 20px), repeating-linear-gradient(90deg, transparent 0 46px, rgba(240, 171, 144, 0.3) 46px 48px); }
+  .board i { position: absolute; width: 18%; height: 22%; background: #1b1b1b; border-radius: 4px; left: 22%; top: 30%; }
+  .board i + i { left: 60%; top: 52%; width: 14%; }
+  .disks { position: absolute; inset: 22% 18%; display: flex; justify-content: space-around; align-items: center; }
+  .disks i { width: 22%; aspect-ratio: 1; border-radius: 50%; background: #4b5563; box-shadow: inset 0 0 0 6px #5d6773, inset 0 0 0 12px #4b5563, inset 0 0 0 14px #6b7480; }
+  .wire { position: absolute; inset: 0; display: grid; grid-template-rows: 14% 1fr 1fr 1fr; gap: 7%; padding: 9%; background: #fbf8f3; }
+  .wire i { border-radius: 6px; background: #e4ddd2; } .wire i:first-child { background: #26303b; }
+  /* A light travelling down through the layers. */
+  .flow { position: absolute; left: 50%; top: 50%; width: 2px; height: calc((var(--n) - 1) * var(--gap)); transform: translate(-50%, -50%); background: repeating-linear-gradient(180deg, #f0ab90 0 6px, transparent 6px 12px); opacity: clamp(0, calc((var(--e) - 0.85) * 8), 1); z-index: 20; }
+  .flow i { position: absolute; left: 50%; width: 14px; height: 14px; border-radius: 50%; background: #fff1e6; box-shadow: 0 0 0 5px rgba(240, 171, 144, 0.55), 0 0 22px 6px rgba(240, 171, 144, 0.6); transform: translate(-50%, -50%); top: calc(var(--f) * 100%); }
+  /* Labels line up with their layer and wipe in as the stack opens. */
+  .labels { list-style: none; margin: 0; padding: 0; position: absolute; right: 0; top: 0; width: calc(var(--lw) - 2%); height: 100%; }
+  .labels li { position: absolute; left: 0; right: 0; top: calc(50% + (var(--i) - (var(--n) - 1) / 2) * var(--e) * var(--gap)); transform: translateY(-50%); display: grid; gap: 2px; padding-left: 12px; border-left: 2px solid rgba(240, 171, 144, 0.7); clip-path: inset(-4px calc((1 - var(--e)) * 100%) -4px 0); }
+  .labels .mono { font-size: 10px; color: #f0ab90; }
+  .labels .what { font-size: clamp(12px, 2.6cqw, 15px); line-height: 1.35; color: #eef2f6; }
+  .labels li.bare { visibility: hidden; }
+  /* Narrow pictures (phones): more room between layers and for the words, at most two lines per layer. */
+  @container (max-width: 520px) {
+    .labels .what { font-size: 11.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .labels .mono { font-size: 9px; }
+  }
+  /* Estimate: always open; layers light up as packages are picked. */
+  .estimate { --e: 1; --gap: 17cqw; --lw: 48%; aspect-ratio: 16 / 12.5; }
+  .estimate .labels .what { font-size: clamp(11.5px, 3cqw, 14px); line-height: 1.25; }
+  .estimate .labels .what { color: #26303b; }
+  .estimate .labels .mono { color: #7a3a24; }
+  .estimate .labels li { border-color: rgba(122, 58, 36, 0.5); }
+  .estimate .labels li.off { border-color: rgba(38, 48, 59, 0.2); }
+  .estimate .labels li.off .mono, .estimate .labels li.off .what { color: #4f5966; } /* not picked: grey, still readable */
+  .estimate .pl { transition: filter 0.35s, opacity 0.35s; }
+  .estimate .pl.off { filter: saturate(0.1) brightness(1.15); opacity: 0.4; }
+  .mod:not(.on) { transform: translateY(-40%) scale(0.4); opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .mod, .estimate .pl { transition: none; } }
+</style>

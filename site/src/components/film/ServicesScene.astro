@@ -1,8 +1,12 @@
 ---
-// Services: starting prices, how a project runs, and the instant estimate (it adds up from data/rate-card.json).
+// Services: the instant estimate (it adds up from data/rate-card.json) and, beside it, the system being picked, drawn
+// as the instrument's four layers: each package and add-on lights up the layers it adds (data/layers.ts).
 // "Every package" opens a sheet with what each package includes.
 import { rateCard, fromPrices } from '../../data/rates';
 import { rm } from '../../lib';
+import Stack from './Stack.astro';
+import { PACKAGE_LAYERS, MODULES } from '../../data/layers';
+const modsOf = (id: string) => MODULES.filter((x) => x.from.includes(id)).map((x) => x.id).join(',');
 const m = rateCard.meta;
 const price = (p: { price: number; prefix?: string; suffix?: string; unit?: string }) => `${p.prefix ? p.prefix + ' ' : ''}${rm(p.price)}${p.suffix || p.unit || ''}`;
 ---
@@ -12,12 +16,15 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
       <p class="mono kicker">Services</p>
       <h2 id="services-h">Clear prices, in RM.</h2>
       <p class="lead">{m.subtitle}</p>
+      <figure class="build" aria-labelledby="build-cap">
+        <figcaption class="mono soft" id="build-cap">What you'd be building</figcaption>
+        <Stack items={{}} estimate />
+      </figure>
       <ul class="prices">
         {fromPrices.map((c) => (
           <li><span class="mono soft">{c.name}</span><span class="big"><small>from RM</small><span data-count={c.price}>{c.price.toLocaleString('en-MY')}</span>{c.suffix && <small>{c.suffix}</small>}</span></li>
         ))}
       </ul>
-      <ol class="process">{m.process.map((s, i) => <li><span class="mono">0{i + 1}</span><b>{s.title}</b><span class="soft">{s.text}</span></li>)}</ol>
       <p class="acts"><button type="button" class="btn ghost" data-sheet="packages">Every package and what's included</button></p>
     </div>
 
@@ -32,7 +39,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
               <label><input type="radio" name={c.id} value="" checked /> <span>None</span></label>
               {c.packages.map((p) => (
                 <label>
-                  <input type="radio" name={c.id} value={p.id} data-name={p.name} data-price={p.price} data-from={p.prefix ? '1' : ''} data-suffix={p.suffix || ''} />
+                  <input type="radio" name={c.id} value={p.id} data-layers={JSON.stringify(PACKAGE_LAYERS[p.id] ?? {})} data-mods={modsOf(p.id)} data-name={p.name} data-price={p.price} data-from={p.prefix ? '1' : ''} data-suffix={p.suffix || ''} />
                   <span>{p.name} <span class="soft">{price(p)}</span></span>
                   {p.suffix && !/month|year/.test(p.suffix) && <input class="qty" type="number" min="1" max="200" value="1" aria-label={`${p.name}: how many (${p.suffix.replace('/', '')}s)`} data-qty-for={p.id} />}
                 </label>
@@ -45,7 +52,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
           <div class="opts">
             {rateCard.addons.map((a) => (
               <label>
-                <input type="checkbox" name="addon" value={a.id} data-name={a.name} data-price={a.price} data-suffix={a.unit || ''} />
+                <input type="checkbox" name="addon" value={a.id} data-layers={JSON.stringify(PACKAGE_LAYERS[a.id] ?? {})} data-mods={modsOf(a.id)} data-name={a.name} data-price={a.price} data-suffix={a.unit || ''} />
                 <span>{a.name} <span class="soft">{rm(a.price)}{a.unit}</span></span>
                 {a.unit && <input class="qty" type="number" min="1" max="50" value="1" aria-label={`${a.name}: how many`} data-qty-for={a.id} />}
               </label>
@@ -67,7 +74,8 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
 <dialog class="sheet" id="sheet-packages" aria-labelledby="pk-h" data-lenis-prevent>
   <div class="sheet-in">
     <button type="button" class="close" data-close aria-label="Close packages">✕</button>
-    <header class="wrap sh-head"><p class="mono soft">Updated {new Date(m.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p><h2 id="pk-h">Every package.</h2><p class="lead">{m.subtitle}</p></header>
+    <header class="wrap sh-head"><p class="mono soft">Updated {new Date(m.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p><h2 id="pk-h">Every package.</h2><p class="lead">{m.subtitle}</p>
+      <ol class="process">{m.process.map((st, i) => <li><span class="mono">0{i + 1}</span><b>{st.title}</b><span class="soft">{st.text}</span></li>)}</ol></header>
     {rateCard.categories.map((c) => (
       <section class="wrap cat" aria-labelledby={`c-${c.id}`}>
         <div class="cat-head"><h3 id={`c-${c.id}`}>{c.name}</h3><p class="soft">{c.blurb}</p></div>
@@ -97,6 +105,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
   import { waLink } from '../../scripts/contact';
   const form = document.querySelector<HTMLFormElement>('#est-form')!;
   const send = document.querySelector<HTMLAnchorElement>('#est-send')!;
+  const stack = document.querySelector<HTMLElement>('#services [data-stack]')!;
   const RM = (n: number) => 'RM ' + n.toLocaleString('en-MY');
   const qty = (id: string) => Math.max(1, Number(form.querySelector<HTMLInputElement>(`[data-qty-for="${id}"]`)?.value || 1));
   function update() {
@@ -108,6 +117,18 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
       if (/month/.test(suf)) month += total; else if (/year/.test(suf)) month += total / 12; else once += total;
       lines.push(`${i.dataset.name}${n > 1 ? ` × ${n}` : ''}  ${i.dataset.from ? 'from ' : ''}${RM(total)}${/month|year/.test(suf) ? suf : ''}`);
     }
+    // Light up the layers and drop in the modules for what is picked.
+    const on: Record<string, string[]> = { ui: [], features: [], backend: [], data: [] }, mods = new Set<string>();
+    for (const i of picked) {
+      const n = /month|year/.test(i.dataset.suffix || '') || !i.dataset.suffix ? 1 : qty(i.value);
+      for (const [l, what] of Object.entries(JSON.parse(i.dataset.layers || '{}') as Record<string, string>)) on[l].push(n > 1 ? `${what} × ${n}` : what);
+      (i.dataset.mods || '').split(',').filter(Boolean).forEach((x) => mods.add(x));
+    }
+    for (const el of stack.querySelectorAll<HTMLElement>('[data-layer]')) {
+      const items = on[el.dataset.layer!]; el.classList.toggle('off', !items.length);
+      const what = el.querySelector('[data-what]'); if (what) what.textContent = items.join(' · ') || '—';
+    }
+    stack.querySelectorAll<HTMLElement>('[data-mod]').forEach((m) => m.classList.toggle('on', mods.has(m.dataset.mod!)));
     const ul = document.querySelector('#est-lines')!; ul.textContent = '';
     if (!lines.length) { const li = document.createElement('li'); li.className = 'soft'; li.textContent = 'Nothing picked yet.'; ul.append(li); }
     for (const l of lines) { const li = document.createElement('li'); li.textContent = l; ul.append(li); }
@@ -132,6 +153,11 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
   .prices li { display: grid; gap: 6px; border-top: 1px solid var(--line-strong); padding-top: 10px; }
   .big { font-size: clamp(28px, min(3.6vw, 5.6vh), 52px); font-weight: 300; letter-spacing: -0.04em; line-height: 1; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
   .big small { font: 500 12px var(--mono); letter-spacing: 0.04em; color: var(--soft); }
+  .build { margin: 4px 0 0; max-width: min(480px, 54vh); }
+  @media (min-width: 961px) and (max-height: 800px) { .intro .lead { display: none; } .build figcaption { margin-bottom: 4px; } }
+  .build figcaption { margin-bottom: 10px; color: #7a3a24; }
+  .prices { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 12px !important; }
+  .prices .big { font-size: clamp(22px, min(2.4vw, 4vh), 34px); }
   .process { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-size: 13.5px; }
   .process li { display: grid; gap: 2px; }
   .process .mono { color: #7a3a24; font-size: 10.5px; }
@@ -161,7 +187,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
     .est { max-height: calc(100vh - var(--hh) - 48px); grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
     .pick { overflow: auto; min-height: 0; padding-right: 6px; overscroll-behavior: contain; }
   }
-  @media (min-width: 961px) and (max-height: 760px) { .process { display: none; } }
+  @media (max-width: 560px) { .prices { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 
   .sheet { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #f6d9cb; color: var(--ink); overflow: auto; overscroll-behavior: contain; --soft: #4f5966; --line-strong: rgba(38, 48, 59, 0.22); }
   .sheet::backdrop { background: rgba(28, 35, 43, 0.6); }

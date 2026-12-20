@@ -1,16 +1,20 @@
 ---
-// Work: one project per screen of scrolling. Each one zooms in, holds, and flies past as the next arrives.
+// Work: one project per PER screens of scrolling. Each holds, opens into its own build (the instrument's four layers,
+// labelled with the project's real stack), closes again and slides on as the next arrives.
 // "Open project" grows the screenshot into a full-screen sheet (a <dialog>) with the whole story; #work/<slug> links to it.
 import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import { partColor } from '../../lib';
+import Stack from './Stack.astro';
+import { LAYERS, byLayer, modulesOf } from '../../data/layers';
+const PER = 1.6; // screens of scrolling per project
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const parts = Object.fromEntries((await getCollection('parts')).map((p) => [p.id, p.data.name]));
 const N = projects.length;
 const pad = (n: number) => String(n).padStart(2, '0');
 const host = (u: string) => new URL(u).hostname.replace('www.', '');
 ---
-<section class="scene solid" id="work" data-len={N} data-bg="#f3eee6" data-tone="dark" aria-labelledby="work-h">
+<section class="scene solid" id="work" data-len={N * PER} data-per={PER} data-bg="#f3eee6" data-tone="dark" aria-labelledby="work-h">
   <div class="frame work">
     <header class="whead">
       <p class="mono kicker">Work</p>
@@ -23,24 +27,23 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
       {projects.map((p, i) => {
         const d = p.data;
         return (
-          <article class="slide" data-at={`${i === 0 ? -1 : i},${i + 1}`} data-i={i} aria-labelledby={`t-${p.id}`}>
+          <article class="slide" data-at={`${i === 0 ? -1 : i * PER},${(i + 1) * PER}`} data-i={i} aria-labelledby={`t-${p.id}`}>
             <div class="txt">
               <p class="mono idx"><span>{pad(i + 1)}</span> / {pad(N)} · {d.status === 'live' ? 'Live' : 'Delivered'}</p>
               <h3 id={`t-${p.id}`}>{d.title}</h3>
               <p class="kind">{d.kind} · {d.domain}</p>
               <p class="sum">{d.summary}</p>
-              <p class="chips">{d.stack.map((s) => <span class="chip">{s}</span>)}</p>
               <p class="acts">
                 <a class="btn" href={`#work/${p.id}`} data-open={p.id}>Open project</a>
                 {d.links.live && <a class="lnk" href={d.links.live} rel="noopener" target="_blank">{host(d.links.live)} ↗</a>}
               </p>
             </div>
-            <div class="win"><a class="shot" href={`#work/${p.id}`} data-open={p.id} tabindex="-1" aria-hidden="true">
+            <div class="win"><Stack items={byLayer(d.stack)} mods={modulesOf(d.stack)} only flow><a class="shot" href={`#work/${p.id}`} data-open={p.id} tabindex="-1" aria-hidden="true">
               <span class="bar"><i></i><i></i><i></i><b>{d.links.live ? host(d.links.live) : d.domain}</b></span>
               {d.media[0]
                 ? <Image src={d.media[0].src} alt="" widths={[640, 1100, 1500]} sizes="(max-width: 900px) 92vw, 56vw" loading={i < 2 ? 'eager' : 'lazy'} />
                 : <span class="blank"><span class="mono">{d.domain}</span><span class="big">{d.title}</span></span>}
-            </a></div>
+            </a></Stack></div>
           </article>
         );
       })}
@@ -68,6 +71,10 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
           <div><span class="mono">Parts used</span>{d.parts.map((x) => <span style="display:inline-block;margin-right:12px"><span class="dot" style={`background:${partColor[x]}`}></span>{parts[x]}</span>)}</div>
           {d.role && <div><span class="mono">My part</span>{d.role}</div>}
         </div></div>
+        <section class="wrap built" aria-label="How it is built">
+          <p class="mono soft">How it's built</p>
+          <ol>{LAYERS.filter((l) => byLayer(d.stack)[l.id].length).map((l) => <li><span class="mono">{l.name}</span>{byLayer(d.stack)[l.id].join(' · ')}</li>)}</ol>
+        </section>
         {d.media.length > 0 && (
           <div class="wrap shots">
             {d.media.map((m) => <figure><Image src={m.src} alt={m.alt} widths={[640, 1100, 1600]} sizes="(max-width: 900px) 92vw, 1100px" loading="lazy" /><figcaption class="mono soft">{m.alt}</figcaption></figure>)}
@@ -107,36 +114,35 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
     clip-path: inset(calc(max(0, var(--d, 0)) * 100%) -20px calc(max(0, -1 * var(--d, 0)) * 100%) -20px);
     transform: translate3d(0, calc(var(--d, 0) * 80px), 0);
   }
-  :global(html.film) .slide .win { clip-path: inset(0 round 14px); }
-  :global(html.film) .slide .shot { transform: translate3d(calc(var(--d, 0) * 104%), 0, 0) rotate(calc(var(--d, 0) * 2deg)); }
+  /* The column is a window: the build slides through it sideways, and may open up and down beyond it. */
+  :global(html.film) .slide .win { clip-path: inset(-60% 0 -60% 0); }
+  :global(html.film) .slide .win :global(.stk) { transform: translate3d(calc(var(--d, 0) * 104%), 0, 0); }
   :global(html.film) .slide .shot :global(img) { transform: translate3d(calc(var(--d, 0) * -18%), 0, 0) scale(1.08); }
-  :global(html.film) .slide:not(.cur) .win { box-shadow: none; }
-  .win { display: block; border-radius: 14px; box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.7); }
+  .win { display: block; }
+  :global(html:not(.film)) .win :global(.stk) { --e: 1; margin: 40px 0; }
   .txt { display: grid; gap: 14px; align-content: center; }
   .idx { color: #b9c3ce; } .idx span { color: #f0ab90; }
   .slide h3 { font-size: clamp(40px, 5.6vw, 88px); line-height: 0.95; letter-spacing: -0.05em; font-weight: 300; }
   .kind { color: #f0ab90; font-size: 15px; }
   .sum { font-size: clamp(16px, 1.3vw, 19px); color: #d6dde5; max-width: 40ch; }
-  .chips .chip { color: #b9c3ce; border-color: rgba(238, 242, 246, 0.28); }
   .acts { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; margin-top: 6px; }
   .lnk { color: #eef2f6; font-size: 15px; text-decoration: none; border-bottom: 1px solid currentColor; }
   .lnk:hover { color: #f0ab90; }
-  .shot { position: relative; display: block; border-radius: 14px; overflow: hidden; background: #2a333e; text-decoration: none; cursor: zoom-in; }
+  .shot { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; border-radius: 14px; overflow: hidden; background: #2a333e; text-decoration: none; cursor: zoom-in; }
   .shot .bar { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; background: #323d4a; color: #b9c3ce; font: 500 11px var(--mono); }
   .shot .bar i { width: 9px; height: 9px; border-radius: 50%; background: rgba(238, 242, 246, 0.25); }
   .shot .bar b { margin-left: 10px; font-weight: 500; }
-  .shot :global(img) { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
-  .blank { display: grid; place-content: center; gap: 10px; aspect-ratio: 16 / 10; text-align: center; color: #eef2f6; background: radial-gradient(circle at 30% 20%, #3b4757, #26303b 60%); }
+  .shot :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .blank { display: grid; place-content: center; gap: 10px; text-align: center; color: #eef2f6; background: radial-gradient(circle at 30% 20%, #3b4757, #26303b 60%); }
   .blank .big { font-size: clamp(28px, 3vw, 44px); font-weight: 300; letter-spacing: -0.03em; } .blank .mono { color: #f0ab90; }
   @media (max-width: 900px) {
     .slide { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; gap: 18px; }
     .slide .win { order: -1; }
     .slide h3 { font-size: clamp(34px, 10vw, 48px); }
     .sum { font-size: 15px; }
-    .chips { display: none; }
     .rail a { width: 14px; } .rail span { width: 10px; } .rail a[aria-current] span { width: 14px; }
   }
-  @media (max-height: 700px) and (max-width: 900px) { .sum { display: none; } .slide { gap: 12px; } .win { max-width: 78%; justify-self: center; width: 100%; } .slide h3 { font-size: 32px; } }
+  @media (max-height: 700px) and (max-width: 900px) { .sum { display: none; } .slide { gap: 12px; } .win { max-width: 92%; justify-self: center; width: 100%; } .slide h3 { font-size: 32px; } }
   /* Without the film (no JavaScript or reduced motion): an ordinary list of projects. */
   :global(html:not(.film)) .slides { display: grid; gap: 72px; padding: 32px 0; }
   :global(html:not(.film)) .slide { position: static; }
@@ -154,6 +160,10 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
   .shots figure { margin: 0; }
   .shots :global(img) { width: 100%; border-radius: 12px; box-shadow: 0 1px 0 var(--line), 0 30px 50px -36px rgba(38, 48, 59, 0.55); }
   .shots figcaption { margin-top: 10px; font-size: 10.5px; }
+  .built { margin-top: 40px; }
+  .built ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .built li { display: grid; gap: 4px; padding: 14px 16px; border-radius: 12px; background: #fbf8f3; font-size: 15px; }
+  .built li .mono { color: var(--accent); font-size: 10.5px; }
   .story { display: grid; gap: 32px; margin-top: 56px; max-width: 760px; }
   .story p + p { margin-top: 10px; }
   .sh-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 24px; margin-top: 72px; padding-top: 28px; border-top: 1px solid var(--line-strong); }

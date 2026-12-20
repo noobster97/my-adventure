@@ -8,18 +8,16 @@ import FilmStage from '../components/film/FilmStage.astro';
 import WorkScene from '../components/film/WorkScene.astro';
 import ServicesScene from '../components/film/ServicesScene.astro';
 import ContactScene from '../components/film/ContactScene.astro';
-import PartIcon from '../components/PartIcon.astro';
+import { LAYERS, byLayer } from '../data/layers';
 import arrival from '../assets/instrument/arrival.webp';
 import core from '../assets/instrument/core.webp';
 import { site } from '../data/site';
-import { partColor } from '../lib';
 import '../styles/film.css';
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const parts = await getCollection('parts');
 const path = await getCollection('experience');
 let have: string[] = [];
 const steps = path.map((r) => { have = [...have, ...r.data.adds]; return { ...r.data, id: r.id, installed: [...have] }; });
-const where: Record<string, string> = { '01': 'The logic board', '02': 'The jacks', '03': 'The light bars', '04': 'The dial', '05': 'The faders', '06': 'The lens' };
 const partNames = Object.fromEntries(parts.map((p) => [p.id, p.data.name]));
 const since = path[0]?.data.from;
 ---
@@ -40,31 +38,34 @@ const since = path[0]?.data.from;
     </div>
   </section>
 
-  <section class="scene" id="build" data-len={parts.length + 2} data-anchor="1" data-bg="#f3eee6" aria-labelledby="build-h">
+  <section class="scene" id="build" data-len={LAYERS.length + 2} data-anchor="1" data-bg="#f3eee6" aria-labelledby="build-h">
     <div class="frame build">
       <div class="card intro" data-at={`-1,1`}>
         <p class="mono kicker">How I build</p>
         <h2 id="build-h">What goes into<br />every project.</h2>
-        <p class="lead">Six parts I build with. Keep scrolling and the instrument comes apart to show each one.</p>
+        <p class="lead">Every system I build has four layers, like the instrument. Keep scrolling and it comes apart, one layer at a time.</p>
       </div>
-      {parts.map((p, i) => {
-        const proofs = projects.filter((x) => x.data.parts.includes(p.id));
+      {LAYERS.map((l, i) => {
+        const tools = byLayer([...projects.flatMap((x) => x.data.stack), ...parts.flatMap((x) => x.data.tools)], false)[l.id];
+        const proofs = projects.filter((x) => byLayer(x.data.stack)[l.id].length);
         return (
-          <article class="card part" data-at={`${i + 1},${i + 2}`} data-part={p.id} aria-labelledby={`p-${p.id}`}>
-            <PartIcon id={p.id} size={64} />
-            <p class="mono soft"><span class="dot" style={`background:${partColor[p.id]}`}></span>Part {p.id} of 06 · {where[p.id]}</p>
-            <h3 id={`p-${p.id}`}>{p.data.name}</h3>
-            <p class="sum">{p.data.summary ?? 'Where I am heading next. More on this soon.'}</p>
-            {p.data.tools.length > 0 && <p class="tools">{p.data.tools.map((t) => <span class="chip">{t}</span>)}</p>}
+          <article class="card part" data-at={`${i + 1},${i + 2}`} data-layer={l.id} aria-labelledby={`l-${l.id}`}>
+            <svg class="lg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+              {LAYERS.map((_, j) => <rect x="6" y={6 + j * 9} width="32" height="6" rx="2" fill={j === i ? '#f0ab90' : '#cfc7bb'} />)}
+            </svg>
+            <p class="mono soft">Layer {i + 1} of {LAYERS.length} · {l.part}</p>
+            <h3 id={`l-${l.id}`}>{l.name}</h3>
+            <p class="sum">{l.text}</p>
+            {tools.length > 0 && <p class="tools">{tools.map((t) => <span class="chip">{t}</span>)}</p>}
             {proofs.length > 0 && <p class="proof"><span class="mono soft">Used in</span>{proofs.slice(0, 4).map((x) => <a href={`#work/${x.id}`} data-open={x.id}>{x.data.title}</a>)}</p>}
           </article>
         );
       })}
-      <div class="card dive" data-at={`${parts.length + 1},${parts.length + 1.55}`}>
+      <div class="card dive" data-at={`${LAYERS.length + 1},${LAYERS.length + 1.55}`}>
         <p class="mono kicker">Work</p>
-        <p class="big">{projects.length} projects built with these parts.</p>
+        <p class="big">{projects.length} projects, each built from these layers.</p>
       </div>
-      <Image class="inline-still" src={core} alt="Exploded view of the instrument: top plate, six module inserts, logic board and base shell" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="lazy" />
+      <Image class="inline-still" src={core} alt="Exploded view of the instrument: top plate, module inserts, logic board and base" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="lazy" />
     </div>
   </section>
 

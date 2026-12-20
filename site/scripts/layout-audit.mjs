@@ -18,9 +18,10 @@ for (const [W, H] of sizes) {
   const pts = await p.evaluate(() => {
     const f = window.__film, out = [['top', 0]];
     const len = (id) => f.scenes.find((s) => s.id === id).len;
-    for (let k = 0; k < 6; k++) out.push(['build', k + 1.5]);
-    out.push(['build', 0.5], ['build', 7.3]);
-    for (let k = 0; k < len('work'); k++) out.push(['work', k + 0.25]);
+    for (let k = 0; k < len('build') - 2; k++) out.push(['build', k + 1.5]);
+    out.push(['build', 0.5], ['build', len('build') - 0.7]);
+    const per = Number(document.getElementById('work').dataset.per || 1);
+    for (let k = 0; k < len('work') / per; k++) out.push(['work', k * per + 0.05], ['work', k * per + 0.35 * per]);
     out.push(['services', 0.3], ['services', len('services') - 0.1]);
     for (let k = 0; k < len('about'); k++) out.push(['about', k + 0.5]);
     out.push(['contact', 0.3]);
@@ -51,7 +52,7 @@ for (const [W, H] of sizes) {
         if (!e.matches('a.shot') && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible') issues.push(`text cut inside: ${name(e)}`);
       }
       // Text on text: leaf boxes that overlap without one containing the other.
-      const ts = leaves.filter((e) => !e.querySelector('h1,h2,h3,h4,p,li,a,button,label'));
+      const ts = leaves.filter((e) => !e.querySelector('h1,h2,h3,h4,p,li,a,button,label') && !e.closest('[data-stack] .pl'));
       for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) {
         const a = ts[i], c = ts[j]; if (a.contains(c) || c.contains(a)) continue;
         const A = a.getBoundingClientRect(), C = c.getBoundingClientRect();

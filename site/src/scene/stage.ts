@@ -155,6 +155,22 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   const plateMats: THREE.Material[] = [];
   I.layers.plate.traverse((o) => { if ((o as THREE.Mesh).isMesh) { const m = o as THREE.Mesh; m.material = (m.material as THREE.Material).clone(); (m.material as THREE.Material).transparent = true; plateMats.push(m.material as THREE.Material); } });
   figure.addEventListener('explode', (e) => { explode.goal = Math.max(0, Math.min(1, (e as CustomEvent).detail)); invalidate(); });
+  // Layer focus (How I build): the other layers dim so the one being explained stands out.
+  const LAYER_OF: Record<string, string> = { ui: 'plate', features: 'inserts', backend: 'board', data: 'base' };
+  const layerMats: Record<string, THREE.Material[]> = { plate: plateMats };
+  // The screen and keys sit in the inserts layer but are the interface (what people see and tap): they light with the plate.
+  const uiCells = new Set([I.screen.parent, I.keys[0]?.parent].filter(Boolean) as THREE.Object3D[]);
+  const inUi = (o: THREE.Object3D) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (uiCells.has(p)) return true; return false; };
+  for (const k of ['base', 'board', 'inserts']) {
+    layerMats[k] = layerMats[k] || [];
+    I.layers[k].traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh || m.renderOrder === 1) return;
+      m.material = (m.material as THREE.Material).clone(); (m.material as THREE.Material).transparent = true;
+      (k === 'inserts' && inUi(m) ? plateMats : layerMats[k]).push(m.material as THREE.Material);
+    });
+  }
+  const dim: Record<string, { now: number; goal: number }> = { base: { now: 0, goal: 0 }, board: { now: 0, goal: 0 }, inserts: { now: 0, goal: 0 }, plate: { now: 0, goal: 0 } };
+  figure.addEventListener('layer', (e) => { const id = LAYER_OF[(e as CustomEvent).detail] || ''; for (const k in dim) dim[k].goal = id && k !== id ? 1 : 0; invalidate(); });
   figure.addEventListener('part', (e) => { const id = (e as CustomEvent).detail; for (const k in lift) lift[k].goal = k === id ? 1 : 0; ghost.goal = id ? 1 : 0; invalidate(); });
   function applyExplode() {
     const e = explode.now;
@@ -328,7 +344,11 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     explode.now += (explode.goal - explode.now) * 0.18; if (Math.abs(explode.goal - explode.now) > 0.001) moving = true; else explode.now = explode.goal;
     for (const id in lift) { const l = lift[id]; l.now += (l.goal - l.now) * 0.16; if (Math.abs(l.goal - l.now) > 0.002) moving = true; else l.now = l.goal; }
     const g = ghost.goal * explode.now; ghost.now += (g - ghost.now) * 0.14; if (Math.abs(g - ghost.now) > 0.002) moving = true;
-    for (const m of plateMats) { m.opacity = 1 - 0.78 * ghost.now; m.depthWrite = ghost.now < 0.05; }
+    for (const k in dim) { const d = dim[k]; d.now += (d.goal - d.now) * 0.14; if (Math.abs(d.goal - d.now) > 0.002) moving = true; else d.now = d.goal; }
+    for (const k in layerMats) {
+      const o = (k === 'plate' ? 1 - 0.78 * ghost.now : 1) * (1 - 0.82 * dim[k].now);
+      for (const m of layerMats[k]) { m.opacity = o; m.depthWrite = o > 0.95; }
+    }
     applyExplode();
     for (const id in install) { const s = install[id]; s.now += (s.goal - s.now) * 0.25; if (Math.abs(s.goal - s.now) > 0.003) moving = true; else s.now = s.goal; }
     applyInstall();
