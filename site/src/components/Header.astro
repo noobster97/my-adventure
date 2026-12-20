@@ -33,6 +33,7 @@ const nav = [['build', 'How I build'], ['work', 'Work'], ['services', 'Services'
   nav a[aria-current] { background: #26303b; color: #eef2f6; }
   .cta { justify-self: end; min-height: 42px; padding: 0 18px; font-size: 14px; }
   .menu { display: none; }
+  :global(html[data-pan]) .site-header { background: var(--pan-bg); box-shadow: 0 1px 0 rgba(38, 48, 59, 0.12); }
   :global(html[data-tone='dark']) .site-header { color: #eef2f6; }
   :global(html[data-tone='dark']) .sub { color: #b9c3ce; }
   :global(html[data-tone='dark']) nav ul { background: rgba(238, 242, 246, 0.92); }

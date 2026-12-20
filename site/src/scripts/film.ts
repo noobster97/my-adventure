@@ -9,7 +9,7 @@
 import Lenis from 'lenis';
 
 type Step = { el: HTMLElement; a: number; b: number };
-type Scene = { el: HTMLElement; id: string; frame: HTMLElement; min: number; len: number; start: number; anchor: number; steps: Step[]; dark: boolean; bg: number[] };
+type Scene = { pan?: number; el: HTMLElement; id: string; frame: HTMLElement; min: number; len: number; start: number; anchor: number; steps: Step[]; dark: boolean; bg: number[] };
 export type FilmDetail = { t: number; vh: number; u: Record<string, number> };
 
 const T = 1; // screens of scrolling for one scene to hand over to the next
@@ -65,7 +65,9 @@ if (main && filmOn) {
       st.setProperty('--enter', enter.toFixed(4)); st.setProperty('--leave', leave.toFixed(4)); st.setProperty('--p', clamp(k / sc.len).toFixed(4));
       sc.el.classList.toggle('shown', vis > 0.001);
       const over = Number(sc.el.dataset.over);
-      if (over) sc.frame.style.transform = `translate3d(var(--sx, 0px), ${(-over * clamp((k - 0.4) / (sc.len - 0.8))).toFixed(1)}px, 0)`;
+      const pan = over ? over * clamp((k - 0.4) / (sc.len - 0.8)) : 0;
+      if (over) sc.frame.style.transform = `translate3d(var(--sx, 0px), ${(-pan).toFixed(1)}px, 0)`;
+      sc.pan = pan;
       for (const s of sc.steps) {
         const on = k >= s.a && k < s.b;
         s.el.classList.toggle('on', on); s.el.classList.toggle('past', k >= s.b);
@@ -75,6 +77,10 @@ if (main && filmOn) {
       bg = bg.map((c, j) => c + sc.bg[j] * vis); wsum += vis;
     }
     for (const sc of scenes) sc.el.classList.toggle('cur', sc === current);
+    // A page taller than the screen scrolls up under the header: give the header that page's colour meanwhile.
+    const panning = (current?.pan ?? 0) > 4;
+    root.toggleAttribute('data-pan', panning);
+    if (panning) root.style.setProperty('--pan-bg', current!.el.dataset.panbg || 'transparent');
     root.style.setProperty('--film-bg', `rgb(${bg.map((c) => Math.round(c / (wsum || 1))).join(',')})`);
     root.dataset.tone = current?.dark ? 'dark' : 'light';
     document.querySelectorAll<HTMLAnchorElement>('[data-nav]').forEach((a) => a.toggleAttribute('aria-current', a.dataset.nav === current?.id));

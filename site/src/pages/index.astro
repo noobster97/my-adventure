@@ -44,8 +44,8 @@ const since = path[0]?.data.from;
     <div class="frame build">
       <div class="card intro" data-at={`-1,1`}>
         <p class="mono kicker">How I build</p>
-        <h2 id="build-h">Six parts.<br />One system.</h2>
-        <p class="lead">Every project I take on is built from the same six parts. Keep scrolling and the instrument comes apart, one part at a time.</p>
+        <h2 id="build-h">What goes into<br />every project.</h2>
+        <p class="lead">Six parts I build with. Keep scrolling and the instrument comes apart to show each one.</p>
       </div>
       {parts.map((p, i) => {
         const proofs = projects.filter((x) => x.data.parts.includes(p.id));
@@ -61,8 +61,8 @@ const since = path[0]?.data.from;
         );
       })}
       <div class="card dive" data-at={`${parts.length + 1},${parts.length + 1.55}`}>
-        <p class="mono kicker">Next</p>
-        <p class="big">Here's what it has built.</p>
+        <p class="mono kicker">Work</p>
+        <p class="big">{projects.length} projects built with these parts.</p>
       </div>
       <Image class="inline-still" src={core} alt="Exploded view of the instrument: top plate, six module inserts, logic board and base shell" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="lazy" />
     </div>
@@ -75,8 +75,8 @@ const since = path[0]?.data.from;
     <div class="frame about">
       <div class="card who">
         <p class="mono kicker">About</p>
-        <h2 id="about-h">How I got here.</h2>
-        <p class="lead">Building software since {since}: mobile apps, government IT, backend APIs, then full-stack systems. Each role added a part to the instrument.</p>
+        <h2 id="about-h">Building since {since}.</h2>
+        <p class="lead">Mobile apps first, then government IT, backend APIs and full-stack business systems. Each job added a part.</p>
         <p class="acts"><a class="lnk" href="#contact" data-wa="Hi Syafiq, could you send me your resume?">Request my résumé</a><a class="lnk" href={site.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a><a class="lnk" href={site.github} rel="noopener" target="_blank">GitHub ↗</a></p>
       </div>
       <ol class="years">

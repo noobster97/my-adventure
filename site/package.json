@@ -10,7 +10,8 @@
     "check:content": "node scripts/content-report.mjs",
     "test": "node scripts/smoke.mjs",
     "build:preview": "PREVIEW=1 astro build && node scripts/make-preview.mjs",
-    "check:links": "node scripts/linkcheck.mjs"
+    "check:links": "node scripts/linkcheck.mjs",
+    "check:layout": "node scripts/layout-audit.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",

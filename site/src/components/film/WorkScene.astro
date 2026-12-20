@@ -13,7 +13,7 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
 <section class="scene solid" id="work" data-len={N} data-bg="#f3eee6" data-tone="dark" aria-labelledby="work-h">
   <div class="frame work">
     <header class="whead">
-      <p class="mono kicker">Selected work · {N} projects</p>
+      <p class="mono kicker">Work</p>
       <h2 id="work-h" class="visually-hidden">Things I've built</h2>
       <ol class="rail" aria-label="Jump to a project">
         {projects.map((p, i) => <li><a href={`#work/${p.id}`} data-jump={i} aria-label={`${i + 1}. ${p.data.title}`}><span></span></a></li>)}
@@ -57,7 +57,7 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
       <div class="sheet-in">
         <button type="button" class="close" data-close aria-label="Close project">✕</button>
         <header class="wrap sh-head">
-          <p class="mono soft">{pad(i + 1)} / {pad(N)} · {d.status === 'live' ? 'Live' : 'Delivered'} · {d.kind}</p>
+          <p class="mono soft">{pad(i + 1)} / {pad(N)} · {d.status === 'live' ? 'Live' : 'Delivered'}</p>
           <h2 id={`st-${p.id}`}>{d.title}</h2>
           <p class="lead">{d.summary}</p>
           {d.links.live && <p class="links"><a class="primary" href={d.links.live} rel="noopener" target="_blank">Visit {host(d.links.live)} ↗</a></p>}
@@ -136,7 +136,7 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
     .chips { display: none; }
     .rail a { width: 14px; } .rail span { width: 10px; } .rail a[aria-current] span { width: 14px; }
   }
-  @media (max-height: 700px) and (max-width: 900px) { .sum { display: none; } }
+  @media (max-height: 700px) and (max-width: 900px) { .sum { display: none; } .slide { gap: 12px; } .win { max-width: 78%; justify-self: center; width: 100%; } .slide h3 { font-size: 32px; } }
   /* Without the film (no JavaScript or reduced motion): an ordinary list of projects. */
   :global(html:not(.film)) .slides { display: grid; gap: 72px; padding: 32px 0; }
   :global(html:not(.film)) .slide { position: static; }

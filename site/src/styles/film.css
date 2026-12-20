@@ -52,7 +52,7 @@ html.film .scene[data-tone='dark'] { color: #eef2f6; }
 .stage3d .scene-tip.on { opacity: 1; }
 .stage3d .scene-tip span { font: 500 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
 /* Stills: right of the words on wide screens, under them on tall ones. Cross-faded by --ex, zoomed by --dv. */
-.stage3d .still { position: absolute; width: min(60vw, 1000px); right: 2vw; top: 50%; transition: opacity 0.4s; transform: translateY(-50%) scale(calc(1 + var(--dv, 0) * 2.4)); transform-origin: 18% 40%; opacity: calc(1 - var(--dv, 0)); }
+.stage3d .still { position: absolute; width: min(50vw, 1000px); right: 2vw; top: 50%; transition: opacity 0.4s; transform: translateY(-50%) scale(calc(1 + var(--dv, 0) * 2.4)); transform-origin: 18% 40%; opacity: calc(1 - var(--dv, 0)); }
 .stage3d .s-arrival { opacity: calc((1 - var(--ex, 0)) * (1 - var(--dv, 0))); }
 .stage3d .s-core { opacity: calc(var(--ex, 0) * (1 - var(--dv, 0))); }
 .stage3d[data-scene='live'] .still { opacity: 0 !important; }
@@ -69,7 +69,7 @@ html.film .scene[data-tone='dark'] { color: #eef2f6; }
 
 /* ---- Hero ---- */
 .hero { display: grid; align-items: center; padding: calc(var(--hh) + 24px) var(--pad) 48px; max-width: 1440px; margin: 0 auto; }
-.hero .say { display: grid; gap: 22px; max-width: 620px; }
+.hero .say { display: grid; gap: 22px; max-width: min(620px, 42vw); }
 .avail { display: inline-flex; align-items: center; gap: 10px; justify-self: start; padding: 7px 14px 7px 10px; border-radius: 999px; background: #fbf8f3; font-size: 14px; font-weight: 500; box-shadow: 0 1px 0 var(--line), 0 10px 24px -16px rgba(38, 48, 59, 0.5); }
 .pulse { position: relative; width: 10px; height: 10px; border-radius: 50%; background: #3fae7c; }
 .pulse::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #3fae7c; animation: ping 1.8s ease-out infinite; }
@@ -83,6 +83,8 @@ html.film .scene[data-tone='dark'] { color: #eef2f6; }
 .cue span { width: 1px; height: 36px; background: linear-gradient(var(--ink), transparent); animation: drip 1.6s ease-in-out infinite; transform-origin: top; }
 @keyframes drip { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
 @media (max-aspect-ratio: 11/10) {
+  .hero .say, .who { max-width: none; }
+  .cue { display: none; }
   .hero { align-items: start; padding-top: calc(var(--hh) + 16px); }
   .hero .say { gap: 16px; }
   .hero h1 { font-size: clamp(40px, 11vw, 64px); }
@@ -119,12 +121,12 @@ html.film .build .card[data-at] .pi { transform: scale(calc(0.6 + var(--in) * 0.
 
 /* ---- About ---- */
 .about { max-width: 1440px; margin: 0 auto; padding: calc(var(--hh) + 24px) var(--pad) 40px; display: grid; align-content: center; gap: 28px; }
-.who { max-width: 560px; }
+.who { max-width: min(560px, 42vw); }
 .who h2 { font-size: clamp(44px, 5.6vw, 88px); }
 .years { list-style: none; margin: 0; padding: 0; position: relative; }
-html.film .about { grid-template-columns: minmax(0, 520px); }
-html.film .years { height: 210px; }
-html.film .yr { position: absolute; inset: 0; }
+html.film .about { grid-template-columns: minmax(0, min(520px, 42vw)); }
+html.film .years { display: grid; }
+html.film .yr { grid-area: 1 / 1; }
 html.film .yr[data-at] {
   --in: clamp(0, calc(var(--s, 0) / 0.25), 1); --out: clamp(0, calc((var(--s, 0) - 0.8) / 0.2), 1);
   clip-path: inset(0 calc((1 - var(--in)) * 100%) 0 calc(var(--out) * 100%) round 18px);
@@ -139,8 +141,20 @@ html.film .yr[data-at] {
   .about { align-content: end; padding-bottom: 24px; gap: 14px; }
   .who .lead { display: none; }
   .who h2 { font-size: clamp(36px, 10vw, 52px); }
-  html.film .years { height: 190px; }
 }
 
 /* Reduced motion: nothing pulses. */
 @media (prefers-reduced-motion: reduce) { .pulse::after, .cue span { animation: none; } }
+
+/* Phones: About uses the full width (after the wide-screen column rule above). */
+@media (max-aspect-ratio: 11/10) { html.film .about { grid-template-columns: minmax(0, 1fr); } .who { max-width: none; } }
+
+/* Short phones: About keeps its heading, links and the year card within the screen. */
+@media (max-aspect-ratio: 11/10) and (max-height: 700px) {
+  .about { gap: 10px; }
+  .who { gap: 8px; }
+  .who h2 { font-size: 30px; }
+  .yr { padding: 14px 16px; gap: 4px; }
+  .yr .year { font-size: 34px; }
+  .yr h3 { font-size: 19px; }
+}
