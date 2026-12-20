@@ -24,9 +24,7 @@ html.film main.film .scene {
   transform: scale(calc(0.9 + 0.1 * var(--enter, 0) + 0.28 * var(--leave, 0)));
   transform-origin: 50% 55%;
 }
-html.film main.film .scene:not(.shown) { visibility: hidden; }
-/* Keyboard focus can still land on hidden scenes (film.ts then brings them on screen). */
-html.film main.film .scene:not(.shown):focus-within { visibility: visible; }
+/* Scenes off screen are only transparent, never hidden, so Tab still reaches them (film.ts then brings them on screen). */
 html.film main.film .scene.solid { background: var(--scene-bg); }
 html.film #work { --scene-bg: #1c232b; } html.film #services { --scene-bg: #f6d9cb; } html.film #contact { --scene-bg: #26303b; }
 html.film .frame { position: relative; height: 100%; }

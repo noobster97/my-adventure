@@ -46,7 +46,10 @@ if (main && filmOn) {
     }
     total = s - T;
     spacer.style.height = `${(total + 1) * vh}px`;
-    if (keep) scrollTo(0, keep * total * vh);
+    lenis?.resize(); // the smooth scroller must know the new length at once, or early glides stop at the top
+    // Keep the same place in the film; skip tiny corrections so a glide in progress is not interrupted.
+    const to = keep * total * vh;
+    if (keep && Math.abs(to - scrollY) > 2) lenis ? lenis.scrollTo(to, { immediate: true, force: true }) : scrollTo(0, to);
     render();
   }
 
@@ -92,7 +95,8 @@ if (main && filmOn) {
   // Links to a scene (#work, #services ...) glide there, playing the film on the way.
   document.addEventListener('click', (e) => {
     const a = (e.target as Element).closest<HTMLAnchorElement>('a[href*="#"]'); if (!a || a.target) return;
-    const u = new URL(a.href, location.href); if (u.pathname !== location.pathname) return;
+    const u = new URL(a.href, location.href), doc = (p: string) => p.replace(/index\.html$/, '');
+    if (doc(u.pathname) !== doc(location.pathname)) return;
     const id = u.hash.slice(1).split('/')[0]; if (!scenes.some((s) => s.id === id)) return;
     e.preventDefault(); go(id); history.replaceState(null, '', u.hash === '#top' ? location.pathname : u.hash);
   });
@@ -101,7 +105,7 @@ if (main && filmOn) {
   document.addEventListener('focusin', (e) => {
     const el = e.target as HTMLElement, sc = scenes.find((s) => s.el.contains(el)); if (!sc || el.closest('dialog')) return;
     const step = sc.steps.find((s) => s.el.contains(el));
-    const at = sc.start + (step ? step.a + 0.05 : Math.min(sc.anchor, sc.len));
+    const at = sc.start + (step ? Math.max(step.a, 0) + (step.b - Math.max(step.a, 0)) * 0.4 : Math.min(sc.anchor, sc.len));
     if (sc !== current || (step && !step.el.classList.contains('on'))) lenis!.scrollTo(at * vh, { immediate: true, force: true });
   });
   const first = location.hash.slice(1).split('/')[0];
@@ -114,7 +118,7 @@ export function go(id: string, now = false) {
   if (!sc) return;
   if (!lenis) return sc.el.scrollIntoView();
   const to = (sc.start + Math.min(sc.anchor, sc.len)) * vh, dist = Math.abs(to - scrollY) / vh;
-  lenis.scrollTo(to, { immediate: now, force: true, duration: Math.min(2.6, 0.9 + dist * 0.09), easing: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2) });
+  lenis.scrollTo(to, { immediate: now, force: true, duration: Math.min(2, 0.8 + dist * 0.07), easing: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2) });
 }
 /** Scroll position (in px) for a point inside a scene, in screens from its start. */
 export function at(id: string, k: number) { const sc = scenes.find((s) => s.id === id); return sc ? (sc.start + k) * vh : 0; }
