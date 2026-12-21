@@ -60,7 +60,7 @@ console.log('\none page');
   for (const [from, hash] of [['core/', '#build'], ['work/', '#work'], ['services/', '#services'], ['path/', '#about'], ['contact/', '#contact'], ['work/maigambar/', '#work/maigambar']]) {
     await pg.goto(origin + BASE + from); await pg.waitForURL(`**/my-adventure/${hash}`, { timeout: 4000 }).catch(() => fail(from, `did not forward to ${hash}`));
   }
-  await pg.goto(origin + BASE + 'lab/'); await pg.waitForURL('**/lab/payment/', { timeout: 4000 }).catch(() => fail('lab/', 'did not forward to lab/payment/'));
+  for (const old of ['lab/', 'lab/payment/']) { await pg.goto(origin + BASE + old); await pg.waitForURL('**/my-adventure/#top', { timeout: 4000 }).catch(() => fail(old, 'did not forward to the home page')); }
   // Old hash links from the previous site land on the matching scene.
   for (const [hash, to] of [['#/work', '#work'], ['#/rates', '#services'], ['#experience', '#about']]) {
     await pg.goto('about:blank'); await pg.goto(origin + BASE + hash); if ((await pg.evaluate(() => location.hash)) !== to) fail(hash, `expected ${to}`);
@@ -166,19 +166,8 @@ for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motio
   const st = await pg.evaluate(() => [document.querySelector('figure.stage3d').dataset.scene, getComputedStyle(document.querySelector('figure.stage3d .s-arrival')).opacity]);
   if (st[0] !== 'failed' || st[1] !== '1') fail('scene', `blocked download should keep the still (got ${st.join(', ')})`);
   await ctx.close(); }
-{ // Lab: every fault walks to a sensible end state, by keyboard.
-  const r = await sceneState('lab/payment/?scene=full');
-  if (r.state.scene !== 'live') fail('lab scene', `expected live, got ${r.state.scene}`);
-  for (const [fault, end] of [['none', 'paid'], ['duplicate', 'paid'], ['closed-tab', 'paid'], ['bad-signature', 'pending']]) {
-    await r.pg.check(`input[value="${fault}"]`);
-    for (let k = 0; k < 12; k++) { if (await r.pg.isDisabled('#next')) break; await r.pg.focus('#next'); await r.pg.keyboard.press('Enter'); }
-    const got = await r.pg.textContent('#order');
-    if (got !== end) fail('lab', `${fault}: order ended "${got}", expected "${end}"`);
-  }
-  if (r.errors.length) fail('lab scene', `console: ${r.errors.join(' | ')}`);
-  await r.ctx.close(); }
 await gl.close();
-console.log('  checked live + scroll, off, reduced motion, failed download, lab');
+console.log('  checked live + scroll, controls, off, reduced motion, failed download');
 await browser.close(); server.close();
 console.log(failures ? `\n${failures} problem(s)` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

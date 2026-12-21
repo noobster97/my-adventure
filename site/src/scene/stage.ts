@@ -455,7 +455,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   const press = { now: 0, goal: 0 };
   figure.addEventListener('press', (e) => { press.goal = Number((e as CustomEvent).detail) || 0; invalidate(); });
 
-  // Screen content from the page (Lab steps, Path years).
+  // Screen content from the page (years on About, the idea).
   figure.addEventListener('screen', (e) => {
     const d = (e as CustomEvent).detail as { head?: string; lines?: string[]; year?: string; role?: string; org?: string; note?: string; scope?: boolean };
     if (d.scope) { // back to the idle screen
@@ -481,7 +481,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     for (const id in install) { const s = install[id]; for (const k of s.kids) { k.o.visible = s.now > 0.5; k.o.position.y = k.y - (1 - s.now) * 0.25; } }
   }
 
-  // A light pulse that travels along a route of grid points (project pages, lab steps). Off under reduced motion.
+  // A light pulse that travels along a route of grid points (the idea sequence). Off under reduced motion.
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pulse = { pts: [] as THREE.Vector3[], lens: [] as number[], total: 0, t: 0, last: 0 };
   const pulseMesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 14), new THREE.MeshBasicMaterial({ color: '#fff1e6' }));
