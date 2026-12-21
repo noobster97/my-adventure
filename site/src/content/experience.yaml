@@ -1,7 +1,7 @@
 # Roles and highlights from the current site. OutSystems experience still to be placed.
-# `adds`: which instrument parts each role added, derived from `did` (to confirm with Syafiq):
-#   Applink (APIs, faster databases) → 02 Integration, 03 Data. GEITNA (today) → 04 Intelligence, 05 Experiments,
-#   06 Next, for the AI-assisted work and side projects that are part of how Syafiq works now.
+# `adds`: which parts of the instrument each role added, read from `did` (to confirm with Syafiq):
+#   Skynue (Android and cross-platform apps) → interface. Applink (APIs, faster databases) → backend, data.
+#   GEITNA (online payments) → integrations. The others built on what was there.
 - id: rev-a
   rev: A
   from: "2019"
@@ -9,6 +9,7 @@
   role: Mobile App Developer
   org: Skynue Sdn Bhd
   did: [Android apps, Cross-platform apps]
+  adds: [ui]
 - id: rev-b
   rev: B
   from: "2020"
@@ -23,7 +24,7 @@
   role: Back End Developer
   org: Applink Solutions
   did: [APIs for web and apps, Faster databases, Mobile apps]
-  adds: ["02", "03"]
+  adds: [backend, data]
 - id: rev-d
   rev: D
   from: "2024"
@@ -38,4 +39,4 @@
   role: Software Developer
   org: GEITNA Network Sdn Bhd
   did: [Clinic queue system, Sales team system, Online payments]
-  adds: ["04", "05", "06"]
+  adds: [plugs]

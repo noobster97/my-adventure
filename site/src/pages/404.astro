@@ -7,7 +7,7 @@ import { url } from '../lib';
   <Intro eyebrow="404 · no module in this slot">
     <Fragment slot="title">This page isn't here.</Fragment>
     <Fragment slot="lead">The link may be old. Everything is still one click away.</Fragment>
-    <div class="links"><a class="primary" href={url()}>Home</a><a href={url('work/')}>Work</a><a href={url('services/')}>Services</a></div>
+    <div class="links"><a class="primary" href={url()}>Home</a><a href={url('#work')}>Work</a><a href={url('#services')}>Services</a><a href={url('#contact')}>Contact</a></div>
   </Intro>
   <div style="height:48px"></div>
 </Base>

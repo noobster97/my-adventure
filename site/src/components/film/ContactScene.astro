@@ -1,0 +1,99 @@
+---
+// Contact: the camera goes to the instrument's "Idea in" ball and presses it (home.ts); the words and the form sit
+// beside it. A short form plus one-tap buttons. The phone number and email address are never written in the page
+// (see src/scripts/contact.ts). With a Formspree address in site.formEndpoint the form sends directly; without one it
+// opens the visitor's email app with the message filled in.
+import { site } from '../../data/site';
+import { url } from '../../lib';
+---
+<section class="scene" id="contact" data-len="1" data-bg="#dde6ee" aria-labelledby="contact-h">
+  <div class="frame ct">
+    <div class="col">
+    <div class="say">
+      <p class="mono kicker">Contact</p>
+      <h2 id="contact-h">Tell me what<br />you need.</h2>
+      <p class="lead">I reply within a day, in Bahasa Melayu or English. Hiring for a role? Use the same form.</p>
+      <ul class="ways">
+        <li><a class="btn" href="#contact-form" data-wa="Hi Syafiq, I would like to talk about a project.">WhatsApp me</a></li>
+        <li><a class="btn ghost" href="#contact-form" data-mail="Hello Syafiq">Email me</a></li>
+        <li><a class="lnk" href={site.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a></li>
+        <li><a class="lnk" href={site.github} rel="noopener" target="_blank">GitHub ↗</a></li>
+      </ul>
+    </div>
+    <form class="cf" id="contact-form" action={site.formEndpoint || undefined} method="post" data-endpoint={site.formEndpoint}>
+      <div class="two">
+        <label>Your name<input name="name" autocomplete="name" required /></label>
+        <label>Your email<input name="email" type="email" autocomplete="email" required /></label>
+      </div>
+      <fieldset class="kind"><legend>I'm…</legend>
+        <label><input type="radio" name="kind" value="Starting a project" checked /> Starting a project</label>
+        <label><input type="radio" name="kind" value="Hiring for a role" /> Hiring for a role</label>
+        <label><input type="radio" name="kind" value="Asking for my résumé" /> Asking for your résumé</label>
+      </fieldset>
+      <label>Message<textarea id="cf-msg" name="message" rows="4" required placeholder="A few lines about what you need"></textarea></label>
+      <label class="hp" aria-hidden="true">Leave this empty<input name="_gotcha" tabindex="-1" autocomplete="off" /></label>
+      <p class="send"><button class="btn" type="submit">Send message</button><span class="status" role="status"></span></p>
+    </form>
+    </div>
+    <footer class="foot mono">
+      <span>© {new Date().getFullYear()} {site.name}</span><span>{site.location}</span><a href={url('lab/payment/')}>Lab: how a payment works</a>
+    </footer>
+  </div>
+</section>
+<script>
+  import { mailLink } from '../../scripts/contact';
+  const form = document.querySelector<HTMLFormElement>('#contact-form')!;
+  const status = form.querySelector<HTMLElement>('.status')!;
+  form.querySelector('#cf-msg')!.addEventListener('input', (e) => ((e.target as HTMLElement).dataset.auto = '0'));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(form); if (f.get('_gotcha')) return;
+    const subject = `${f.get('kind')} · ${f.get('name')}`;
+    const endpoint = form.dataset.endpoint;
+    if (!endpoint) {
+      status.textContent = 'Opening your email app…';
+      location.href = mailLink(subject, `${f.get('message')}\n\n${f.get('name')} · ${f.get('email')}`);
+      return;
+    }
+    status.textContent = 'Sending…';
+    try {
+      const r = await fetch(endpoint, { method: 'POST', body: f, headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(String(r.status));
+      form.reset(); status.textContent = 'Thanks, it’s sent. I’ll reply within a day.';
+    } catch { status.textContent = 'That didn’t send. Please try WhatsApp or email instead.'; }
+  });
+</script>
+<style>
+  /* Wide screens: words and form on the left, the instrument's "Idea in" ball close up on the right (the 3D behind).
+     Tall screens: the ball above, everything else below. */
+  .ct { height: 100%; display: grid; grid-template-columns: minmax(0, min(560px, 44vw)) 1fr; grid-template-rows: 1fr auto; gap: 16px clamp(28px, 5vw, 80px); align-items: center; padding: calc(var(--hh) + 20px) var(--pad) 18px; max-width: 1440px; margin: 0 auto; }
+  .col { display: grid; gap: clamp(12px, 2vh, 20px); }
+  .kicker { color: var(--accent); }
+  .say { display: grid; gap: 12px; }
+  .say h2 { font-size: clamp(40px, min(5.4vw, 8vh), 84px); letter-spacing: -0.055em; line-height: 0.92; }
+  .ways { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+  .lnk { font-size: 15px; text-decoration: none; border-bottom: 1px solid currentColor; }
+  .lnk:hover { color: var(--accent); }
+  .cf { display: grid; gap: 12px; background: #26303b; color: #eef2f6; border-radius: 22px; padding: clamp(18px, 2.2vw, 28px); --line-strong: rgba(238, 242, 246, 0.3); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cf label { display: grid; gap: 6px; font-size: 13.5px; color: #cfd6de; }
+  .cf input:not([type='radio']), .cf textarea { font: 16px var(--font); color: #26303b; background: #eef2f6; border: 0; border-radius: 10px; padding: 10px 12px; width: 100%; }
+  .cf textarea { resize: vertical; min-height: 84px; }
+  .kind { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .kind legend { font-size: 13.5px; color: #cfd6de; margin-bottom: 6px; padding: 0; float: left; width: 100%; }
+  .kind label { display: inline-flex; grid-auto-flow: column; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: #eef2f6; cursor: pointer; }
+  .kind label:has(input:checked) { background: #f0ab90; color: #26303b; border-color: #f0ab90; }
+  .kind input { accent-color: #26303b; margin: 0; }
+  .hp { position: absolute; left: -9999px; }
+  .send { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .send .btn { background: #f0ab90; border-color: #f0ab90; color: #26303b; }
+  .status { font-size: 14px; color: #cfd6de; }
+  .foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--soft); border-top: 1px solid var(--line); padding-top: 14px; }
+  .foot a { color: inherit; }
+  @media (min-aspect-ratio: 11/10) and (max-height: 820px) { .say .lead { display: none; } }
+  @media (max-aspect-ratio: 11/10) {
+    :global(html.film) .ct { height: auto; min-height: 100%; } /* taller than the screen: it scrolls (film.ts pans it) */
+    .ct { grid-template-columns: 1fr; grid-template-rows: auto auto; align-items: start; align-content: start; padding-top: 42vh; }
+    .two { grid-template-columns: 1fr; }
+  }
+</style>

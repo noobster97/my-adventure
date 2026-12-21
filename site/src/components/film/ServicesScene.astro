@@ -1,0 +1,217 @@
+---
+// Services: the instant estimate (it adds up from data/rate-card.json) beside the instrument itself, opened up. Each
+// package and add-on lights the parts of the 3D instrument it adds and plugs in the cables of outside services
+// (data/layers.ts); home.ts turns the 'estimate' event into what the instrument shows. A short list says it in words.
+// "Every package" opens a sheet with what each package includes.
+import { rateCard, fromPrices } from '../../data/rates';
+import { rm } from '../../lib';
+import { PACKAGE_ADDS, STEPS } from '../../data/layers';
+const m = rateCard.meta;
+const price = (p: { price: number; prefix?: string; suffix?: string; unit?: string }) => `${p.prefix ? p.prefix + ' ' : ''}${rm(p.price)}${p.suffix || p.unit || ''}`;
+---
+<section class="scene" id="services" data-len="1.6" data-bg="#f6d9cb" aria-labelledby="services-h">
+  <div class="frame svc">
+    <div class="col">
+      <p class="mono kicker">Services</p>
+      <h2 id="services-h">Clear prices, in RM.</h2>
+      <p class="lead">{m.subtitle} Pick what you need and watch it build.</p>
+    <div class="est" id="estimate">
+      <p class="mono soft">Instant estimate</p>
+      <h3>What would it cost?</h3>
+      <form class="pick" id="est-form" data-lenis-prevent>
+        {rateCard.categories.map((c) => (
+          <fieldset>
+            <legend class="mono soft">{c.name}</legend>
+            <div class="opts">
+              <label><input type="radio" name={c.id} value="" checked /> <span>None</span></label>
+              {c.packages.map((p) => (
+                <label>
+                  <input type="radio" name={c.id} value={p.id} data-adds={JSON.stringify(PACKAGE_ADDS[p.id] ?? {})} data-name={p.name} data-price={p.price} data-from={p.prefix ? '1' : ''} data-suffix={p.suffix || ''} />
+                  <span>{p.name} <span class="soft">{price(p)}</span></span>
+                  {p.suffix && !/month|year/.test(p.suffix) && <input class="qty" type="number" min="1" max="200" value="1" aria-label={`${p.name}: how many (${p.suffix.replace('/', '')}s)`} data-qty-for={p.id} />}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        <fieldset>
+          <legend class="mono soft">Add-ons</legend>
+          <div class="opts">
+            {rateCard.addons.map((a) => (
+              <label>
+                <input type="checkbox" name="addon" value={a.id} data-adds={JSON.stringify(PACKAGE_ADDS[a.id] ?? {})} data-name={a.name} data-price={a.price} data-suffix={a.unit || ''} />
+                <span>{a.name} <span class="soft">{rm(a.price)}{a.unit}</span></span>
+                {a.unit && <input class="qty" type="number" min="1" max="50" value="1" aria-label={`${a.name}: how many`} data-qty-for={a.id} />}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </form>
+      <div class="ticket" aria-live="polite">
+        <ul id="est-lines"><li class="soft">Nothing picked yet.</li></ul>
+        <div class="tot"><span>Today</span><b id="est-once">RM 0</b></div>
+        <div class="tot"><span>Monthly</span><b id="est-month">RM 0</b></div>
+        <p class="soft small" id="est-note">Free chat before every quote.</p>
+        <p class="acts"><a class="btn" id="est-send" href="#contact" data-wa="Hi Syafiq, I am interested in your services.">Send this on WhatsApp</a><a class="lnk" href="#contact" id="est-form-link">or use the form</a></p>
+      </div>
+    </div>
+      <p class="acts more"><button type="button" class="btn ghost" data-sheet="packages">Every package and what's included</button></p>
+    </div>
+    <aside class="parts" aria-labelledby="parts-cap">
+      <p class="mono" id="parts-cap">What you'd be building</p>
+      <ul id="est-build" aria-live="polite">
+        {STEPS.map((st) => <li data-part={st.id} class="off" title={st.part}><span class="mono">{st.name}</span><span data-what>—</span></li>)}
+      </ul>
+    </aside>
+  </div>
+</section>
+
+<dialog class="sheet" id="sheet-packages" aria-labelledby="pk-h" data-lenis-prevent>
+  <div class="sheet-in">
+    <button type="button" class="close" data-close aria-label="Close packages">✕</button>
+    <header class="wrap sh-head"><p class="mono soft">Updated {new Date(m.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p><h2 id="pk-h">Every package.</h2><p class="lead">{m.subtitle}</p>
+      <ul class="prices">{fromPrices.map((c) => <li><span class="mono soft">{c.name}</span><span class="big"><small>from RM</small>{c.price.toLocaleString('en-MY')}{c.suffix && <small>{c.suffix}</small>}</span></li>)}</ul>
+      <ol class="process">{m.process.map((st, i) => <li><span class="mono">0{i + 1}</span><b>{st.title}</b><span class="soft">{st.text}</span></li>)}</ol></header>
+    {rateCard.categories.map((c) => (
+      <section class="wrap cat" aria-labelledby={`c-${c.id}`}>
+        <div class="cat-head"><h3 id={`c-${c.id}`}>{c.name}</h3><p class="soft">{c.blurb}</p></div>
+        <div class="pk">
+          {c.packages.map((p) => (
+            <article class={p.popular ? 'pop' : ''}>
+              <p class="mono soft">{p.bestFor}{p.popular && <span class="tag">Most popular</span>}</p>
+              <h4>{p.name}</h4>
+              <p class="price">{price(p)}</p>
+              <p class="mono soft">{p.timeline}</p>
+              <ul>{p.features.map((f) => <li>{f}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+      </section>
+    ))}
+    <section class="wrap cat" aria-labelledby="addons-h">
+      <div class="cat-head"><h3 id="addons-h">Add-ons</h3></div>
+      <table class="register"><tbody>{rateCard.addons.map((a) => <tr><td>{a.name}</td><td style="text-align:right;white-space:nowrap">{rm(a.price)}{a.unit}</td></tr>)}</tbody></table>
+      <div class="row" style="margin-top:40px">{m.perks.map((p) => <div><span class="mono">Good to know</span>{p.text}</div>)}</div>
+      {m.notes.map((n) => <p class="soft" style="margin-top:20px;font-size:14px">{n}</p>)}
+    </section>
+  </div>
+</dialog>
+
+<script>
+  import { waLink } from '../../scripts/contact';
+  const form = document.querySelector<HTMLFormElement>('#est-form')!;
+  const send = document.querySelector<HTMLAnchorElement>('#est-send')!;
+  const RM = (n: number) => 'RM ' + n.toLocaleString('en-MY');
+  const qty = (id: string) => Math.max(1, Number(form.querySelector<HTMLInputElement>(`[data-qty-for="${id}"]`)?.value || 1));
+  function update() {
+    const picked = [...form.querySelectorAll<HTMLInputElement>('input[type=radio]:checked, input[type=checkbox]:checked')].filter((i) => i.value);
+    let once = 0, month = 0, from = false; const lines: string[] = [];
+    for (const i of picked) {
+      const price = Number(i.dataset.price), suf = i.dataset.suffix || '', n = /month|year/.test(suf) || !suf ? 1 : qty(i.value);
+      const total = price * n; from ||= !!i.dataset.from;
+      if (/month/.test(suf)) month += total; else if (/year/.test(suf)) month += total / 12; else once += total;
+      lines.push(`${i.dataset.name}${n > 1 ? ` × ${n}` : ''}  ${i.dataset.from ? 'from ' : ''}${RM(total)}${/month|year/.test(suf) ? suf : ''}`);
+    }
+    // Light up the parts of the picture for what is picked, and plug in the cables of outside services.
+    const on: Record<string, string[]> = { ui: [], backend: [], data: [], hosting: [] }, plugs: string[] = [], plugIds = new Set<string>();
+    for (const i of picked) {
+      const n = /month|year/.test(i.dataset.suffix || '') || !i.dataset.suffix ? 1 : qty(i.value);
+      const adds = JSON.parse(i.dataset.adds || '{}') as Record<string, string> & { plug?: [string, string] };
+      for (const l of ['ui', 'backend', 'data', 'hosting']) if (adds[l]) on[l].push(n > 1 ? `${adds[l]} × ${n}` : adds[l]);
+      if (adds.plug && !plugIds.has(adds.plug[0])) { plugs.push(adds.plug[1]); plugIds.add(adds.plug[0]); } // one cable per service
+    }
+    // Say it in words, and tell the instrument which parts to light and which cables to plug in.
+    const words: Record<string, string[]> = { ...on, plugs };
+    for (const li of document.querySelectorAll<HTMLElement>('#est-build li')) {
+      const items = words[li.dataset.part!] ?? []; li.classList.toggle('off', !items.length);
+      li.querySelector('[data-what]')!.textContent = items.join(' · ') || '—';
+    }
+    const groups = Object.keys(words).filter((k) => words[k].length);
+    dispatchEvent(new CustomEvent('estimate', { detail: { groups, plugs: { pay: +plugIds.has('pay'), ai: +plugIds.has('ai'), alert: +plugIds.has('alert') } } }));
+    const ul = document.querySelector('#est-lines')!; ul.textContent = '';
+    if (!lines.length) { const li = document.createElement('li'); li.className = 'soft'; li.textContent = 'Nothing picked yet.'; ul.append(li); }
+    for (const l of lines) { const li = document.createElement('li'); li.textContent = l; ul.append(li); }
+    document.querySelector('#est-once')!.textContent = (from ? 'from ' : '') + RM(Math.round(once));
+    document.querySelector('#est-month')!.textContent = RM(Math.round(month));
+    document.querySelector('#est-note')!.textContent = from ? 'Includes starting prices; we confirm the final quote after a free chat.' : 'Free chat before every quote.';
+    const msg = lines.length ? ['Hi Syafiq, I made an estimate on your site:', ...lines.map((l) => '• ' + l.replace(/\s{2,}/, ': ')), `Today: ${(from ? 'from ' : '') + RM(Math.round(once))}`, month ? `Monthly: ${RM(Math.round(month))}` : ''].filter(Boolean).join('\n') : 'Hi Syafiq, I am interested in your services.';
+    send.dataset.wa = msg; if (send.href.includes('wa.me')) send.href = waLink(msg);
+    // The contact form picks the estimate up too.
+    const box = document.querySelector<HTMLTextAreaElement>('#cf-msg');
+    if (box && (!box.value || box.dataset.auto === '1')) { box.value = lines.length ? msg.replace('Hi Syafiq, ', '') : ''; box.dataset.auto = '1'; }
+  }
+  form.addEventListener('input', update); form.addEventListener('change', update); update();
+</script>
+
+<style>
+  /* Wide screens: prices and the estimate on the left, the instrument opened up on the right (it is the 3D behind),
+     with the words for what is lit underneath it. Tall screens: the instrument above, everything else below. */
+  .svc { height: 100%; display: grid; grid-template-columns: minmax(0, min(600px, 46vw)) 1fr; align-items: center; padding: calc(var(--hh) + 20px) var(--pad) 24px; max-width: 1440px; margin: 0 auto; --soft: #4f5966; --surface: #fbe9e0; --line-strong: rgba(38, 48, 59, 0.22); }
+  .kicker { color: #7a3a24; }
+  .col { display: grid; gap: clamp(10px, 1.8vh, 16px); align-content: center; min-height: 0; max-height: 100%; }
+  .col h2 { font-size: clamp(40px, min(5.4vw, 8vh), 88px); letter-spacing: -0.055em; line-height: 0.92; }
+  .parts { position: absolute; right: var(--pad); bottom: 24px; width: min(420px, 38vw); padding: 14px 18px; border-radius: 16px; background: rgba(251, 248, 243, 0.9); box-shadow: 0 20px 40px -30px rgba(38, 48, 59, 0.5); }
+  .parts > .mono { color: #7a3a24; margin-bottom: 8px; }
+  .parts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .parts li { display: grid; grid-template-columns: 8.5em 1fr; gap: 10px; font-size: 13.5px; line-height: 1.35; padding-left: 10px; border-left: 3px solid #f0ab90; }
+  .parts li .mono { font-size: 10px; color: #7a3a24; padding-top: 2px; }
+  .parts li.off { border-color: rgba(38, 48, 59, 0.15); }
+  .parts li.off, .parts li.off .mono { color: #4f5966; }
+  .prices { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; }
+  .prices li { display: grid; gap: 6px; border-top: 1px solid var(--line-strong); padding-top: 10px; }
+  .big { font-size: clamp(24px, 2.6vw, 38px); font-weight: 300; letter-spacing: -0.04em; line-height: 1; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .big small { font: 500 12px var(--mono); letter-spacing: 0.04em; color: var(--soft); }
+  .process { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-size: 13.5px; }
+  .process li { display: grid; gap: 2px; }
+  .process .mono { color: #7a3a24; font-size: 10.5px; }
+  .est { background: #fbf8f3; border-radius: 22px; padding: clamp(16px, 2vw, 28px); box-shadow: 0 40px 70px -50px rgba(38, 48, 59, 0.6); display: grid; gap: 10px; min-height: 0; }
+  .est h3 { font-size: clamp(24px, 2.2vw, 32px); font-weight: 300; letter-spacing: -0.03em; }
+  .pick { display: grid; gap: 12px; }
+  .pick fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 8px 0 0; }
+  .pick legend { padding: 0; float: left; width: 100%; margin-bottom: 4px; font-size: 10.5px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; clear: both; }
+  .pick label { display: inline-flex; gap: 8px; align-items: center; min-height: 36px; padding: 4px 12px 4px 8px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: 13.5px; cursor: pointer; background: #fff; transition: background 0.2s, border-color 0.2s; }
+  .pick label:has(input:checked) { background: #26303b; color: #eef2f6; border-color: #26303b; --soft: #cfd6de; }
+  .pick label:has(input[value='']:checked) { background: #fff; color: var(--ink); border-color: var(--line-strong); --soft: #5d6773; }
+  .pick input[type='radio'], .pick input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: #f0ab90; }
+  .qty { width: 56px; min-height: 28px; padding: 2px 6px; font: 14px var(--font); border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; color: #26303b; }
+  .ticket { border-top: 1px dashed var(--line-strong); padding-top: 10px; }
+  .ticket ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font: 500 12.5px/1.5 var(--mono); }
+  .tot { display: flex; justify-content: space-between; align-items: baseline; }
+  .tot b { font-size: 24px; font-weight: 300; letter-spacing: -0.02em; }
+  .small { font-size: 13px; margin: 6px 0 12px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+  .lnk { font-size: 14px; text-decoration: none; border-bottom: 1px solid currentColor; }
+  @media (min-aspect-ratio: 11/10) {
+    /* The section fits one screen: the estimate's options scroll inside the card, the totals stay put. */
+    .est { grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; max-height: calc(100vh - var(--hh) - 310px); }
+    .pick { overflow: auto; min-height: 0; padding-right: 6px; overscroll-behavior: contain; }
+  }
+  @media (min-aspect-ratio: 11/10) and (max-height: 880px) { .col .lead { display: none; } .est { max-height: calc(100vh - var(--hh) - 220px); } .ticket .small { display: none; } }
+  @media (max-aspect-ratio: 11/10) {
+    :global(html.film) .svc { height: auto; min-height: 100%; } /* taller than the screen: it scrolls (film.ts pans it) */
+    .svc { grid-template-columns: 1fr; align-items: start; align-content: start; padding-top: 42vh; gap: 16px; }
+    .col { max-height: none; align-content: start; }
+    .parts { position: static; width: auto; }
+    .parts li { grid-template-columns: 8.5em 1fr; }
+    .process, .prices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .sheet { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #f6d9cb; color: var(--ink); overflow: auto; overscroll-behavior: contain; --soft: #4f5966; --line-strong: rgba(38, 48, 59, 0.22); }
+  .sheet::backdrop { background: rgba(28, 35, 43, 0.6); }
+  .sheet-in { padding-bottom: 72px; }
+  .close { position: sticky; top: 16px; float: right; margin: 16px 16px 0 0; z-index: 2; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--ink); color: #f6d9cb; font-size: 18px; cursor: pointer; }
+  .sh-head { padding-top: clamp(48px, 8vh, 96px); display: grid; gap: 16px; margin-bottom: 24px; }
+  .sh-head h2 { font-size: clamp(48px, 8vw, 112px); letter-spacing: -0.055em; line-height: 0.92; }
+  .cat { margin-top: 48px; }
+  .cat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .cat-head h3 { font-size: clamp(30px, 3.6vw, 44px); font-weight: 300; letter-spacing: -0.04em; }
+  .pk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .pk article { padding: 24px; display: grid; gap: 8px; align-content: start; background: #fbf8f3; border-radius: 16px; }
+  .pk article.pop { background: #26303b; color: #eef2f6; --soft: #b9c3ce; }
+  .pk h4 { margin: 0; font-size: 22px; font-weight: 400; letter-spacing: -0.02em; }
+  .price { font-size: 30px; font-weight: 300; letter-spacing: -0.03em; }
+  .pop .price { color: #f0ab90; }
+  .tag { margin-left: 8px; padding: 3px 6px; border: 1px solid currentColor; border-radius: 3px; }
+  .pk ul { margin: 6px 0 0; padding-left: 18px; color: var(--soft); font-size: 14.5px; }
+  @media (max-width: 860px) { .pk { grid-template-columns: 1fr; } }
+</style>

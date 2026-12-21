@@ -16,16 +16,16 @@ type Cell = { x: number; z: number; w: number; d: number; id?: string; name?: st
 export const CELLS: Record<string, Cell> = {
   screen: { x: -1.8, z: -0.6, w: 2.2, d: 1.0 },
   keys: { x: -1.8, z: 0.6, w: 2.2, d: 1.0 },
-  integ: { x: 0, z: -0.6, w: 1.0, d: 1.0, id: '02', name: 'Integration', href: 'core/#part-02' },
-  data: { x: 1.2, z: -0.6, w: 1.0, d: 1.0, id: '03', name: 'Data', href: 'core/#part-03' },
-  intel: { x: 2.4, z: -0.6, w: 1.0, d: 1.0, id: '04', name: 'Intelligence', href: 'core/#part-04' },
+  integ: { x: 0, z: -0.6, w: 1.0, d: 1.0, id: '02', name: 'Ports', href: '#build' },
+  data: { x: 1.2, z: -0.6, w: 1.0, d: 1.0, id: '03', name: 'Levels', href: '#build' },
+  intel: { x: 2.4, z: -0.6, w: 1.0, d: 1.0, id: '04', name: 'Dial', href: '#build' },
   idea: { x: 0, z: 0.6, w: 1.0, d: 1.0, id: '00', name: 'Idea in' },
-  exp: { x: 1.2, z: 0.6, w: 1.0, d: 1.0, id: '05', name: 'Experiments', href: 'lab/' },
-  next: { x: 2.4, z: 0.6, w: 1.0, d: 1.0, id: '06', name: 'Next', href: 'core/#part-06' },
+  exp: { x: 1.2, z: 0.6, w: 1.0, d: 1.0, id: '05', name: 'Faders', href: 'lab/payment/' },
+  next: { x: 2.4, z: 0.6, w: 1.0, d: 1.0, id: '06', name: 'Lens', href: '#build' },
 };
 export const KEYS = [
-  { label: 'CORE', name: 'Core', href: 'core/' }, { label: 'WORK', name: 'Work', href: 'work/' }, { label: 'LAB', name: 'Lab', href: 'lab/' },
-  { label: 'SERV', name: 'Services', href: 'services/' }, { label: 'PATH', name: 'Path', href: 'path/' }, { label: 'CONT', name: 'Contact', href: 'contact/' },
+  { label: 'BUILD', name: 'How I build', href: '#build' }, { label: 'WORK', name: 'Work', href: '#work' }, { label: 'LAB', name: 'Lab', href: 'lab/payment/' },
+  { label: 'SERV', name: 'Services', href: '#services' }, { label: 'ABOUT', name: 'About', href: '#about' }, { label: 'CONT', name: 'Contact', href: '#contact' },
 ];
 
 const alu = new THREE.MeshPhysicalMaterial({ color: '#e6e4df', metalness: 1, roughness: 0.4, anisotropy: 0.6, anisotropyRotation: Math.PI / 2 });
@@ -82,9 +82,17 @@ export function buildInstrument(): Instrument {
   board.add(put(print(W - 0.4, D - 0.4, (g, w, h) => {
     g.strokeStyle = PAL.c.orange; g.globalAlpha = 0.6; g.lineWidth = 2;
     for (let k = 0; k < 40; k++) { const y = 20 + (k * (h - 40)) / 40, x2 = w * (0.3 + (0.6 * ((k * 37) % 10)) / 10); g.beginPath(); g.moveTo(20, y); g.lineTo(x2, y); g.lineTo(x2 + 20, y + 14); g.stroke(); }
-    g.globalAlpha = 1; g.fillStyle = '#e9e4d6'; g.font = `500 22px ${MONO}`; g.fillText('01 ENGINEERING · MS-06 LOGIC BOARD · REV E', 30, h - 26);
+    g.globalAlpha = 1; g.fillStyle = '#e9e4d6'; g.font = `500 22px ${MONO}`; g.fillText('LOGIC BOARD · BACKEND · MS-06 REV E', 30, h - 26);
   }), 0, 0.037, 0));
-  root.add(board); layers.board = board;
+  // Memory chips (Data): three modules standing on the board, where the system keeps its records.
+  const storage = new THREE.Group(); storage.name = 'storage'; board.add(storage);
+  const memMat = new THREE.MeshPhysicalMaterial({ color: '#2f3a4a', roughness: 0.45, clearcoat: 0.4 });
+  [2.1, 2.36, 2.62].forEach((x) => {
+    storage.add(put(mesh(rb(0.18, 0.12, 0.95, 0.02), memMat), x, 0.1, 0.55)); // stays below the inserts when closed
+    storage.add(put(mesh(rb(0.19, 0.02, 0.2, 0.006), glow(PAL.c.cobalt, 1.3), false), x, 0.165, 0.2));
+  });
+  storage.add(put(print(0.9, 0.22, (g, w, h) => { g.fillStyle = '#e9e4d6'; g.font = `600 40px ${MONO}`; g.textAlign = 'center'; g.fillText('MEMORY · DATA', w / 2, h / 2 + 14); }, 600), 2.36, 0.04, 1.15));
+  root.add(board); layers.board = board; layers.storage = storage;
   // Module inserts.
   const inserts = new THREE.Group(); root.add(inserts); layers.inserts = inserts;
   const T = TOP - 0.02;
@@ -133,7 +141,7 @@ export function buildInstrument(): Instrument {
   plate.add(put(print(W - 0.2, D - 0.1, (g, w, h) => {
     const sx = w / (W - 0.2), sz = h / (D - 0.1), X = (x: number) => (x + (W - 0.2) / 2) * sx, Z = (z: number) => (z + (D - 0.1) / 2) * sz;
     g.fillStyle = '#4a4946'; g.font = `500 17px ${MONO}`;
-    Object.values(CELLS).forEach((c) => { if (c.id) g.fillText(`${c.id} ${c.name!.toUpperCase()}`, X(c.x - c.w / 2), Z(c.z + c.d / 2) + 24); });
+    Object.values(CELLS).forEach((c) => { if (c.name) g.fillText(c.id === '02' ? 'PORTS · INTEGRATIONS' : c.name.toUpperCase(), X(c.x - c.w / 2), Z(c.z + c.d / 2) + 24); });
     g.fillText('SCREEN', X(-2.9), Z(-0.1) + 24); g.fillText('KEYS · NAVIGATE', X(-2.9), Z(1.1) + 24);
     g.font = `600 20px ${MONO}`; g.fillStyle = '#2b2a28'; g.fillText('SYAFIQ  MS-06', X(-2.9), Z(-1.1) - 26);
     g.font = `400 17px ${MONO}`; g.fillStyle = '#6b6a66'; g.textAlign = 'right'; g.fillText('IDEAS IN · SYSTEMS OUT · KEDAH, MY', X(2.9), Z(-1.1) - 26);

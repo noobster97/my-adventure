@@ -1,0 +1,100 @@
+---
+// A system drawn as the instrument taken apart, flat → exploded as --e goes 0 → 1:
+//   the screen (interface), the logic board (backend) with its jacks and the cables of outside services plugged in,
+//   the memory (data), and the case (hosting). --f (0..1) moves a light from the screen down to the memory, the way a
+//   request travels. Labels on the right say what is on each part.
+// Work: the screen is the project's screenshot (the slot) and the labels are its real stack.
+// Services: everything starts unlit; what is picked in the estimate lights up (ServicesScene sets the classes).
+import { LAYERS, PLUGS, type LayerId } from '../../data/layers';
+interface Props { items: Partial<Record<LayerId | 'plugs', string[]>>; plugIds?: string[]; only?: boolean; flow?: boolean; estimate?: boolean }
+const { items, plugIds = [], only = false, flow = false, estimate = false } = Astro.props;
+// only: show just the parts the project's stack lists (the screen always, it is the screenshot).
+const shown = LAYERS.filter((l) => !only || l.id === 'ui' || (items[l.id]?.length ?? 0) > 0 || (l.id === 'backend' && (items.plugs?.length ?? 0) > 0));
+const n = shown.length;
+const list = (id: LayerId | 'plugs') => (items[id] ?? []).join(' · ');
+---
+<div class:list={['stk', { estimate }]} style={`--n:${n}`} data-stack>
+  <div class="stk-3d">
+    {flow && <span class="flow" aria-hidden="true"><i></i></span>}
+    {shown.map((l, i) => (
+      <div class={`pl pl-${l.id}`} style={`--i:${i}`} data-layer={l.id}>
+        {l.id === 'ui' && (Astro.slots.has('default') ? <slot /> : <span class="wire" aria-hidden="true"><i></i><i></i><i></i><i></i></span>)}
+        {l.id === 'backend' && (
+          <span class="board" aria-hidden="true">
+            <i class="chip a"></i><i class="chip b"></i>
+            <span class="ports">{PLUGS.map((p) => <span class:list={['port', { on: plugIds.includes(p.id) }]} data-plug={p.id} style={`--c:${p.color}`}><i class="cable"></i></span>)}</span>
+          </span>
+        )}
+        {l.id === 'data' && <span class="mem" aria-hidden="true"><i></i><i></i><i></i></span>}
+        {l.id === 'hosting' && <span class="case" aria-hidden="true"></span>}
+      </div>
+    ))}
+  </div>
+  <ol class="labels">
+    {shown.map((l, i) => (
+      <li style={`--i:${i}`} data-layer={l.id} class:list={[{ bare: !estimate && !list(l.id) && !(l.id === 'backend' && list('plugs')) }]}>
+        <span class="mono">{l.name}</span>
+        <span class="what" data-what>{list(l.id) || (estimate ? '—' : '')}</span>
+        {l.id === 'backend' && (estimate || list('plugs')) && <span class="plugs" data-plugs><span class="mono">Plugs into</span> <span data-plugs-what>{list('plugs') || '—'}</span></span>}
+      </li>
+    ))}
+  </ol>
+</div>
+<style>
+  .stk { --e: 0; --f: 0; --gap: max(13.5cqw, 44px); --lw: clamp(40%, calc(220px - 20cqw), 48%); container-type: inline-size; position: relative; aspect-ratio: 16 / 10; }
+  .stk-3d { position: absolute; left: 0; top: 0; height: 100%; width: calc(100% - var(--e) * var(--lw)); perspective: 1800px; }
+  .pl {
+    position: absolute; inset: 0; border-radius: 14px; z-index: calc(10 - var(--i));
+    transform: translate3d(0, calc((var(--i) - (var(--n) - 1) / 2) * var(--e) * var(--gap)), 0) rotateX(calc(var(--e) * 56deg)) rotateZ(calc(var(--e) * -32deg)) scale(calc(1 - var(--e) * 0.22));
+    box-shadow: 0 calc(10px + var(--e) * 18px) calc(30px + var(--e) * 20px) -14px rgba(13, 17, 22, 0.55);
+  }
+  /* The screen: the project's screenshot, or a plain page sketch in the estimate. */
+  .pl-ui { overflow: hidden; background: #2a333e; }
+  .pl-ui :global(.shot) { height: 100%; }
+  .wire { position: absolute; inset: 0; display: grid; grid-template-rows: 14% 1fr 1fr 1fr; gap: 7%; padding: 9%; background: #fbf8f3; }
+  .wire i { border-radius: 6px; background: #e4ddd2; } .wire i:first-child { background: #26303b; }
+  /* The logic board, with its jacks on the back edge; a plugged-in service is a cable leaving the board. */
+  .pl-backend { background: #56606b; }
+  .board { position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(0deg, transparent 0 18px, rgba(240, 171, 144, 0.5) 18px 20px), repeating-linear-gradient(90deg, transparent 0 46px, rgba(240, 171, 144, 0.28) 46px 48px); }
+  .chip { position: absolute; background: #1b1b1b; border-radius: 4px; }
+  .chip.a { width: 18%; height: 22%; left: 30%; top: 34%; } .chip.b { width: 13%; height: 18%; left: 58%; top: 56%; }
+  .ports { position: absolute; left: 8%; top: 6%; display: flex; gap: 5%; width: 40%; }
+  .port { position: relative; width: 22%; aspect-ratio: 1; border-radius: 50%; background: #1b1b1b; box-shadow: 0 0 0 3px #c9c9c9, 0 0 0 6px var(--c); }
+  .cable { position: absolute; left: 50%; bottom: 50%; width: 34%; height: 260%; transform: translateX(-50%) scaleY(0); transform-origin: 50% 100%; border-radius: 99px; background: var(--c); box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.12); } /* follows the scroll exactly: no timed easing */
+  .port.on .cable { transform: translateX(-50%) scaleY(var(--e)); } /* the cables come out only as the stack opens */
+  /* The memory: three modules where records are kept. */
+  .pl-data { background: #3b4552; }
+  .mem { position: absolute; inset: 16% 14%; display: flex; gap: 8%; }
+  .mem i { flex: 1; border-radius: 6px; background: linear-gradient(#2f3a4a, #2f3a4a 70%, #7f98c0 70%, #7f98c0 78%, #2f3a4a 78%); box-shadow: inset 0 0 0 2px rgba(127, 152, 192, 0.35); }
+  /* The case that holds everything. */
+  .pl-hosting { background: #2d343d; }
+  .case { position: absolute; inset: 8%; border-radius: 10px; box-shadow: inset 0 0 0 2px rgba(238, 242, 246, 0.12); }
+  .case::after { content: ''; position: absolute; left: 30%; right: 30%; bottom: 6%; height: 4%; border-radius: 99px; background: #1b1b1b; }
+  /* A light travelling from the screen down to the memory. */
+  .flow { position: absolute; left: 50%; top: 50%; width: 2px; height: calc((var(--n) - 1) * var(--gap)); transform: translate(-50%, -50%); background: repeating-linear-gradient(180deg, #f0ab90 0 6px, transparent 6px 12px); opacity: clamp(0, calc((var(--e) - 0.85) * 8), 1); z-index: 20; }
+  .flow i { position: absolute; left: 50%; width: 14px; height: 14px; border-radius: 50%; background: #fff1e6; box-shadow: 0 0 0 5px rgba(240, 171, 144, 0.55), 0 0 22px 6px rgba(240, 171, 144, 0.6); transform: translate(-50%, -50%); top: calc(var(--f) * 100%); }
+  /* Labels line up with their part and wipe in as the stack opens. */
+  .labels { list-style: none; margin: 0; padding: 0; position: absolute; right: 0; top: 0; width: calc(var(--lw) - 2%); height: 100%; }
+  .labels li { position: absolute; left: 0; right: 0; top: calc(50% + (var(--i) - (var(--n) - 1) / 2) * var(--e) * var(--gap)); transform: translateY(-50%); display: grid; gap: 2px; padding-left: 12px; border-left: 2px solid rgba(240, 171, 144, 0.7); clip-path: inset(-4px calc((1 - var(--e)) * 100%) -4px 0); }
+  .labels li.bare { visibility: hidden; }
+  .labels .mono { font-size: 10px; color: #f0ab90; }
+  .labels .what, .labels .plugs { font-size: clamp(12px, 2.6cqw, 15px); line-height: 1.35; color: #eef2f6; }
+  .labels .plugs .mono { font-size: 9px; }
+  @container (max-width: 520px) {
+    .stk-3d, .labels { --gap: 58px; } /* room for a two-line label plus the "plugs into" line */
+    .labels .plugs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .labels .what, .labels .plugs { font-size: 11.5px; line-height: 1.25; }
+    .labels .what { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .labels .mono { font-size: 9px; }
+  }
+  /* Estimate: always open; parts light up as packages are picked. */
+  .estimate { --e: 1; --gap: 17cqw; --lw: 48%; aspect-ratio: 16 / 12.5; }
+  .estimate .labels .what, .estimate .labels .plugs { color: #26303b; font-size: clamp(11.5px, 3cqw, 14px); line-height: 1.25; }
+  .estimate .labels .mono { color: #7a3a24; }
+  .estimate .labels li { border-color: rgba(122, 58, 36, 0.5); }
+  .estimate .labels li.off { border-color: rgba(38, 48, 59, 0.2); }
+  .estimate .labels li.off .mono, .estimate .labels li.off .what { color: #4f5966; } /* not picked: grey, still readable */
+  .estimate .pl { transition: filter 0.35s, opacity 0.35s; }
+  .estimate .pl.off { filter: saturate(0.1) brightness(1.15); opacity: 0.4; }
+  @media (prefers-reduced-motion: reduce) { .cable, .estimate .pl { transition: none; } }
+</style>
