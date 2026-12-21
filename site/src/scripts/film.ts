@@ -2,6 +2,9 @@
 // the film instead of sliding the page. A scene holds for data-len screens of scrolling, then zooms out as the next
 // one zooms in. Inside a scene, [data-at="a,b"] elements are "on" between a and b screens into the scene.
 //
+// Sections marked .flow (Services, About, Contact) are not part of the film: they come after it as an ordinary page.
+// When the film ends, its last scene and the instrument scroll up with the page and the first .flow section follows.
+//
 // Without JavaScript, with reduced motion, or with ?film=off, none of this runs: the scenes are ordinary sections in
 // one scrolling page and every word and link is still there.
 //
@@ -10,9 +13,9 @@ import Lenis from 'lenis';
 
 type Step = { el: HTMLElement; a: number; b: number };
 type Scene = { pan?: number; el: HTMLElement; id: string; frame: HTMLElement; min: number; len: number; start: number; anchor: number; steps: Step[]; dark: boolean; bg: number[] };
-export type FilmDetail = { t: number; vh: number; u: Record<string, number> };
+export type FilmDetail = { t: number; vh: number; u: Record<string, number>; past: number; at: string };
 
-const T = 1; // screens of scrolling for one scene to hand over to the next
+export const T = 0.55; // screens of scrolling for one scene to hand over to the next
 const q = new URLSearchParams(location.search).get('film');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const filmOn = q !== 'off' && (!reduce || q === 'on');
@@ -20,7 +23,8 @@ export const filmOn = q !== 'off' && (!reduce || q === 'on');
 const root = document.documentElement;
 const main = document.querySelector<HTMLElement>('main.film');
 const scenes: Scene[] = [];
-let vh = innerHeight, vw = innerWidth, total = 0, lenis: Lenis | null = null, current: Scene | null = null;
+const flows: HTMLElement[] = [];
+let vh = innerHeight, vw = innerWidth, total = 0, past = -1, lenis: Lenis | null = null, current: Scene | null = null;
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -31,10 +35,12 @@ if (main && filmOn) {
     const steps = [...el.querySelectorAll<HTMLElement>('[data-at]')].map((s) => { const [a, b] = s.dataset.at!.split(',').map(Number); return { el: s, a, b }; });
     scenes.push({ el, id: el.id, frame: el.querySelector<HTMLElement>('.frame') || el, min: Number(el.dataset.len || 1), len: 1, start: 0, anchor: Number(el.dataset.anchor || 0), steps, dark: el.dataset.tone === 'dark', bg: hex(el.dataset.bg || '#dde6ee') });
   }
-  const spacer = document.createElement('div'); spacer.className = 'film-track'; spacer.setAttribute('aria-hidden', 'true'); main.append(spacer);
+  flows.push(...main.querySelectorAll<HTMLElement>(':scope > .flow'));
+  // The film's scroll length sits between the scenes and the ordinary sections after them.
+  const spacer = document.createElement('div'); spacer.className = 'film-track'; spacer.setAttribute('aria-hidden', 'true'); main.insertBefore(spacer, flows[0] ?? null);
 
   function layout() {
-    const keep = total ? scrollY / (total * vh) : 0;
+    const keep = total && scrollY <= total * vh ? scrollY / (total * vh) : 0; // past the film the page just scrolls
     vh = innerHeight; vw = innerWidth; let s = 0;
     for (const sc of scenes) {
       // A frame taller than the screen pans upward while its scene holds, so long content (the estimate on a phone) still fits.
@@ -82,13 +88,24 @@ if (main && filmOn) {
     root.toggleAttribute('data-pan', panning);
     if (panning) root.style.setProperty('--pan-bg', current!.el.dataset.panbg || 'transparent');
     root.style.setProperty('--film-bg', `rgb(${bg.map((c) => Math.round(c / (wsum || 1))).join(',')})`);
-    root.dataset.tone = current?.dark ? 'dark' : 'light';
-    document.querySelectorAll<HTMLAnchorElement>('[data-nav]').forEach((a) => a.toggleAttribute('aria-current', a.dataset.nav === current?.id));
-    dispatchEvent(new CustomEvent<FilmDetail>('film', { detail: { t, vh, u } }));
+    // After the film: its last scene and the instrument move up with the page, so the next section follows on
+    // without a cut; once they are off screen they are not drawn at all.
+    const p = Math.max(0, scrollY - total * vh);
+    if (p !== past) {
+      past = p; const y = p ? `0 ${(-p).toFixed(1)}px` : '';
+      for (const sc of scenes) sc.el.style.translate = y;
+      const fig = document.querySelector<HTMLElement>('.stage3d'); if (fig) fig.style.translate = y;
+      root.toggleAttribute('data-past', p > vh - 2);
+    }
+    let at = current?.id ?? '';
+    for (const f of flows) if (f.getBoundingClientRect().top < vh * 0.45) at = f.id;
+    root.dataset.tone = at === current?.id && current?.dark && p < vh * 0.9 ? 'dark' : 'light';
+    document.querySelectorAll<HTMLAnchorElement>('[data-nav]').forEach((a) => a.toggleAttribute('aria-current', a.dataset.nav === at));
+    dispatchEvent(new CustomEvent<FilmDetail>('film', { detail: { t, vh, u, past: p, at } }));
   }
 
   // Smooth scrolling (wheel and trackpad; touch keeps the phone's own momentum).
-  lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, autoRaf: true, anchors: false });
+  lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 1.15, autoRaf: true, anchors: false });
   lenis.on('scroll', render);
   let rt = 0;
   addEventListener('resize', () => {
@@ -104,7 +121,7 @@ if (main && filmOn) {
     const a = (e.target as Element).closest<HTMLAnchorElement>('a[href*="#"]'); if (!a || a.target) return;
     const u = new URL(a.href, location.href), doc = (p: string) => p.replace(/index\.html$/, '');
     if (doc(u.pathname) !== doc(location.pathname)) return;
-    const id = u.hash.slice(1).split('/')[0]; if (!scenes.some((s) => s.id === id)) return;
+    const id = u.hash.slice(1).split('/')[0]; if (!known(id)) return;
     e.preventDefault(); go(id); history.replaceState(null, '', u.hash === '#top' ? location.pathname : u.hash);
   });
   addEventListener('hashchange', () => go(location.hash.slice(1).split('/')[0]));
@@ -116,15 +133,16 @@ if (main && filmOn) {
     if (sc !== current || (step && !step.el.classList.contains('on'))) lenis!.scrollTo(at * vh, { immediate: true, force: true });
   });
   const first = location.hash.slice(1).split('/')[0];
-  if (first && scenes.some((s) => s.id === first)) requestAnimationFrame(() => go(first, true));
+  if (first && known(first)) requestAnimationFrame(() => go(first, true));
 }
 
-/** Glide to a scene (or jump with now = true). */
+function known(id: string) { return scenes.some((s) => s.id === id) || flows.some((f) => f.id === id); }
+/** Glide to a scene or a section after the film (or jump with now = true). */
 export function go(id: string, now = false, done?: () => void) {
-  const sc = scenes.find((s) => s.id === id);
-  if (!sc) return;
-  if (!lenis) { sc.el.scrollIntoView(); done?.(); return; }
-  const to = (sc.start + Math.min(sc.anchor, sc.len)) * vh, dist = Math.abs(to - scrollY) / vh;
+  const sc = scenes.find((s) => s.id === id), fl = flows.find((f) => f.id === id);
+  if (!sc && !fl) return;
+  if (!lenis) { (sc?.el ?? fl!).scrollIntoView(); done?.(); return; }
+  const to = sc ? (sc.start + Math.min(sc.anchor, sc.len)) * vh : fl!.getBoundingClientRect().top + scrollY, dist = Math.abs(to - scrollY) / vh;
   lenis.scrollTo(to, { immediate: now, force: true, duration: Math.min(2, 0.8 + dist * 0.07), easing: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2), onComplete: done ? () => done() : undefined });
 }
 /** Scroll position (in px) for a point inside a scene, in screens from its start. */
@@ -137,4 +155,4 @@ export const scrollToPx = (px: number, now = false, done?: () => void) => {
 };
 export const lenOf = (id: string) => scenes.find((s) => s.id === id)?.len ?? 1;
 export const pause = (on: boolean) => (on ? lenis?.stop() : lenis?.start());
-(window as any).__film = { go, at, scenes };
+(window as any).__film = { go, at, scenes, flows };

@@ -87,10 +87,10 @@ html.motion [data-reveal].in { opacity: 1; transform: none; }
 .btn:hover { transform: translateY(-2px); background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.ghost { background: transparent; color: var(--ink); }
 .btn.ghost:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.band-dark .btn, [data-tone='dark'] .btn { background: #f0ab90; border-color: #f0ab90; color: #26303b; }
-.band-dark .btn:hover, [data-tone='dark'] .btn:hover { background: #fff; border-color: #fff; color: #26303b; }
-[data-tone='dark'] .btn.ghost { background: transparent; color: #eef2f6; border-color: rgba(238, 242, 246, 0.5); }
-[data-tone='dark'] .btn.ghost:hover { background: #eef2f6; color: #26303b; }
+.band-dark .btn, [data-tone='dark']:not(html) .btn { background: #f0ab90; border-color: #f0ab90; color: #26303b; }
+.band-dark .btn:hover, [data-tone='dark']:not(html) .btn:hover { background: #fff; border-color: #fff; color: #26303b; }
+[data-tone='dark']:not(html) .btn.ghost { background: transparent; color: #eef2f6; border-color: rgba(238, 242, 246, 0.5); }
+[data-tone='dark']:not(html) .btn.ghost:hover { background: #eef2f6; color: #26303b; }
 @media (prefers-reduced-motion: reduce) { .btn, .btn:hover { transition: none; transform: none; } }
 
 /* Pages other than the one-page film sit under the fixed header. */

@@ -1,18 +1,17 @@
 ---
-// Contact: the camera goes to the instrument's "Idea in" ball and presses it (home.ts); the words and the form sit
-// beside it. A short form plus one-tap buttons. The phone number and email address are never written in the page
-// (see src/scripts/contact.ts). With a Formspree address in site.formEndpoint the form sends directly; without one it
-// opens the visitor's email app with the message filled in.
+// Contact: an ordinary section at the end of the page (nothing behind it): the words on the left, the form on the
+// right. A short form plus one-tap buttons. The phone number and email address are never written in the page
+// (see src/scripts/contact.ts). The form sends to Syafiq's email through FormSubmit (see the script below).
 import { site } from '../../data/site';
 import { url } from '../../lib';
 ---
-<section class="scene" id="contact" data-len="1" data-bg="#dde6ee" aria-labelledby="contact-h">
-  <div class="frame ct">
-    <div class="col">
+<section class="flow" id="contact" aria-labelledby="contact-h">
+  <div class="ct">
     <div class="say">
       <p class="mono kicker">Contact</p>
       <h2 id="contact-h">Tell me what<br />you need.</h2>
       <p class="lead">I reply within a day, in Bahasa Melayu or English. Hiring for a role? Use the same form.</p>
+      <ul class="promise" aria-label="What to expect"><li>Free first chat</li><li>Clear quote before any work</li><li>You own everything</li></ul>
       <ul class="ways">
         <li><a class="btn" href="#contact-form" data-wa="Hi Syafiq, I would like to talk about a project.">WhatsApp me</a></li>
         <li><a class="btn ghost" href="#contact-form" data-mail="Hello Syafiq">Email me</a></li>
@@ -20,7 +19,7 @@ import { url } from '../../lib';
         <li><a class="lnk" href={site.github} rel="noopener" target="_blank">GitHub ↗</a></li>
       </ul>
     </div>
-    <form class="cf" id="contact-form" action={site.formEndpoint || undefined} method="post" data-endpoint={site.formEndpoint}>
+    <form class="cf" id="contact-form">
       <div class="two">
         <label>Your name<input name="name" autocomplete="name" required /></label>
         <label>Your email<input name="email" type="email" autocomplete="email" required /></label>
@@ -34,43 +33,50 @@ import { url } from '../../lib';
       <label class="hp" aria-hidden="true">Leave this empty<input name="_gotcha" tabindex="-1" autocomplete="off" /></label>
       <p class="send"><button class="btn" type="submit">Send message</button><span class="status" role="status"></span></p>
     </form>
-    </div>
     <footer class="foot mono">
       <span>© {new Date().getFullYear()} {site.name}</span><span>{site.location}</span><a href={url('#top')}>Back to the top</a>
     </footer>
   </div>
 </section>
 <script>
-  import { mailLink } from '../../scripts/contact';
+  // The form sends to Syafiq's email through FormSubmit (formsubmit.co: free, no account). His address is put
+  // together only at the moment of sending (src/scripts/contact.ts), so it never sits in the page. If the service
+  // cannot be reached, the visitor's email app opens with the message filled in instead.
+  import { email, mailLink } from '../../scripts/contact';
   const form = document.querySelector<HTMLFormElement>('#contact-form')!;
   const status = form.querySelector<HTMLElement>('.status')!;
+  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   form.querySelector('#cf-msg')!.addEventListener('input', (e) => ((e.target as HTMLElement).dataset.auto = '0'));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(form); if (f.get('_gotcha')) return;
     const subject = `${f.get('kind')} · ${f.get('name')}`;
-    const endpoint = form.dataset.endpoint;
-    if (!endpoint) {
-      status.textContent = 'Opening your email app…';
-      location.href = mailLink(subject, `${f.get('message')}\n\n${f.get('name')} · ${f.get('email')}`);
-      return;
-    }
-    status.textContent = 'Sending…';
+    const text = `${f.get('message')}\n\n${f.get('name')} · ${f.get('email')}`;
+    status.textContent = 'Sending…'; button.disabled = true;
     try {
-      const r = await fetch(endpoint, { method: 'POST', body: f, headers: { Accept: 'application/json' } });
-      if (!r.ok) throw new Error(String(r.status));
+      const r = await fetch(`https://formsubmit.co/ajax/${email()}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ name: f.get('name'), email: f.get('email'), kind: f.get('kind'), message: f.get('message'), _subject: `Website: ${subject}`, _template: 'table', _captcha: 'false' }),
+      });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok || String(out.success) !== 'true') throw new Error(out.message || String(r.status));
       form.reset(); status.textContent = 'Thanks, it’s sent. I’ll reply within a day.';
-    } catch { status.textContent = 'That didn’t send. Please try WhatsApp or email instead.'; }
+    } catch {
+      status.textContent = 'Opening your email app instead…';
+      location.href = mailLink(subject, text);
+    } finally { button.disabled = false; }
   });
 </script>
 <style>
-  /* Wide screens: words and form on the left, the instrument's "Idea in" ball close up on the right (the 3D behind).
-     Tall screens: the ball above, everything else below. */
-  .ct { height: 100%; display: grid; grid-template-columns: minmax(0, min(560px, 44vw)) 1fr; grid-template-rows: 1fr auto; gap: 16px clamp(28px, 5vw, 80px); align-items: center; padding: calc(var(--hh) + 20px) var(--pad) 18px; max-width: 1440px; margin: 0 auto; }
-  .col { display: grid; gap: clamp(12px, 2vh, 20px); }
+  /* Wide screens: the words on the left, the form on the right. Tall screens: one column. */
+  .flow { position: relative; z-index: 3; background: #dde6ee; }
+  .ct { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 32px clamp(28px, 5vw, 80px); align-items: start; padding: clamp(72px, 12vh, 128px) var(--pad) 24px; max-width: 1440px; margin: 0 auto; }
   .kicker { color: var(--accent); }
-  .say { display: grid; gap: 12px; }
-  .say h2 { font-size: clamp(40px, min(5.4vw, 8vh), 84px); letter-spacing: -0.055em; line-height: 0.92; }
+  .say { display: grid; gap: 16px; align-content: start; }
+  .say h2 { font-size: clamp(44px, 5.6vw, 88px); letter-spacing: -0.055em; line-height: 0.92; }
+  .promise { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .promise li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; background: rgba(251, 248, 243, 0.8); font-size: 13px; }
+  .promise li::before { content: '✓'; color: var(--accent); font-weight: 600; }
   .ways { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
   .lnk { font-size: 15px; text-decoration: none; border-bottom: 1px solid currentColor; }
   .lnk:hover { color: var(--accent); }
@@ -88,12 +94,10 @@ import { url } from '../../lib';
   .send { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
   .send .btn { background: #f0ab90; border-color: #f0ab90; color: #26303b; }
   .status { font-size: 14px; color: #cfd6de; }
-  .foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--soft); border-top: 1px solid var(--line); padding-top: 14px; }
+  .foot { grid-column: 1 / -1; margin-top: clamp(24px, 6vh, 72px); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--soft); border-top: 1px solid var(--line); padding-top: 14px; }
   .foot a { color: inherit; }
-  @media (min-aspect-ratio: 11/10) and (max-height: 820px) { .say .lead { display: none; } }
-  @media (max-aspect-ratio: 11/10) {
-    :global(html.film) .ct { height: auto; min-height: 100%; } /* taller than the screen: it scrolls (film.ts pans it) */
-    .ct { grid-template-columns: 1fr; grid-template-rows: auto auto; align-items: start; align-content: start; padding-top: 42vh; }
+  @media (max-width: 899px) {
+    .ct { grid-template-columns: 1fr; }
     .two { grid-template-columns: 1fr; }
   }
 </style>

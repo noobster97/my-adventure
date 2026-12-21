@@ -53,9 +53,8 @@ const experience = defineCollection({
     role: z.string(),
     org: z.string(),
     did: z.array(z.string()),
-    // Parts of the instrument this role added (shown on About): ui, backend, data, plugs (integrations), hosting.
-    // Read from `did`; Syafiq to confirm.
-    adds: z.array(z.enum(['ui', 'backend', 'data', 'plugs', 'hosting'])).default([]),
+    // The parts of the instrument (and of a system) this role worked on; About lights them up.
+    covers: z.array(z.enum(['ui', 'backend', 'data', 'plugs', 'hosting'])).default([]),
   }),
 });
 

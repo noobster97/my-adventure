@@ -1,6 +1,7 @@
 // Layout audit. Usage: npm run build && npm run check:layout
-// Steps through every resting point of the one-page film at several screen sizes and reports text that runs off the
-// screen, sits under the header, is cut off, or overlaps other text, and any sideways scrolling.
+// Steps through every resting point of the one-page film, then down the ordinary sections after it (every half
+// screen), at several screen sizes, and reports text that runs off the screen, sits under the header (at the top of
+// each section), is cut off, or overlaps other text, and any sideways scrolling.
 // SIZES=1440x900,390x844 limits the sizes; SHOTS=1 saves a screenshot of each point to the current folder.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -22,18 +23,24 @@ for (const [W, H] of sizes) {
     out.push(['build', 0.5], ['build', len('build') - 0.7]);
     const per = Number(document.getElementById('work').dataset.per || 1);
     for (let k = 0; k < len('work') / per; k++) out.push(['work', k * per + 0.05], ['work', k * per + 0.35 * per]);
-    out.push(['services', 0.3], ['services', len('services') - 0.1]);
-    for (let k = 0; k < len('about'); k++) out.push(['about', k + 0.5]);
-    out.push(['contact', 0.3]);
+    for (const el of f.flows) {
+      out.push([el.id, 'top']);
+      for (let k = 0.5; k < el.offsetHeight / innerHeight; k += 0.5) out.push([el.id, k]);
+    }
     return out;
   });
   for (const [id, k] of pts) {
-    await p.evaluate(([id, k]) => scrollTo(0, window.__film.at(id, k)), [id, k]);
+    await p.evaluate(([id, k]) => {
+      const fl = window.__film.flows.find((e) => e.id === id);
+      scrollTo(0, fl ? fl.getBoundingClientRect().top + scrollY + (k === 'top' ? 0 : k * innerHeight) : window.__film.at(id, k));
+    }, [id, k]);
     await p.waitForTimeout(450);
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate(([id, k]) => {
       const W = innerWidth, H = innerHeight, hh = 64, issues = [];
       const header = [...document.querySelectorAll('.site-header a, .site-header button')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
-      const cur = document.querySelector('main.film > .scene.cur'); if (!cur) return ['no current scene'];
+      // An ordinary section scrolls like any page: text meets the screen's edges and passes under the header there.
+      const flow = window.__film.flows.some((e) => e.id === id);
+      const cur = flow ? document.getElementById(id) : document.querySelector('main.film > .scene.cur'); if (!cur) return ['no current scene'];
       const vis = (el) => { let e = el; while (e && e !== document.body) { const cs = getComputedStyle(e); if (cs.opacity === '0' || cs.visibility === 'hidden' || cs.display === 'none') return false; e = e.parentElement; } return true; };
       // Is the element actually shown, i.e. not wiped away by a clip-path on it or an ancestor?
       const clipped = (el) => { const r = el.getBoundingClientRect(); for (const fx of [0.1, 0.5, 0.9]) for (const fy of [0.3, 0.7]) { const x = r.left + r.width * fx, y = r.top + r.height * fy; if (x < 0 || y < 0 || x >= W || y >= H) continue; if (document.elementsFromPoint(x, y).some((h) => h === el || el.contains(h))) return false; } return true; };
@@ -47,8 +54,8 @@ for (const [W, H] of sizes) {
         const r = e.getBoundingClientRect();
         if (r.left < -1 || r.right > W + 1) issues.push(`off the side: ${name(e)} (${Math.round(r.left)}..${Math.round(r.right)})`);
         const scrolls = Number(cur.dataset.over) > 0, pan = document.documentElement.hasAttribute('data-pan');
-        if (!scrolls && r.bottom > H + 1 && r.top < H) issues.push(`cut at bottom: ${name(e)} (bottom ${Math.round(r.bottom)})`);
-        if (!pan && r.top < hh - 2 && r.bottom > 0 && header.some((h) => h.left < r.right && h.right > r.left && h.bottom > r.top)) issues.push(`under the header: ${name(e)} (top ${Math.round(r.top)})`);
+        if (!flow && !scrolls && r.bottom > H + 1 && r.top < H) issues.push(`cut at bottom: ${name(e)} (bottom ${Math.round(r.bottom)})`);
+        if (!pan && (!flow || k === 'top') && r.top < hh - 2 && r.bottom > 0 && header.some((h) => h.left < r.right && h.right > r.left && h.bottom > r.top)) issues.push(`under the header: ${name(e)} (top ${Math.round(r.top)})`);
         if (!e.matches('a.shot') && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible') issues.push(`text cut inside: ${name(e)}`);
       }
       // Text on text: leaf boxes that overlap without one containing the other.
@@ -61,7 +68,7 @@ for (const [W, H] of sizes) {
       }
       if (document.documentElement.scrollWidth > W + 1) issues.push(`page scrolls sideways (${document.documentElement.scrollWidth})`);
       return [...new Set(issues)];
-    });
+    }, [id, k]);
     if (r.length) { problems += r.length; console.log(`${W}x${H} ${id}:${k}\n  ` + r.join('\n  ')); }
     if (shots) await p.screenshot({ path: `layout-${W}x${H}-${id}-${k}.png` });
   }

@@ -1,30 +1,30 @@
-# Roles and highlights from the current site. OutSystems experience still to be placed.
-# `adds`: which parts of the instrument each role added, read from `did` (to confirm with Syafiq):
-#   Skynue (Android and cross-platform apps) → interface. Applink (APIs, faster databases) → backend, data.
-#   GEITNA (online payments) → integrations. The others built on what was there.
+# Roles and what Syafiq did in each, from the current site and Syafiq's own notes.
+# `covers`: the parts of the instrument (and of a system) each role worked on: ui, backend, data, plugs
+# (integrations), hosting. About lights these up for each role.
 - id: rev-a
   rev: A
   from: "2019"
   to: "2019"
   role: Mobile App Developer
   org: Skynue Sdn Bhd
-  did: [Android apps, Cross-platform apps]
-  adds: [ui]
+  did: [Full mobile apps, Android, Cross-platform]
+  covers: [ui, backend, data]
 - id: rev-b
   rev: B
   from: "2020"
   to: "2022"
   role: Assistant Executive Officer, IT
   org: Lembaga Hasil Dalam Negeri
-  did: [Government system, Network and 5G projects]
+  did: [Backend developer on OutSystems, Government system, Network and 5G projects]
+  covers: [backend]
 - id: rev-c
   rev: C
   from: "2022"
   to: "2024"
   role: Back End Developer
   org: Applink Solutions
-  did: [APIs for web and apps, Faster databases, Mobile apps]
-  adds: [backend, data]
+  did: [Full-stack systems, Mobile apps, APIs for web and apps, Faster databases]
+  covers: [ui, backend, data]
 - id: rev-d
   rev: D
   from: "2024"
@@ -32,11 +32,12 @@
   role: Full Stack Developer
   org: Murtadha Dakwah Center (MADAD)
   did: [Attendance app, Hall and restaurant booking, Admin panels]
+  covers: [ui, backend, data]
 - id: rev-e
   rev: E
   from: "2026"
   to: now
   role: Software Developer
   org: GEITNA Network Sdn Bhd
-  did: [Clinic queue system, Sales team system, Online payments]
-  adds: [plugs]
+  did: [Full-stack systems, Clinic queue system, Sales team system, Online payments]
+  covers: [ui, backend, data, plugs]
