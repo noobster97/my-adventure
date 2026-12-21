@@ -7,7 +7,7 @@ import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import Stack from './Stack.astro';
 import { LAYERS, sortTools } from '../../data/layers';
-const PER = 1; // screens of scrolling per slide
+const PER = 0.85; // screens of scrolling per slide
 const FEATURED = 4; // shown one by one; the rest are in the "More projects" grid
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const N = projects.length;

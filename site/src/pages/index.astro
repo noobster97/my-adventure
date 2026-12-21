@@ -1,6 +1,7 @@
 ---
-// The whole site on one page, played like a film (src/scripts/film.ts): hero → how I build (the instrument comes
-// apart, one part at a time) → dive into its screen → work → services → about → contact.
+// The whole site on one page. It opens as a short film (src/scripts/film.ts): hero → how I build (the instrument
+// comes apart, one part at a time) → dive into its screen → work. Then it scrolls on as an ordinary page: services →
+// about → contact, with nothing behind the words.
 import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
@@ -18,8 +19,8 @@ const parts = await getCollection('parts');
 const path = await getCollection('experience');
 const steps = path.map((r) => ({ ...r.data, id: r.id }));
 const since = path[0]?.data.from;
-// How I build and About keep their moves but play over fewer screens: SB and SA screens per step (home.ts reads them).
-const SB = 0.45, SA = 0.3;
+// How I build keeps its moves but plays over fewer screens: SB screens per step (home.ts reads it).
+const SB = 0.35;
 const f = (x: number) => +x.toFixed(3);
 ---
 <Base film title="" description={site.description}>
@@ -71,23 +72,24 @@ const f = (x: number) => +x.toFixed(3);
   <WorkScene />
   <ServicesScene />
 
-  <section class="scene" id="about" data-len={f(steps.length * SA)} data-scale={SA} data-bg="#dde6ee" aria-labelledby="about-h">
-    <div class="frame about">
-      <div class="card who">
+  <section class="flow" id="about" aria-labelledby="about-h">
+    <div class="about">
+      <div class="who">
         <p class="mono kicker">About</p>
         <h2 id="about-h">Building since {since}.</h2>
-        <p class="lead">Mobile apps first, then government IT, backend APIs and full-stack business systems. Each job lights up the parts I worked on.</p>
+        <p class="lead">Mobile apps first, then government IT, backend APIs and full-stack business systems.</p>
         <p class="acts"><a class="lnk" href="#contact" data-wa="Hi Syafiq, could you send me your resume?">Request my résumé</a><a class="lnk" href={site.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a><a class="lnk" href={site.github} rel="noopener" target="_blank">GitHub ↗</a></p>
       </div>
-      <ol class="yrs" aria-hidden="true">{steps.map((s, i) => <li data-i={i}><b>{s.from}</b><span>{s.org.replace(' Sdn Bhd', '').replace(/ \(.*\)/, '')}</span></li>)}</ol>
       <ol class="years">
-        {steps.map((s, i) => (
-          <li class="card yr" data-at={`${i === 0 ? -0.3 : f(i * SA)},${i === steps.length - 1 ? f((steps.length + 0.3) * SA) : f((i + 1) * SA)}`} data-i={i}>
+        {steps.slice().reverse().map((s) => (
+          <li class="yr">
             <p class="year">{s.from}<span>{s.to !== s.from ? `–${s.to}` : ''}</span></p>
-            <h3>{s.role}</h3>
-            <p><b>{s.org}</b></p>
-            <p class="soft">{s.did.join(' · ')}</p>
-            {s.covers.length > 0 && <p class="mono add">Worked on: {s.covers.map((id) => STEP_NAME[id]).join(', ')}</p>}
+            <div>
+              <h3>{s.role}</h3>
+              <p><b>{s.org}</b></p>
+              <p class="soft">{s.did.join(' · ')}</p>
+              {s.covers.length > 0 && <p class="mono add">Worked on: {s.covers.map((id) => STEP_NAME[id]).join(', ')}</p>}
+            </div>
           </li>
         ))}
       </ol>
@@ -96,9 +98,6 @@ const f = (x: number) => +x.toFixed(3);
 
   <ContactScene />
 
-  <script define:vars={{ steps: steps.map((s) => ({ from: s.from, role: s.role, org: s.org, covers: s.covers, names: s.covers.map((id) => STEP_NAME[id]) })), count: projects.length }}>
-    window.__home = { steps, count };
-  </script>
   <script>import '../scripts/film'; import '../scripts/home';</script>
   <script is:inline>
     // Old links from the previous sites keep working.

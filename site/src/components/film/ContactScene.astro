@@ -1,13 +1,12 @@
 ---
-// Contact: the camera goes to the instrument's "Idea in" ball and presses it (home.ts); the words and the form sit
-// beside it. A short form plus one-tap buttons. The phone number and email address are never written in the page
+// Contact: an ordinary section at the end of the page (nothing behind it): the words on the left, the form on the
+// right. A short form plus one-tap buttons. The phone number and email address are never written in the page
 // (see src/scripts/contact.ts). The form sends to Syafiq's email through FormSubmit (see the script below).
 import { site } from '../../data/site';
 import { url } from '../../lib';
 ---
-<section class="scene" id="contact" data-len="1" data-bg="#dde6ee" aria-labelledby="contact-h">
-  <div class="frame ct">
-    <div class="col">
+<section class="flow" id="contact" aria-labelledby="contact-h">
+  <div class="ct">
     <div class="say">
       <p class="mono kicker">Contact</p>
       <h2 id="contact-h">Tell me what<br />you need.</h2>
@@ -34,7 +33,6 @@ import { url } from '../../lib';
       <label class="hp" aria-hidden="true">Leave this empty<input name="_gotcha" tabindex="-1" autocomplete="off" /></label>
       <p class="send"><button class="btn" type="submit">Send message</button><span class="status" role="status"></span></p>
     </form>
-    </div>
     <footer class="foot mono">
       <span>© {new Date().getFullYear()} {site.name}</span><span>{site.location}</span><a href={url('#top')}>Back to the top</a>
     </footer>
@@ -70,13 +68,12 @@ import { url } from '../../lib';
   });
 </script>
 <style>
-  /* Wide screens: words and form on the left, the instrument's "Idea in" ball close up on the right (the 3D behind).
-     Tall screens: the ball above, everything else below. */
-  .ct { height: 100%; display: grid; grid-template-columns: minmax(0, min(560px, 44vw)) 1fr; grid-template-rows: 1fr auto; gap: 16px clamp(28px, 5vw, 80px); align-items: center; padding: calc(var(--hh) + 20px) var(--pad) 18px; max-width: 1440px; margin: 0 auto; }
-  .col { display: grid; gap: clamp(12px, 2vh, 20px); }
+  /* Wide screens: the words on the left, the form on the right. Tall screens: one column. */
+  .flow { position: relative; z-index: 3; background: #dde6ee; }
+  .ct { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 32px clamp(28px, 5vw, 80px); align-items: start; padding: clamp(72px, 12vh, 128px) var(--pad) 24px; max-width: 1440px; margin: 0 auto; }
   .kicker { color: var(--accent); }
-  .say { display: grid; gap: 12px; }
-  .say h2 { font-size: clamp(40px, min(5.4vw, 8vh), 84px); letter-spacing: -0.055em; line-height: 0.92; }
+  .say { display: grid; gap: 16px; align-content: start; }
+  .say h2 { font-size: clamp(44px, 5.6vw, 88px); letter-spacing: -0.055em; line-height: 0.92; }
   .promise { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .promise li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; background: rgba(251, 248, 243, 0.8); font-size: 13px; }
   .promise li::before { content: '✓'; color: var(--accent); font-weight: 600; }
@@ -97,12 +94,10 @@ import { url } from '../../lib';
   .send { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
   .send .btn { background: #f0ab90; border-color: #f0ab90; color: #26303b; }
   .status { font-size: 14px; color: #cfd6de; }
-  .foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--soft); border-top: 1px solid var(--line); padding-top: 14px; }
+  .foot { grid-column: 1 / -1; margin-top: clamp(24px, 6vh, 72px); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 10.5px; color: var(--soft); border-top: 1px solid var(--line); padding-top: 14px; }
   .foot a { color: inherit; }
-  @media (min-aspect-ratio: 11/10) and (max-height: 820px) { .say .lead { display: none; } }
-  @media (max-aspect-ratio: 11/10) {
-    :global(html.film) .ct { height: auto; min-height: 100%; } /* taller than the screen: it scrolls (film.ts pans it) */
-    .ct { grid-template-columns: 1fr; grid-template-rows: auto auto; align-items: start; align-content: start; padding-top: 42vh; }
+  @media (max-width: 899px) {
+    .ct { grid-template-columns: 1fr; }
     .two { grid-template-columns: 1fr; }
   }
 </style>

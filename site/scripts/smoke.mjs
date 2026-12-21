@@ -94,16 +94,23 @@ console.log('\none page');
   // cables to plug in ('estimate' event).
   const built = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('#est-build li')].map((li) => [li.dataset.part, li.classList.contains('off') ? '' : li.querySelector('[data-what]').textContent])));
   if (!built.ui?.includes('Business website') || built.backend || !built.hosting?.includes('Updates')) fail('estimate parts', JSON.stringify(built));
-  const lit = await pg.evaluate(() => new Promise((ok) => { addEventListener('estimate', (e) => ok(e.detail), { once: true }); const i = document.querySelector('input[value="addon-payment"]'); i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true })); }));
-  if (!lit.groups.includes('plugs') || lit.plugs.pay !== 1 || !lit.groups.includes('ui')) fail('estimate parts', `instrument told ${JSON.stringify(lit)}`);
+  await pg.evaluate(() => { const i = document.querySelector('input[value="addon-payment"]'); i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true })); });
+  if (await pg.evaluate(() => document.querySelector('#est-build li[data-part="plugs"]').classList.contains('off'))) fail('estimate parts', 'online payment did not add an integration');
   await ctx.close(); }
-// The film: menu links glide to scenes, keyboard focus brings its scene on screen, projects open as sheets.
+// The film: menu links glide to scenes (and on to the ordinary sections after it), keyboard focus brings its scene on
+// screen, projects open as sheets.
 { const { ctx, pg, errors } = await page({ reducedMotion: 'no-preference' });
   await pg.goto(origin + BASE + '?scene=off');
   if (!(await pg.evaluate(() => document.documentElement.classList.contains('film')))) fail('film', 'film did not start');
   const cur = () => pg.evaluate(() => document.querySelector('main.film > .scene.cur')?.id);
+  const top = (id) => pg.evaluate((i) => Math.round(document.getElementById(i).getBoundingClientRect().top), id);
   await pg.click('.site-header nav a[data-nav="services"]'); await pg.waitForTimeout(4000);
-  if ((await cur()) !== 'services') fail('film', `menu "Services" showed ${await cur()}`);
+  if (Math.abs(await top('services')) > 2) fail('film', `menu "Services" left Services at ${await top('services')}px`);
+  if ((await pg.getAttribute('.site-header nav a[data-nav="services"]', 'aria-current')) === null) fail('film', 'menu does not mark Services as current');
+  // Past the film, its layers are off screen and not drawn: nothing of the instrument or Work sits over the page.
+  if (!(await pg.evaluate(() => document.documentElement.hasAttribute('data-past')))) fail('film', 'film layers still drawn on Services');
+  const hit = await pg.evaluate(() => { const r = document.querySelector('#est-form label').getBoundingClientRect(); return document.elementFromPoint(r.x + 10, r.y + r.height / 2)?.closest('#services') != null; });
+  if (!hit) fail('film', 'something sits in front of the estimate');
   await pg.click('.site-header a[data-nav="top"]'); await pg.waitForTimeout(4000);
   if ((await cur()) !== 'top') fail('film', `brand link showed ${await cur()}`);
   await pg.focus('#work .slide[data-i="2"] .btn'); await pg.waitForTimeout(400);
@@ -147,8 +154,10 @@ const sceneState = async (query, opts = {}) => {
   // Scrolling through "how I build" and into Work hides the 3D under the solid Work scene.
   await r.pg.evaluate(() => scrollTo(0, window.__film.at('work', 1.5))); await r.pg.waitForTimeout(4000);
   if ((await r.pg.evaluate(() => [document.getElementById('work').style.transform, document.getElementById('work').style.opacity].join())) !== 'none,1') fail('scene', 'Work page does not fill the view');
-  await r.pg.evaluate(() => scrollTo(0, window.__film.at('about', 1))); await r.pg.waitForTimeout(3000);
-  if ((await r.pg.evaluate(() => document.getElementById('work').style.opacity)) !== '0') fail('scene', 'Work page still showing on About');
+  // After the film the page scrolls on: Services follows Work up from below, with no cut.
+  await r.pg.evaluate(() => scrollTo(0, (window.__filmTotal + 0.5) * innerHeight)); await r.pg.waitForTimeout(1500);
+  const seam = await r.pg.evaluate(() => [document.getElementById('work').getBoundingClientRect().bottom, document.getElementById('services').getBoundingClientRect().top].map(Math.round));
+  if (Math.abs(seam[0] - seam[1]) > 2) fail('scene', `Work and Services do not meet: ${seam}`);
   if (r.errors.length) fail('scene', `console after scrolling: ${r.errors.join(' | ')}`);
   await r.ctx.close(); }
 { // The instrument's controls: the ball starts a project (on to Contact, message box ready); the lens opens the simple view.

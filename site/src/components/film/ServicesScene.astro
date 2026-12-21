@@ -1,25 +1,42 @@
 ---
-// Services: the instant estimate (it adds up from data/rate-card.json) beside the instrument itself, opened up. Each
-// package and add-on lights the parts of the 3D instrument it adds and plugs in the cables of outside services
-// (data/layers.ts); home.ts turns the 'estimate' event into what the instrument shows. A short list says it in words.
-// "Every package" opens a sheet with what each package includes.
+// Services: an ordinary section after the film (nothing behind it). Prices and promises on the left with a list of
+// what you'd be building (each package names the parts it adds, data/layers.ts); the instant estimate on the right
+// (it adds up from data/rate-card.json). "Every package" opens a sheet with what each package includes.
 import { rateCard, fromPrices } from '../../data/rates';
 import { rm } from '../../lib';
 import { PACKAGE_ADDS, STEPS } from '../../data/layers';
 const m = rateCard.meta;
 const price = (p: { price: number; prefix?: string; suffix?: string; unit?: string }) => `${p.prefix ? p.prefix + ' ' : ''}${rm(p.price)}${p.suffix || p.unit || ''}`;
 ---
-<section class="scene" id="services" data-len="1.1" data-bg="#f6d9cb" aria-labelledby="services-h">
-  <div class="frame svc">
+<section class="flow" id="services" aria-labelledby="services-h">
+  <div class="svc">
     <div class="col">
-      <p class="mono kicker">Services</p>
-      <h2 id="services-h">Clear prices, in RM.</h2>
-      <p class="lead">{m.subtitle} Pick what you need and watch it build.</p>
-      <ul class="promise" aria-label="How I work with clients">{m.perks.map((p) => <li>{p.text}</li>)}</ul>
+      <div class="head">
+        <p class="mono kicker">Services</p>
+        <h2 id="services-h">Clear prices, in RM.</h2>
+        <p class="lead">{m.subtitle} Pick what you need and see the total.</p>
+        <ul class="promise" aria-label="How I work with clients">{m.perks.map((p) => <li>{p.text}</li>)}</ul>
+      </div>
+      <aside class="parts" aria-labelledby="parts-cap">
+        <p class="mono" id="parts-cap">What you'd be building</p>
+        <ul id="est-build" aria-live="polite">
+          {STEPS.map((st) => <li data-part={st.id} class="off" title={st.part}><span class="mono">{st.name}</span><span data-what>—</span></li>)}
+        </ul>
+      </aside>
+      <div class="ticket" aria-live="polite">
+        <p class="mono soft">Your estimate</p>
+        <ul id="est-lines"><li class="soft">Nothing picked yet.</li></ul>
+        <div class="tot"><span>Today</span><b id="est-once">RM 0</b></div>
+        <div class="tot"><span>Monthly</span><b id="est-month">RM 0</b></div>
+        <p class="soft small" id="est-note">Free chat before every quote.</p>
+        <p class="acts"><a class="btn" id="est-send" href="#contact" data-wa="Hi Syafiq, I am interested in your services.">Send this on WhatsApp</a><a class="lnk" href="#contact" id="est-form-link">or use the form</a></p>
+      </div>
+      <p class="acts more"><button type="button" class="btn ghost" data-sheet="packages">Every package and what's included</button></p>
+    </div>
     <div class="est" id="estimate">
       <p class="mono soft">Instant estimate</p>
       <h3>What would it cost?</h3>
-      <form class="pick" id="est-form" data-lenis-prevent>
+      <form class="pick" id="est-form">
         {rateCard.categories.map((c) => (
           <fieldset>
             <legend class="mono soft">{c.name}</legend>
@@ -48,22 +65,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
           </div>
         </fieldset>
       </form>
-      <div class="ticket" aria-live="polite">
-        <ul id="est-lines"><li class="soft">Nothing picked yet.</li></ul>
-        <div class="tot"><span>Today</span><b id="est-once">RM 0</b></div>
-        <div class="tot"><span>Monthly</span><b id="est-month">RM 0</b></div>
-        <p class="soft small" id="est-note">Free chat before every quote.</p>
-        <p class="acts"><a class="btn" id="est-send" href="#contact" data-wa="Hi Syafiq, I am interested in your services.">Send this on WhatsApp</a><a class="lnk" href="#contact" id="est-form-link">or use the form</a></p>
-      </div>
     </div>
-      <p class="acts more"><button type="button" class="btn ghost" data-sheet="packages">Every package and what's included</button></p>
-    </div>
-    <aside class="parts" aria-labelledby="parts-cap">
-      <p class="mono" id="parts-cap">What you'd be building</p>
-      <ul id="est-build" aria-live="polite">
-        {STEPS.map((st) => <li data-part={st.id} class="off" title={st.part}><span class="mono">{st.name}</span><span data-what>—</span></li>)}
-      </ul>
-    </aside>
   </div>
 </section>
 
@@ -113,7 +115,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
       if (/month/.test(suf)) month += total; else if (/year/.test(suf)) month += total / 12; else once += total;
       lines.push(`${i.dataset.name}${n > 1 ? ` × ${n}` : ''}  ${i.dataset.from ? 'from ' : ''}${RM(total)}${/month|year/.test(suf) ? suf : ''}`);
     }
-    // Light up the parts of the picture for what is picked, and plug in the cables of outside services.
+    // What each pick adds, part by part (outside services once each).
     const on: Record<string, string[]> = { ui: [], backend: [], data: [], hosting: [] }, plugs: string[] = [], plugIds = new Set<string>();
     for (const i of picked) {
       const n = /month|year/.test(i.dataset.suffix || '') || !i.dataset.suffix ? 1 : qty(i.value);
@@ -121,14 +123,12 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
       for (const l of ['ui', 'backend', 'data', 'hosting']) if (adds[l]) on[l].push(n > 1 ? `${adds[l]} × ${n}` : adds[l]);
       if (adds.plug && !plugIds.has(adds.plug[0])) { plugs.push(adds.plug[1]); plugIds.add(adds.plug[0]); } // one cable per service
     }
-    // Say it in words, and tell the instrument which parts to light and which cables to plug in.
+    // Say it in words.
     const words: Record<string, string[]> = { ...on, plugs };
     for (const li of document.querySelectorAll<HTMLElement>('#est-build li')) {
       const items = words[li.dataset.part!] ?? []; li.classList.toggle('off', !items.length);
       li.querySelector('[data-what]')!.textContent = items.join(' · ') || '—';
     }
-    const groups = Object.keys(words).filter((k) => words[k].length);
-    dispatchEvent(new CustomEvent('estimate', { detail: { groups, plugs: { pay: +plugIds.has('pay'), ai: +plugIds.has('ai'), alert: +plugIds.has('alert') } } }));
     const ul = document.querySelector('#est-lines')!; ul.textContent = '';
     if (!lines.length) { const li = document.createElement('li'); li.className = 'soft'; li.textContent = 'Nothing picked yet.'; ul.append(li); }
     for (const l of lines) { const li = document.createElement('li'); li.textContent = l; ul.append(li); }
@@ -145,16 +145,21 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
 </script>
 
 <style>
-  /* Wide screens: prices and the estimate on the left, the instrument opened up on the right (it is the 3D behind),
-     with the words for what is lit underneath it. Tall screens: the instrument above, everything else below. */
-  .svc { height: 100%; display: grid; grid-template-columns: minmax(0, min(600px, 46vw)) 1fr; align-items: center; padding: calc(var(--hh) + 20px) var(--pad) 24px; max-width: 1440px; margin: 0 auto; --soft: #4f5966; --surface: #fbe9e0; --line-strong: rgba(38, 48, 59, 0.22); }
+  /* Wide screens: prices, promises and what you'd be building on the left; the estimate on the right. Tall screens:
+     one column. */
+  .flow { position: relative; z-index: 3; background: #f6d9cb; }
+  .svc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(28px, 4vw, 64px); align-items: start; padding: clamp(72px, 12vh, 128px) var(--pad); max-width: 1440px; margin: 0 auto; --soft: #4f5966; --surface: #fbe9e0; --line-strong: rgba(38, 48, 59, 0.22); }
   .kicker { color: #7a3a24; }
-  .col { display: grid; gap: clamp(10px, 1.8vh, 16px); align-content: center; min-height: 0; max-height: 100%; }
-  .col h2 { font-size: clamp(40px, min(5.4vw, 8vh), 88px); letter-spacing: -0.055em; line-height: 0.92; }
-  .parts { position: absolute; right: var(--pad); bottom: 24px; width: min(420px, 38vw); padding: 14px 18px; border-radius: 16px; background: rgba(251, 248, 243, 0.9); box-shadow: 0 20px 40px -30px rgba(38, 48, 59, 0.5); }
-  .parts > .mono { color: #7a3a24; margin-bottom: 8px; }
-  .parts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .parts li { display: grid; grid-template-columns: 8.5em 1fr; gap: 10px; font-size: 13.5px; line-height: 1.35; padding-left: 10px; border-left: 3px solid #f0ab90; }
+  .col { display: grid; gap: 16px; align-content: start; }
+  .head { display: grid; gap: 16px; }
+  /* Wide screens: the words, what you'd be building and the totals stay in view beside the options. */
+  @media (min-width: 900px) and (min-height: 820px) { .col { position: sticky; top: calc(var(--hh) + 20px); } }
+  @media (min-width: 900px) and (max-height: 960px) { .head .lead { display: none; } }
+  .col h2 { font-size: clamp(44px, 5.6vw, 88px); letter-spacing: -0.055em; line-height: 0.92; }
+  .parts { padding: 16px 20px; border-radius: 16px; background: rgba(251, 248, 243, 0.9); margin-top: 6px; }
+  .parts > .mono { color: #7a3a24; margin-bottom: 10px; }
+  .parts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .parts li { display: grid; grid-template-columns: 8.5em 1fr; gap: 10px; font-size: 14px; line-height: 1.4; padding-left: 10px; border-left: 3px solid #f0ab90; }
   .parts li .mono { font-size: 10px; color: #7a3a24; padding-top: 2px; }
   .parts li.off { border-color: rgba(38, 48, 59, 0.15); }
   .parts li.off, .parts li.off .mono { color: #4f5966; }
@@ -169,7 +174,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
   .promise { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .promise li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; background: rgba(251, 248, 243, 0.75); font-size: 13px; }
   .promise li::before { content: '✓'; color: #7a3a24; font-weight: 600; }
-  .est { background: #fbf8f3; border-radius: 22px; padding: clamp(16px, 2vw, 28px); box-shadow: 0 40px 70px -50px rgba(38, 48, 59, 0.6); display: grid; gap: 10px; min-height: 0; }
+  .est { background: #fbf8f3; border-radius: 22px; padding: clamp(18px, 2.2vw, 32px); box-shadow: 0 40px 70px -50px rgba(38, 48, 59, 0.6); display: grid; gap: 12px; }
   .est h3 { font-size: clamp(24px, 2.2vw, 32px); font-weight: 300; letter-spacing: -0.03em; }
   .pick { display: grid; gap: 12px; }
   .pick fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 8px 0 0; }
@@ -180,24 +185,20 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
   .pick label:has(input[value='']:checked) { background: #fff; color: var(--ink); border-color: var(--line-strong); --soft: #5d6773; }
   .pick input[type='radio'], .pick input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: #f0ab90; }
   .qty { width: 56px; min-height: 28px; padding: 2px 6px; font: 14px var(--font); border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; color: #26303b; }
-  .ticket { border-top: 1px dashed var(--line-strong); padding-top: 10px; }
+  .ticket { background: #26303b; color: #eef2f6; --soft: #b9c3ce; border-radius: 16px; padding: 16px 20px; }
+  .ticket > .mono { margin-bottom: 8px; }
+  .ticket .btn { background: #f0ab90; border-color: #f0ab90; color: #26303b; }
   .ticket ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font: 500 12.5px/1.5 var(--mono); }
   .tot { display: flex; justify-content: space-between; align-items: baseline; }
   .tot b { font-size: 24px; font-weight: 300; letter-spacing: -0.02em; }
   .small { font-size: 13px; margin: 6px 0 12px; }
   .acts { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
   .lnk { font-size: 14px; text-decoration: none; border-bottom: 1px solid currentColor; }
-  @media (min-aspect-ratio: 11/10) {
-    /* The section fits one screen: the estimate's options scroll inside the card, the totals stay put. */
-    .est { grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; max-height: calc(100vh - var(--hh) - 310px); }
-    .pick { overflow: auto; min-height: 0; padding-right: 6px; overscroll-behavior: contain; }
-  }
-  @media (min-aspect-ratio: 11/10) and (max-height: 880px) { .col .lead { display: none; } .est { max-height: calc(100vh - var(--hh) - 220px); } .ticket .small { display: none; } }
-  @media (max-aspect-ratio: 11/10) {
-    :global(html.film) .svc { height: auto; min-height: 100%; } /* taller than the screen: it scrolls (film.ts pans it) */
-    .svc { grid-template-columns: 1fr; align-items: start; align-content: start; padding-top: 42vh; gap: 16px; }
-    .col { max-height: none; align-content: start; }
-    .parts { position: static; width: auto; }
+  @media (max-width: 899px) {
+    /* One column: heading, the options, the totals right under them, then what you'd be building. */
+    .svc { grid-template-columns: 1fr; }
+    .col { display: contents; }
+    .head { order: 1; } .est { order: 2; } .ticket { order: 3; } .parts { order: 4; } .more { order: 5; }
     .parts li { grid-template-columns: 8.5em 1fr; }
     .process, .prices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

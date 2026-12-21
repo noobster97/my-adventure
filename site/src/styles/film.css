@@ -9,11 +9,9 @@ main.film .scene { position: relative; }
 html:not(.film) main.film .frame { padding-top: calc(var(--hh) + 32px); padding-bottom: 48px; }
 html:not(.film) .stage3d { display: none; }
 html:not(.film) .scene[data-tone='dark'] { background: #1c232b; color: #eef2f6; }
-html:not(.film) #services { background: #f6d9cb; }
-html:not(.film) #contact { background: #dde6ee; }
 html:not(.film) .card .soft { color: var(--soft); }
 html:not(.film) .cue, html:not(.film) .card.dive { display: none; }
-html:not(.film) .build, html:not(.film) .about .years { display: grid; gap: 40px; }
+html:not(.film) .build { display: grid; gap: 40px; }
 
 /* ---- Film ---- */
 html.film body { background: var(--film-bg, var(--bg)); }
@@ -22,12 +20,10 @@ html.film main.film .scene { position: fixed; inset: 0; z-index: 2; overflow: hi
 /* A scene fully out of view is simply not drawn (it is off screen either way, so this is never seen as a fade). */
 html.film main.film .scene:not(.shown) { opacity: 0; }
 
-/* Hand-overs. The hero's words scroll away while the camera closes in; How I build plays on the 3D instrument; Work,
-   Services and Contact are pages on the instrument's screen (home.ts lays them onto it and zooms in and out), so they
-   carry no move of their own here; About's words wipe in and out with the camera (--aw from home.ts). */
+/* Hand-overs. The hero's words scroll away while the camera closes in; How I build plays on the 3D instrument; Work is
+   a page on the instrument's screen (home.ts lays it onto the glass and zooms in), so it carries no move of its own. */
 html.film #top .say { transform: translate3d(0, calc(var(--leave, 0) * -85vh), 0); }
 html.film #top .cue { opacity: calc(1 - var(--leave, 0) * 3); }
-html.film #about .who { clip-path: inset(0 calc((1 - var(--aw, 0)) * 100%) 0 0); transform: translate3d(calc((1 - var(--aw, 0)) * -60px), 0, 0); }
 /* Pages on the screen: drawn from the top-left so the matrix maps the page's corners; their colour slides with them. */
 html.film main.film .scene.solid { transform-origin: 0 0; background: none; }
 html.film main.film .scene.solid::before { content: ''; position: absolute; inset: 0; background: var(--scene-bg); transform: translate3d(var(--sx, 0px), 0, 0); }
@@ -83,7 +79,7 @@ html.film .scene[data-tone='dark'] { color: #eef2f6; }
 .cue span { width: 1px; height: 36px; background: linear-gradient(var(--ink), transparent); animation: drip 1.6s ease-in-out infinite; transform-origin: top; }
 @keyframes drip { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
 @media (max-aspect-ratio: 11/10) {
-  .hero .say, .who { max-width: none; }
+  .hero .say { max-width: none; }
   .cue { display: none; }
   .hero { align-items: start; padding-top: calc(var(--hh) + 16px); }
   .hero .say { gap: 16px; }
@@ -119,71 +115,39 @@ html.film .build .card[data-at] .lg { transform: scale(calc(0.6 + var(--in) * 0.
   .part .sum { font-size: 15px; }
 }
 
-/* ---- About ---- */
-.about { max-width: 1440px; margin: 0 auto; padding: calc(var(--hh) + 24px) var(--pad) 40px; display: grid; align-content: center; gap: 28px; }
-.who { max-width: min(560px, 42vw); }
+/* ---- About: an ordinary section after the film ---- */
+main.film > .flow { position: relative; z-index: 3; }
+#about { background: #f3eee6; }
+.about { max-width: 1440px; margin: 0 auto; padding: clamp(72px, 12vh, 128px) var(--pad); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 80px); align-items: start; }
+.who { display: grid; gap: 16px; position: sticky; top: calc(var(--hh) + 32px); }
 .who h2 { font-size: clamp(44px, 5.6vw, 88px); }
-.years { list-style: none; margin: 0; padding: 0; position: relative; }
-html.film .about { grid-template-columns: minmax(0, min(520px, 42vw)); }
-html.film .years { display: grid; }
-html.film .yr { grid-area: 1 / 1; }
-html.film .yr[data-at] {
-  --in: clamp(0, calc(var(--s, 0) / 0.25), 1); --out: clamp(0, calc((var(--s, 0) - 0.8) / 0.2), 1);
-  clip-path: inset(0 calc((1 - var(--in)) * 100%) 0 calc(var(--out) * 100%) round 18px);
-  transform: translate3d(calc((1 - var(--in)) * 40px - var(--out) * 40px), 0, 0);
-}
-.yr { background: #fbf8f3; border-radius: 18px; padding: 20px 22px; gap: 6px; align-content: start; }
-.yr .year { font-size: clamp(40px, 4.4vw, 64px); font-weight: 300; letter-spacing: -0.05em; line-height: 1; color: var(--accent); }
-.yr .year span { font-size: 0.5em; color: var(--soft); }
-.yr h3 { font-size: 24px; }
+.years { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.yr { background: #fbf8f3; border-radius: 18px; padding: 20px 22px; display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 16px; align-items: start; }
+.yr > div { display: grid; gap: 6px; }
+.yr .year { font-size: clamp(30px, 3vw, 44px); font-weight: 300; letter-spacing: -0.05em; line-height: 1; color: var(--accent); display: grid; }
+.yr .year span { font-size: 0.45em; color: var(--soft); letter-spacing: -0.02em; }
+.yr h3 { font-size: 22px; }
 .yr .add { color: #7a3a24; }
-@media (max-aspect-ratio: 11/10) {
-  .about { align-content: end; padding-bottom: 24px; gap: 14px; }
-  .who .lead { display: none; }
-  .who h2 { font-size: clamp(36px, 10vw, 52px); }
+@media (max-width: 899px) {
+  .about { grid-template-columns: 1fr; }
+  .who { position: static; }
+  .yr { grid-template-columns: 1fr; gap: 8px; }
+  .yr .year { display: block; }
 }
 
 /* Reduced motion: nothing pulses. */
 @media (prefers-reduced-motion: reduce) { .pulse::after, .cue span { animation: none; } }
 
-/* Phones: About uses the full width (after the wide-screen column rule above). */
-@media (max-aspect-ratio: 11/10) { html.film .about { grid-template-columns: minmax(0, 1fr); } .who { max-width: none; } }
 
-/* Short phones: About keeps its heading, links and the year card within the screen. */
-@media (max-aspect-ratio: 11/10) and (max-height: 700px) {
-  .about { gap: 10px; }
-  .who { gap: 8px; }
-  .who h2 { font-size: 30px; }
-  .yr { padding: 14px 16px; gap: 4px; }
-  .yr .year { font-size: 34px; }
-  .yr h3 { font-size: 19px; }
-}
-/* About leaves as one piece: the year cards wipe away together with the heading. */
-html.film #about .years { clip-path: inset(-20px calc((1 - var(--aw, 0)) * 100%) -20px -20px); }
 
-/* Services and Contact sit beside the 3D instrument. Their words wipe in and out with the camera (--sw from home.ts),
-   and anything taller than the screen scrolls inside the area below the header (on phones, below the instrument). */
-html.film #services .frame > *, html.film #contact .frame > * { clip-path: inset(-40px calc((1 - var(--sw, 0)) * 100%) -40px -40px); }
-html.film #services, html.film #contact { clip-path: inset(var(--hh) 0 0 0); }
-@media (max-aspect-ratio: 11/10) { html.film #services, html.film #contact { clip-path: inset(38vh 0 0 0); } }
-/* Contact: the camera is close on the "Idea in" ball; a soft wash keeps the words readable over the instrument. */
-html.film #contact::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: var(--sw, 0); background: linear-gradient(90deg, #dde6ee 0%, #dde6ee 34%, rgba(221, 230, 238, 0.85) 44%, rgba(221, 230, 238, 0) 60%); }
-@media (max-aspect-ratio: 11/10) { html.film #contact::before { background: linear-gradient(0deg, #dde6ee 0%, #dde6ee 58%, rgba(221, 230, 238, 0) 68%); } }
 
 /* The hint about the instrument's controls shows only once the 3D is live (the stills have no controls). */
 .hero .hint { display: none; font-size: 10.5px; color: var(--accent); }
 html.film:has(.stage3d[data-scene='live']) .hero .hint { display: block; }
 .hero .hint .touch { display: none; }
 @media (pointer: coarse) { .hero .hint .fine { display: none; } .hero .hint .touch { display: inline; } }
-/* Only the section on screen takes clicks: nothing in a hidden section can sit in front of the instrument. */
+/* Only the scene on screen takes clicks: nothing in a hidden scene can sit in front of the instrument. Once the page has
+   scrolled on past the film, the film's layers are off screen and not drawn. */
+html.film[data-past] main.film .scene, html.film[data-past] .stage3d { visibility: hidden; }
 html.film main.film .scene:not(.cur), html.film main.film .scene:not(.cur) * { pointer-events: none !important; }
 
-/* About: every year in one row, the one being shown highlighted. */
-.yrs { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
-.yrs li { flex: 1; display: grid; gap: 2px; padding: 8px 8px 6px; border-top: 3px solid rgba(38, 48, 59, 0.15); font-size: 11px; color: var(--soft); transition: border-color 0.3s, color 0.3s; min-width: 0; }
-.yrs li b { font-size: 15px; font-weight: 400; color: var(--ink); }
-.yrs li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.yrs li.on { border-color: #f0ab90; color: var(--ink); }
-.yrs li.on b { color: var(--accent); }
-html:not(.film) .yrs { display: none; }
-html.film #about .yrs { clip-path: inset(-20px calc((1 - var(--aw, 0)) * 100%) -20px -20px); }
