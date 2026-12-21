@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildInstrument, screenTexture, productTexture, textScreen, yearScreen, addTrace, PAL, CELLS, W, D, TOP, type Instrument } from './instrument';
 import type { Tier } from './capability';
-import { setSound, note, tick, arpeggio } from './sound';
+import { setSound, setVolume, volume, note, tick, arpeggio } from './sound';
 
-type Target = { label: string; sub?: string; href?: string; action?: 'idea'; obj: THREE.Object3D };
+type Target = { label: string; sub?: string; href?: string; action?: string; obj: THREE.Object3D };
 
 export async function mountStage(figure: HTMLElement, tier: Tier) {
   const img = figure.querySelector('img') as HTMLImageElement;
@@ -262,15 +262,26 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     });
     explode.now = save; applyExplode(); I.root.updateMatrixWorld(true);
     // The "Idea in" ball is visited with the instrument closed (Contact).
-    const tg = JSON.parse(figure.dataset.targets); tg.idea = t(box([I.parts.idea.children[0]])); figure.dataset.targets = JSON.stringify(tg);
+    const tg = JSON.parse(figure.dataset.targets); tg.idea = t(box([I.parts.idea.children[0]])); tg.lens = t(box([I.parts.next.children[0]])); figure.dataset.targets = JSON.stringify(tg);
   }
 
-  // Interaction targets.
+  // Controls. Each does one thing that matches what it looks like, shows it on the instrument first, and then tells
+  // the page (window 'instrument' event) so the site follows with one continuous move:
+  //   keys → go to that section · the ball → start a project · the dial → browse projects (the screen shows them)
+  //   left fader → sound volume · right fader → how much the instrument moves · lens → simple view
+  //   ports → how integrations work · level bars → how far through the site you are (no action).
+  const tell = (detail: Record<string, unknown>) => dispatchEvent(new CustomEvent('instrument', { detail }));
+  const touchUI = matchMedia('(pointer: coarse)').matches;
   const targets: Target[] = [];
-  I.keys.forEach((k) => targets.push({ label: k.userData.name, sub: 'key', href: k.userData.href, obj: k }));
-  targets.push({ label: 'Your idea', sub: 'press to start', action: 'idea', obj: I.ball });
-  targets.push({ label: 'Work', sub: 'turn the dial for projects', href: '#work', obj: I.dial });
-  for (const k of ['integ', 'data', 'exp', 'next']) { const c = CELLS[k]; targets.push({ label: k === 'integ' ? 'Ports' : c.name!, sub: k === 'integ' ? 'integrations plug in here' : k === 'exp' ? 'the lab' : 'a control', href: c.href, obj: I.parts[k] }); }
+  I.keys.forEach((k) => targets.push({ label: k.userData.name, sub: touchUI ? 'tap to go there' : 'press to go there', action: 'key', obj: k }));
+  targets.push({ label: 'Idea in', sub: touchUI ? 'tap to start a project' : 'press to start a project', action: 'idea', obj: I.ball });
+  targets.push({ label: 'Dial', sub: touchUI ? 'tap to browse projects' : 'turn to browse projects', action: 'dial', obj: I.dial });
+  targets.push({ label: 'Ports', sub: 'how integrations plug in', action: 'ports', obj: I.parts.integ });
+  targets.push({ label: 'Sound', sub: touchUI ? 'tap to turn on or off' : 'slide up for sound', action: 'fader0', obj: I.alive.faders[0] });
+  targets.push({ label: 'Motion', sub: touchUI ? 'tap for still or lively' : 'slide for more or less movement', action: 'fader1', obj: I.alive.faders[1] });
+  targets.push({ label: 'Lens', sub: 'switch to the simple view', action: 'lens', obj: I.parts.next });
+  targets.push({ label: 'Levels', sub: 'how far through the site you are', obj: I.parts.data });
+  targets.push({ label: 'Screen', sub: 'open this project', action: 'screen', obj: I.screen });
   const pickables = targets.map((t) => t.obj);
   const findTarget = (o: THREE.Object3D | null) => { while (o) { const t = targets.find((x) => x.obj === o); if (t) return t; o = o.parent; } return null; };
 
@@ -280,59 +291,156 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   const tilt = new THREE.Vector2(), tiltGoal = new THREE.Vector2();
   const fine = matchMedia('(pointer: fine)').matches;
 
+  // Dial: the projects it browses (from the page), shown on the screen.
+  const projects = JSON.parse(figure.dataset.projects || '[]') as { slug: string; title: string; index: string; status: string; screen: string }[];
+  const projTex = new Map<number, THREE.Texture>();
+  let dialIndex = -1, dialAngle = 0, showing = -1;
+  function showProject(i: number) {
+    if (!projects.length) return;
+    i = ((i % projects.length) + projects.length) % projects.length; showing = i; dialIndex = i;
+    scope.on = false; tick();
+    const put = (t: THREE.Texture) => { if (showing === i) { I.screen.material.map = t; I.screen.material.needsUpdate = true; invalidate(); } };
+    if (projTex.has(i)) return put(projTex.get(i)!);
+    const p = projects[i], img = new Image(); img.decoding = 'async';
+    img.src = figure.dataset.links === 'file' ? base + p.screen.replace(/^\//, '') : p.screen; // preview copies use relative paths
+    img.decode().then(() => { const t = productTexture(img, p.title, p.index, p.status); projTex.set(i, t); put(t); }).catch(() => {});
+  }
+  figure.addEventListener('screen-reset', () => { showing = -1; });
+
+  // Faders: values 0..1 (1 = slid up, away from you). Left = volume, right = motion.
+  const FADER = { top: -0.3, bottom: 0.3 };
+  const fader = [{ now: 0, goal: 0 }, { now: 1, goal: 1 }];
+  let motion = 1;
+  const setFader = (k: number, v: number) => {
+    fader[k].goal = Math.max(0, Math.min(1, v));
+    if (k === 0) { setVolume(fader[k].goal); tell({ type: 'sound', on: fader[k].goal > 0.04 }); } else motion = fader[k].goal;
+    invalidate();
+  };
+  figure.addEventListener('sound', (e) => setFader(0, (e as CustomEvent).detail ? 0.7 : 0));
+  // Project a point of the instrument to view pixels.
+  const toView = (o: THREE.Object3D, local: THREE.Vector3) => { const v = o.localToWorld(local.clone()).project(camera); const r = canvas.getBoundingClientRect(); return new THREE.Vector2((v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height); };
+
   function pick(e: PointerEvent) {
     const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(pickables, true)[0];
-    return { t: hit ? findTarget(hit.object) : null, x: e.clientX - r.left, y: e.clientY - r.top };
+    let t = hit ? findTarget(hit.object) : null;
+    if (t?.action === 'screen' && showing < 0) t = null; // the screen only opens a project the dial has shown
+    return { t, x: e.clientX - r.left, y: e.clientY - r.top };
   }
   function setHover(t: Target | null, x = 0, y = 0) {
     if (hovered !== t) {
-      if (hovered?.obj.userData.kind === 'key') hovered.obj.position.y = hovered.obj.userData.rest;
-      hovered = t; canvas.style.cursor = t ? 'pointer' : '';
+      if (hovered?.obj.userData.kind === 'key') hovered.obj.position.y = hovered.obj.userData.rest - (hovered.obj.userData.lit ? 0.02 : 0);
+      hovered = t; canvas.style.cursor = t?.action ? (t.action === 'dial' || t.action.startsWith('fader') ? 'grab' : 'pointer') : '';
       if (t?.obj.userData.kind === 'key') { t.obj.position.y = t.obj.userData.rest - 0.032; tick(); }
       invalidate();
     }
     tip.classList.toggle('on', !!t);
     if (t) { tip.innerHTML = `<b>${t.label}</b>${t.sub ? `<span>${t.sub}</span>` : ''}`; tip.style.transform = `translate(${x + 14}px, ${y + 14}px)`; }
   }
-  canvas.addEventListener('pointermove', (e) => { const p = pick(e); setHover(p.t, p.x, p.y); });
-  canvas.addEventListener('pointerleave', () => setHover(null));
-  canvas.addEventListener('click', (e) => {
-    const p = pick(e as PointerEvent); if (!p.t) return;
-    if (p.t.action === 'idea') return runIdea();
-    if (p.t.obj.userData.kind === 'key') note(p.t.obj.userData.index);
-    if (p.t.href) { const to = link(p.t.href); setTimeout(() => (location.href = to), 160); }
-  });
-  if (fine) addEventListener('pointermove', (e) => { tiltGoal.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); invalidate(); }, { passive: true });
 
-  // The idea sequence: the idea sinks into the well, the screen answers, traces light up module by module.
+  // Dragging the dial and the faders (mouse and pen). On touch screens they are tapped instead, so the page still scrolls.
+  let drag: { kind: string; x: number; y: number; moved: boolean; a0?: number; c?: THREE.Vector2 } | null = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = pick(e); if (!p.t || e.pointerType === 'touch') return;
+    if (p.t.action === 'dial' || p.t.action === 'fader0' || p.t.action === 'fader1') {
+      drag = { kind: p.t.action, x: e.clientX, y: e.clientY, moved: false };
+      if (p.t.action === 'dial') { drag.c = toView(I.dial, new THREE.Vector3()); drag.a0 = Math.atan2(p.y - drag.c.y, p.x - drag.c.x); }
+      canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; e.preventDefault();
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) { const p = pick(e); setHover(p.t, p.x, p.y); return; }
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true;
+    if (drag.kind === 'dial' && drag.c && projects.length) {
+      const a = Math.atan2(y - drag.c.y, x - drag.c.x); let d = a - drag.a0!; d = Math.atan2(Math.sin(d), Math.cos(d)); drag.a0 = a;
+      dialAngle += d; I.dial.rotation.y = -dialAngle;
+      const i = Math.round(dialAngle / ((Math.PI * 2) / projects.length));
+      if (i !== dialIndex) showProject(i);
+      invalidate();
+    } else if (drag.kind.startsWith('fader')) {
+      const k = drag.kind === 'fader0' ? 0 : 1, f = I.alive.faders[k], base = f.userData.base as THREE.Vector3;
+      const a = toView(f.parent!, new THREE.Vector3(base.x, base.y, FADER.top)), b = toView(f.parent!, new THREE.Vector3(base.x, base.y, FADER.bottom));
+      const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, new THREE.Vector2(x, y).sub(a).dot(ab) / ab.lengthSq()));
+      setFader(k, 1 - t);
+    }
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!drag) return; const d = drag; drag = null; canvas.style.cursor = 'grab';
+    if (!d.moved) activate(d.kind, e);
+  });
+  canvas.addEventListener('pointerleave', () => { if (!drag) setHover(null); });
+  canvas.addEventListener('click', (e) => {
+    const p = pick(e as PointerEvent); if (!p.t || !p.t.action) return;
+    if ((p.t.action === 'dial' || p.t.action.startsWith('fader')) && (e as PointerEvent).pointerType !== 'touch' && !touchUI) return; // handled on release
+    activate(p.t.action, e as PointerEvent, p.t);
+  });
+  function activate(action: string, e: PointerEvent | MouseEvent, t?: Target | null) {
+    t = t ?? pick(e as PointerEvent).t;
+    if (action === 'key' && t) { note(t.obj.userData.index); const h = String(t.obj.userData.href); tell({ type: 'go', to: h.startsWith('#') ? h.slice(1) : link(h) }); }
+    else if (action === 'idea') { runIdea(); tell({ type: 'idea' }); }
+    else if (action === 'dial') { if (showing >= 0 && !touchUI) tell({ type: 'project', slug: projects[showing].slug, i: showing }); else { dialAngle += (Math.PI * 2) / Math.max(1, projects.length); I.dial.rotation.y = -dialAngle; showProject(dialIndex + 1); } }
+    else if (action === 'screen' && showing >= 0) tell({ type: 'project', slug: projects[showing].slug, i: showing });
+    else if (action === 'fader0') setFader(0, fader[0].goal > 0.04 ? 0 : 0.7);
+    else if (action === 'fader1') setFader(1, fader[1].goal > 0.5 ? 0 : 1);
+    else if (action === 'lens') tell({ type: 'simple' });
+    else if (action === 'ports') tell({ type: 'ports' });
+  }
+  // For tests: where a control is on screen (view pixels), e.g. figure.__where('dial').
+  (figure as any).__where = (name: string) => {
+    const t = targets.find((x) => x.action === name || x.label === name); if (!t) return null;
+    const c = new THREE.Box3().setFromObject(t.obj).getCenter(new THREE.Vector3()).project(camera); const r = canvas.getBoundingClientRect();
+    return { x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height };
+  };
+  if (fine) addEventListener('pointermove', (e) => { if (drag) return; tiltGoal.set((e.clientX / innerWidth - 0.5) * motion, (e.clientY / innerHeight - 0.5) * motion); invalidate(); }, { passive: true });
+
+  // The idea sequence: the idea sinks into the well, the screen answers, traces light up module by module. It can be
+  // played again a few seconds later.
   let ideaT = -1; const timers: number[] = [];
   function runIdea() {
-    if (ideaT >= 0) return; ideaT = performance.now(); figure.dataset.idea = 'sent'; arpeggio(); scope.on = false;
-    const t = targets.find((x) => x.action === 'idea'); if (t) { t.sub = 'received'; if (hovered === t) tip.innerHTML = `<b>${t.label}</b><span>${t.sub}</span>`; }
+    if (ideaT >= 0) return; ideaT = performance.now(); figure.dataset.idea = 'sent'; arpeggio(); scope.on = false; showing = -1;
     I.screen.material.map = screenTexture('idea'); I.screen.material.needsUpdate = true;
+    I.traces.clear();
     const y0 = 0.6, routes: [number, number][][] = [
       [[0, y0 - 0.5], [0, 0], [0, -0.1]], [[0.1, 0], [0.6, 0], [0.6, -0.6], [0.7, -0.6]], [[0.6, 0], [1.8, 0], [1.8, -0.6], [1.9, -0.6]],
     ];
-    routes.forEach((r, i) => timers.push(window.setTimeout(() => { addTrace(I, r); invalidate(); }, 500 + i * 450)));
-    timers.push(window.setTimeout(() => setPulse([[0, 0.1], [0, 0], [1.8, 0], [1.8, -0.1]]), 500 + routes.length * 450));
+    routes.forEach((r, i) => timers.push(window.setTimeout(() => { addTrace(I, r); invalidate(); }, 300 + i * 260)));
+    timers.push(window.setTimeout(() => setPulse([[0, 0.1], [0, 0], [1.8, 0], [1.8, -0.1]]), 300 + routes.length * 260));
+    timers.push(window.setTimeout(() => { ideaT = -1; invalidate(); }, 2600));
     invalidate();
   }
+
+  // The key of the section you are in stays lit and slightly down ('key-on' detail: index or -1).
+  figure.addEventListener('key-on', (e) => {
+    const on = Number((e as CustomEvent).detail);
+    I.keys.forEach((k, i) => {
+      const lit = i === on; k.userData.lit = lit; if (hovered?.obj !== k) k.position.y = k.userData.rest - (lit ? 0.02 : 0);
+      const m = k.material as THREE.MeshPhysicalMaterial; k.userData.color ??= m.color.getHex();
+      m.color.set(lit ? '#f0ab90' : k.userData.color); m.emissive?.set(lit ? '#f0ab90' : '#000000'); m.emissiveIntensity = lit ? 0.35 : 0;
+    });
+    invalidate();
+  });
+  // How far through the site (0..1): the four level bars fill up in turn.
+  let progress = 0;
+  figure.addEventListener('progress', (e) => { progress = Number((e as unknown as CustomEvent).detail) || 0; invalidate(); });
+  // A gentle pulse on the ball on the opening screen, so people see it can be pressed.
+  let hint = false;
+  figure.addEventListener('hint', (e) => { hint = !!(e as CustomEvent).detail; invalidate(); });
 
   figure.addEventListener('idea', () => runIdea());
   // Contact: the "Idea in" ball pressed down by the scroll (0..1).
   const press = { now: 0, goal: 0 };
   figure.addEventListener('press', (e) => { press.goal = Number((e as CustomEvent).detail) || 0; invalidate(); });
-  figure.addEventListener('sound', (e) => setSound(!!(e as CustomEvent).detail));
 
   // Screen content from the page (Lab steps, Path years).
   figure.addEventListener('screen', (e) => {
     const d = (e as CustomEvent).detail as { head?: string; lines?: string[]; year?: string; role?: string; org?: string; note?: string; scope?: boolean };
     if (d.scope) { // back to the idle screen
-      if (I.screen.material.map !== scope.tex) I.screen.material.map?.dispose();
+      showing = -1;
+      if (I.screen.material.map !== scope.tex && ![...projTex.values()].includes(I.screen.material.map!)) I.screen.material.map?.dispose();
       scope.on = !!scope.tex; I.screen.material.map = scope.tex || screenTexture('boot'); I.screen.material.needsUpdate = true; invalidate(); return;
     }
-    scope.on = false; if (I.screen.material.map !== scope.tex) I.screen.material.map?.dispose();
+    scope.on = false; showing = -1; if (I.screen.material.map !== scope.tex && ![...projTex.values()].includes(I.screen.material.map!)) I.screen.material.map?.dispose();
     I.screen.material.map = d.year ? yearScreen(d.year, d.role || '', d.org || '', d.note || '') : textScreen(d.head || '', d.lines || []);
     I.screen.material.needsUpdate = true; invalidate();
   });
@@ -388,8 +496,8 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     g.strokeStyle = '#1f1f1f'; g.lineWidth = 1; for (let x = 0; x < w; x += 45) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
     g.fillStyle = '#efede8'; g.font = '200 114px "Geist Variable", system-ui'; g.fillText('syafiq', 60, 170);
     g.fillStyle = PAL.hot; g.font = '500 28px "Geist Mono Variable", monospace'; g.fillText('WAITING FOR AN IDEA', 64, 240);
-    g.fillStyle = '#8b8984'; g.font = '500 22px "Geist Mono Variable", monospace'; g.fillText('PRESS THE BALL · OR A KEY TO NAVIGATE', 64, 284);
-    const amp = 18 + scope.energy * 90, y0 = 430;
+    g.fillStyle = '#8b8984'; g.font = '500 22px "Geist Mono Variable", monospace'; g.fillText('PRESS THE BALL TO START · TURN THE DIAL FOR WORK', 64, 284);
+    const amp = (18 + scope.energy * 90) * Math.max(0.08, motion), y0 = 430;
     for (const [col, ph, a] of [[PAL.c.orange, 0, 1], [PAL.c.mint, 1.7, 0.55]] as const) {
       g.strokeStyle = col; g.lineWidth = 4; g.beginPath();
       for (let x = 40; x < w - 40; x += 6) { const k = x / w; const y = y0 + Math.sin(k * 18 + t * 3.2 + ph) * amp * a * Math.sin(k * Math.PI) + Math.sin(k * 61 + t * 7) * amp * 0.18 * a; x === 40 ? g.moveTo(x, y) : g.lineTo(x, y); }
@@ -398,17 +506,29 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     scope.tex!.needsUpdate = true;
   }
   function stepAlive(now: number) {
-    if (!alive) return false;
+    let moving = false;
     const t = now / 1000;
-    I.alive.bars.forEach((b, k) => { const s = 0.35 + 0.65 * Math.abs(Math.sin(t * (1.6 + k * 0.37) + k * 1.3) * (0.55 + scope.energy * 0.6)); b.scale.x = Math.min(1, s); b.position.x = b.userData.base.x - (1 - b.scale.x) * 0.34; });
-    (I.alive.led.material as THREE.MeshStandardMaterial).emissiveIntensity = Math.sin(t * 5) > 0 ? 1.2 : 0.15;
-    I.alive.faders.forEach((f, k) => { f.position.z = f.userData.base.z + Math.sin(t * 0.9 + k * 2.1) * 0.12 + tilt.x * (k ? -0.12 : 0.12); });
-    const lx = fine ? tilt.x * 0.09 : Math.sin(t * 0.7) * 0.06, lz = fine ? tilt.y * 0.09 : Math.cos(t * 0.5) * 0.05;
+    // Level bars: how far through the site you are.
+    I.alive.bars.forEach((b, k) => { const s = Math.max(0.08, Math.min(1, progress * 4 - k)); b.scale.x = s; b.position.x = b.userData.base.x - (1 - s) * 0.34; });
+    // Faders sit where their values are; they ease there when changed.
+    I.alive.faders.forEach((f, k) => {
+      const v = fader[k]; v.now += (v.goal - v.now) * 0.25; if (Math.abs(v.goal - v.now) > 0.002) moving = true; else v.now = v.goal;
+      f.position.z = FADER.top + (1 - v.now) * (FADER.bottom - FADER.top);
+    });
+    // The ball pulses gently on the opening screen.
+    const ballMat = I.ball.material as THREE.MeshStandardMaterial;
+    ballMat.emissiveIntensity = 0.5 + (hint && !reduceMotion ? 0.45 * (0.5 + 0.5 * Math.sin(t * 3)) : 0);
+    if (hint) moving = true;
+    if (!alive) return moving;
+    // Motion fader: how lively the idle instrument is (0 = still).
+    (I.alive.led.material as THREE.MeshStandardMaterial).emissiveIntensity = motion > 0.05 && Math.sin(t * 5) > 0 ? 1.2 : 0.15;
+    const lx = (fine ? tilt.x * 0.09 : Math.sin(t * 0.7) * 0.06) * motion, lz = (fine ? tilt.y * 0.09 : Math.cos(t * 0.5) * 0.05) * motion;
     I.alive.pupil.forEach((o) => { o.position.x = o.userData.base.x + lx; o.position.z = o.userData.base.z + lz; });
     scope.energy += (0.15 - scope.energy) * 0.03;
     if (scope.on && now - scope.last > 50) { scope.last = now; drawScope(t); }
-    return true;
+    return motion > 0.05 || moving;
   }
+
 
   // Render on demand: only while something is moving.
   let raf = 0, running = true, moving0 = false; // moving0: the last frame was still moving (the loop is running)

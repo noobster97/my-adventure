@@ -29,7 +29,8 @@ const since = path[0]?.data.from;
         <p class="avail"><span class="pulse" aria-hidden="true"></span>{site.availability}</p>
         <h1 id="hero-h"><span class="hi">Hi, I'm Syafiq.</span> Freelance software engineer.</h1>
         <p class="lead">I build websites, business systems, payment integrations and AI-assisted tools for businesses in Malaysia. Open to full-time roles too.</p>
-        <p class="acts"><a class="btn" href="#contact">Start a project</a><a class="btn ghost" href="#work">See my work</a></p>
+        <p class="acts"><a class="btn" href="#contact" data-start>Start a project</a><a class="btn ghost" href="#work">See my work</a></p>
+        <p class="hint mono" aria-hidden="true"><span class="fine">Press the ball to start a project · turn the dial to browse work</span><span class="touch">Tap the ball to start a project · tap the dial to browse work</span></p>
         <ul class="facts mono"><li>Building since {since}</li><li>{projects.length} projects</li><li>ToyyibPay · Billplz · Stripe · CHIP</li><li>{site.location.split(', ').slice(-2).join(', ')}</li></ul>
       </div>
       <Image class="inline-still" src={arrival} alt="The SYAFIQ MS-06, a slim aluminium instrument with a screen, six keys and six coloured modules" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="eager" />

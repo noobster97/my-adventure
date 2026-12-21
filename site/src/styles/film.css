@@ -169,3 +169,11 @@ html.film #services, html.film #contact { clip-path: inset(var(--hh) 0 0 0); }
 /* Contact: the camera is close on the "Idea in" ball; a soft wash keeps the words readable over the instrument. */
 html.film #contact::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: var(--sw, 0); background: linear-gradient(90deg, #dde6ee 0%, #dde6ee 34%, rgba(221, 230, 238, 0.85) 44%, rgba(221, 230, 238, 0) 60%); }
 @media (max-aspect-ratio: 11/10) { html.film #contact::before { background: linear-gradient(0deg, #dde6ee 0%, #dde6ee 58%, rgba(221, 230, 238, 0) 68%); } }
+
+/* The hint about the instrument's controls shows only once the 3D is live (the stills have no controls). */
+.hero .hint { display: none; font-size: 10.5px; color: var(--accent); }
+html.film:has(.stage3d[data-scene='live']) .hero .hint { display: block; }
+.hero .hint .touch { display: none; }
+@media (pointer: coarse) { .hero .hint .fine { display: none; } .hero .hint .touch { display: inline; } }
+/* Only the section on screen takes clicks: nothing in a hidden section can sit in front of the instrument. */
+html.film main.film .scene:not(.cur), html.film main.film .scene:not(.cur) * { pointer-events: none !important; }

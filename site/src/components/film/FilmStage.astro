@@ -5,8 +5,16 @@
 import { Image } from 'astro:assets';
 import arrival from '../../assets/instrument/arrival.webp';
 import core from '../../assets/instrument/core.webp';
+import { getCollection } from 'astro:content';
+import { getImage } from 'astro:assets';
+// The projects the dial browses: shown on the instrument's screen.
+const all = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+const projects = await Promise.all(all.map(async (p, i) => ({
+  slug: p.id, title: p.data.title, index: `${String(i + 1).padStart(2, '0')}/${String(all.length).padStart(2, '0')}`, status: p.data.status,
+  screen: p.data.media[0] ? (await getImage({ src: p.data.media[0].src, width: 900, format: 'webp' })).src : '',
+})));
 ---
-<figure class="stage3d" data-mode="film" data-scene="ready" data-alive="1" data-base={import.meta.env.BASE_URL} aria-hidden="true">
+<figure class="stage3d" data-mode="film" data-scene="ready" data-alive="1" data-base={import.meta.env.BASE_URL} data-projects={JSON.stringify(projects.filter((p) => p.screen))} aria-hidden="true">
   <Image class="still s-arrival" src={arrival} alt="" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="eager" fetchpriority="high" />
   <Image class="still s-core" src={core} alt="" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="lazy" />
 </figure>

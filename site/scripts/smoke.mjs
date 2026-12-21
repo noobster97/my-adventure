@@ -143,6 +143,17 @@ const sceneState = async (query, opts = {}) => {
   if ((await r.pg.evaluate(() => document.getElementById('work').style.opacity)) !== '0') fail('scene', 'Work page still showing on About');
   if (r.errors.length) fail('scene', `console after scrolling: ${r.errors.join(' | ')}`);
   await r.ctx.close(); }
+{ // The instrument's controls: the ball starts a project (on to Contact, message box ready); the lens opens the simple view.
+  const r = await sceneState('?scene=full'); await r.pg.waitForTimeout(3000);
+  const ball = await r.pg.evaluate(() => document.querySelector('figure.stage3d').__where('idea'));
+  await r.pg.mouse.click(ball.x, ball.y);
+  await r.pg.waitForFunction(() => document.activeElement?.id === 'cf-msg', null, { timeout: 20000 }).catch(() => fail('controls', 'the ball did not lead to the contact form'));
+  await r.pg.evaluate(() => window.__film.go('top')); await r.pg.waitForTimeout(9000);
+  const lens = await r.pg.evaluate(() => document.querySelector('figure.stage3d').__where('lens'));
+  await r.pg.mouse.click(lens.x, lens.y);
+  await r.pg.waitForURL(/film=off/, { timeout: 10000 }).catch(() => fail('controls', 'the lens did not open the simple view'));
+  if (r.errors.length) fail('controls', `console: ${r.errors.join(' | ')}`);
+  await r.ctx.close(); }
 for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motion', '', { reducedMotion: 'reduce' }]]) {
   const r = await sceneState(q, opts);
   if (r.state.scene === 'live') fail('scene', `${label}: the live scene should not load`);

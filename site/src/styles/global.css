@@ -97,3 +97,6 @@ html.motion [data-reveal].in { opacity: 1; transform: none; }
 :root { --hh: 64px; }
 main.page { padding-top: var(--hh); }
 body:has(main.page) .site-header { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+
+/* The sound control only does something with the live 3D instrument. */
+html:not(:has(.stage3d[data-scene='live'])) [data-sound] { display: none !important; }

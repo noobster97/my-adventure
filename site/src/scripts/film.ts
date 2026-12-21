@@ -44,7 +44,7 @@ if (main && filmOn) {
       sc.el.dataset.over = String(over * vh);
       sc.start = s; s += sc.len + T;
     }
-    total = s - T;
+    total = s - T; (window as any).__filmTotal = total;
     spacer.style.height = `${(total + 1) * vh}px`;
     lenis?.resize(); // the smooth scroller must know the new length at once, or early glides stop at the top
     // Keep the same place in the film; skip tiny corrections so a glide in progress is not interrupted.
@@ -120,16 +120,21 @@ if (main && filmOn) {
 }
 
 /** Glide to a scene (or jump with now = true). */
-export function go(id: string, now = false) {
+export function go(id: string, now = false, done?: () => void) {
   const sc = scenes.find((s) => s.id === id);
   if (!sc) return;
-  if (!lenis) return sc.el.scrollIntoView();
+  if (!lenis) { sc.el.scrollIntoView(); done?.(); return; }
   const to = (sc.start + Math.min(sc.anchor, sc.len)) * vh, dist = Math.abs(to - scrollY) / vh;
-  lenis.scrollTo(to, { immediate: now, force: true, duration: Math.min(2, 0.8 + dist * 0.07), easing: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2) });
+  lenis.scrollTo(to, { immediate: now, force: true, duration: Math.min(2, 0.8 + dist * 0.07), easing: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2), onComplete: done ? () => done() : undefined });
 }
 /** Scroll position (in px) for a point inside a scene, in screens from its start. */
 export function at(id: string, k: number) { const sc = scenes.find((s) => s.id === id); return sc ? (sc.start + k) * vh : 0; }
-export const scrollToPx = (px: number, now = false) => (lenis ? lenis.scrollTo(px, { immediate: now, force: true, duration: 1.1 }) : scrollTo({ top: px }));
+export const scrollToPx = (px: number, now = false, done?: () => void) => {
+  if (!lenis) { scrollTo({ top: px }); done?.(); return; }
+  const dist = Math.abs(px - scrollY) / vh;
+  lenis.scrollTo(px, { immediate: now, force: true, duration: now ? 0 : Math.min(2.2, 0.9 + dist * 0.07), easing: (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2), onComplete: done ? () => done() : undefined });
+  if (now) done?.();
+};
 export const lenOf = (id: string) => scenes.find((s) => s.id === id)?.len ?? 1;
 export const pause = (on: boolean) => (on ? lenis?.stop() : lenis?.start());
 (window as any).__film = { go, at, scenes };

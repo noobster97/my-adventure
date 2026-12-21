@@ -108,7 +108,7 @@ function placePages() {
 }
 fig.addEventListener('quad', (e) => { quad = (e as CustomEvent).detail; placePages(); });
 
-function direct({ u }: FilmDetail) {
+function direct({ u, t }: FilmDetail) {
   const b = u.build, w = u.work, sv = u.services, a = u.about, c = u.contact, press = seg(c, -0.35, -0.05);
   for (const id of PAGES) state[id] = { z: 0, s: 1, on: false };
   // Instrument: comes apart through "how I build", goes back together, then the camera settles square above the screen.
@@ -143,7 +143,15 @@ function direct({ u }: FilmDetail) {
     // About → Contact: the camera goes to the "Idea in" ball and presses it.
     cam = mix(K.about(), contactCam(), seg(c, -0.9, -0.15));
   }
+  if (lensDive) cam = lensCam(); // the lens was pressed: the camera dives into it before the simple view opens
   send('camera', cam);
+  // The key of the section you are in stays lit; the level bars show how far through the site you are; the ball
+  // pulses on the opening screen.
+  const KEY: Record<string, number> = { build: 0, work: 1, services: 3, about: 4, contact: 5 };
+  const here = c > -0.5 ? 'contact' : a > -0.5 ? 'about' : sv > -0.5 ? 'services' : w > -0.5 ? 'work' : b > -0.5 ? 'build' : 'top';
+  send('key-on', KEY[here] ?? -1);
+  send('progress', +clamp(t / (window as any).__filmTotal || 0).toFixed(3));
+  send('hint', b < -0.4);
   document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, E - 0.4, E))).toFixed(3));
   const open = sv < -1 ? explode : a < -1 ? seg(sv, -0.2, 0.08) : 1 - seg(a, -0.85, -0.2);
   send('explode', c > -1 ? 0 : open);
@@ -249,3 +257,33 @@ document.addEventListener('click', (e) => {
 addEventListener('popstate', () => { const m = location.hash.match(/^#work\/(.+)$/); if (m) openProject(m[1], null, false); else hide(false); });
 const m0 = location.hash.match(/^#work\/(.+)$/);
 if (m0) requestAnimationFrame(() => { go('work', true); openProject(m0[1], null, false); });
+
+// ---- The instrument's controls (stage.ts tells us what was pressed). Each shows on the instrument first, then the
+// page follows with one continuous move, never a jump.
+let lensDive = false;
+const lensCam = (): Cam => { const t = (targets ?? ROUGH).lens ?? { c: [2.4, 0.42, 0.6], s: 1 }; return { ...K.about(), az: 10, el: 62, look: t.c, size: 0.5, fit: 0.9, sx: 0, sy: 0 }; };
+const startProject = () => go('contact', false, () => document.querySelector<HTMLTextAreaElement>('#cf-msg')?.focus({ preventScroll: true }));
+const openAt = (slug: string, i: number) => {
+  // Glide to the project in Work, then its view grows open out of the screenshot.
+  scrollToPx(at('work', i * PER + 0.05), false, () => { const slide = slides[i]; openProject(slug, slide?.querySelector('.shot') || slide, true); });
+};
+addEventListener('instrument', (e) => {
+  const d = (e as CustomEvent).detail as { type: string; to?: string; slug?: string; i?: number; on?: boolean };
+  if (d.type === 'go' && d.to) {
+    if (d.to.startsWith('#') || !d.to.includes('/')) go(d.to.replace('#', ''));
+    else setTimeout(() => (location.href = d.to!), 250); // the lab is its own page
+  } else if (d.type === 'idea') setTimeout(startProject, 900); // after the ball sinks and the board lights up
+  else if (d.type === 'project' && d.slug != null) openAt(d.slug, d.i ?? 0);
+  else if (d.type === 'ports') scrollToPx(at('build', 4.4));
+  else if (d.type === 'simple') {
+    lensDive = true; if (latest) direct(latest);
+    const u = new URL(location.href); u.searchParams.set('film', 'off'); setTimeout(() => location.assign(u.href), 950);
+  } else if (d.type === 'sound') document.querySelectorAll<HTMLButtonElement>('[data-sound]').forEach((b) => { b.setAttribute('aria-pressed', String(!!d.on)); b.textContent = d.on ? 'Sound on' : 'Sound off'; });
+});
+// The hero's "Start a project" does what the ball does: the ball sinks, the board lights up, then on to Contact.
+document.querySelectorAll<HTMLAnchorElement>('[data-start]').forEach((a) => a.addEventListener('click', (e) => {
+  if (!filmOn) return; e.preventDefault(); e.stopPropagation();
+  if (fig.dataset.scene === 'live') { fig.dispatchEvent(new Event('idea')); setTimeout(startProject, 900); } else startProject();
+}, true));
+// Ordinary buttons for the same things (keyboard, screen readers, anyone who would rather not use the 3D).
+document.querySelectorAll<HTMLButtonElement>('[data-sound]').forEach((b) => b.addEventListener('click', () => fig.dispatchEvent(new CustomEvent('sound', { detail: b.getAttribute('aria-pressed') !== 'true' }))));
