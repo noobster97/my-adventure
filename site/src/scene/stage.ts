@@ -189,38 +189,49 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   });
 
   // Cables: outside services plugging into the jacks. 'plugs' detail: { pay, ai, alert } each 0..1 (how far plugged in).
+  // Each is a real jack plug (metal tip in the hole, a collar, a body in the cable's colour) with its cable leading up
+  // and away. The whole thing is lowered in as one piece and seats in the jack, so the plug always meets the cable.
   const JACKS: Record<string, [number, number]> = { pay: [-0.2, -0.2], ai: [0.2, -0.2], alert: [-0.2, 0.18] };
   const CABLE_COL: Record<string, string> = { pay: '#f0ab90', ai: '#c4b6e6', alert: '#9dd1bb' };
-  const cables: Record<string, { mesh: THREE.Mesh; head: THREE.Mesh; count: number; now: number; goal: number }> = {};
+  const cables: Record<string, { g: THREE.Group; rest: THREE.Vector3; now: number; goal: number }> = {};
+  const steelM = new THREE.MeshPhysicalMaterial({ color: '#dcdcdc', metalness: 1, roughness: 0.25 });
   for (const [id, [x, z]] of Object.entries(JACKS)) {
     const T = TOP - 0.02, out = id === 'alert' ? -1 : 1;
-    // From far away (behind and above the instrument) down into the jack.
+    const col = new THREE.MeshPhysicalMaterial({ color: CABLE_COL[id], roughness: 0.5, clearcoat: 0.3 });
+    const metal = steelM.clone();
+    const g = new THREE.Group();
+    const part = (geo: THREE.BufferGeometry, m: THREE.Material, y: number) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = true; g.add(o); return o; };
+    part(new THREE.CylinderGeometry(0.045, 0.05, 0.14, 24), metal, -0.03);   // tip, down into the hole
+    part(new THREE.CylinderGeometry(0.078, 0.078, 0.05, 32), metal, 0.065);   // collar resting on the jack ring
+    part(new THREE.CylinderGeometry(0.07, 0.088, 0.22, 32), col, 0.2);       // body
+    // The cable leaves the top of the body and runs up and away behind the instrument.
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(x - 0.9 * out, T + 1.6, z - 2.6), new THREE.Vector3(x - 0.3 * out, T + 1.1, z - 1.2),
-      new THREE.Vector3(x, T + 0.55, z - 0.25), new THREE.Vector3(x, T + 0.12, z),
+      new THREE.Vector3(0, 0.3, 0), new THREE.Vector3(0, 0.75, -0.12),
+      new THREE.Vector3(-0.35 * out, 1.35, -1.0), new THREE.Vector3(-0.9 * out, 1.9, -2.6),
     ]);
-    const mat = new THREE.MeshPhysicalMaterial({ color: CABLE_COL[id], roughness: 0.5, clearcoat: 0.3 });
-    const geo = new THREE.TubeGeometry(curve, 64, 0.035, 12, false);
-    const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.visible = false;
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 24), new THREE.MeshPhysicalMaterial({ color: '#e2e2e2', metalness: 1, roughness: 0.25 }));
-    head.visible = false; I.parts.integ.add(mesh, head);
-    groupMats.plugs.push(mat, head.material as THREE.Material);
-    cables[id] = { mesh, head, count: geo.index!.count, now: 0, goal: 0 };
-    head.userData.curve = curve;
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.035, 12, false), col); tube.castShadow = true; g.add(tube);
+    const rest = new THREE.Vector3(x, T, z);
+    g.position.copy(rest); g.visible = false; g.userData.cable = true; I.parts.integ.add(g);
+    groupMats.plugs.push(col, metal);
+    cables[id] = { g, rest, now: 0, goal: 0 };
   }
+  let cableT = 0;
   figure.addEventListener('plugs', (e) => { const d = (e as CustomEvent).detail as Record<string, number>; for (const id in cables) cables[id].goal = d?.[id] ?? 0; invalidate(); });
   function stepCables() {
     let moving = false;
+    // Time-based easing, like the camera: the same pace on every device.
+    const now = performance.now(), dt = Math.min(0.1, (now - (cableT || now)) / 1000) || 1 / 60; cableT = now;
+    const ease = 1 - Math.exp(-dt * 7);
     for (const c of Object.values(cables)) {
-      c.now += (c.goal - c.now) * 0.2; if (Math.abs(c.goal - c.now) > 0.002) moving = true; else c.now = c.goal;
-      const k = c.now; c.mesh.visible = c.head.visible = k > 0.01;
-      // The cable arrives from far away and ends in the plug sitting in the jack.
-      const from = 1 - k; c.mesh.geometry.setDrawRange(Math.floor(from * c.count / 6) * 6, c.count);
-      // The plug drops into its jack as the cable arrives.
-      const curve = c.head.userData.curve as THREE.CatmullRomCurve3; c.head.position.copy(curve.getPoint(1)); c.head.position.y += 0.05 + from * 0.6;
+      const d = c.goal - c.now; c.now += d * ease; if (Math.abs(d) > 0.001) moving = true; else c.now = c.goal;
+      const k = c.now, u = 1 - k; c.g.visible = k > 0.001;
+      // Lowered in from above and behind, ending straight down into the jack.
+      c.g.position.set(c.rest.x, c.rest.y + u * 3.2, c.rest.z - u * u * 1.4);
     }
+    if (!moving) cableT = 0;
     return moving;
   }
+
 
   figure.addEventListener('part', (e) => { const id = (e as CustomEvent).detail; for (const k in lift) lift[k].goal = k === id ? 1 : 0; ghost.goal = id ? 1 : 0; invalidate(); });
   function applyExplode() {
@@ -333,7 +344,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   // disappear (never above it), leaving blank covers.
   const CELL_ID: Record<string, string> = { integ: '02', data: '03', intel: '04', exp: '05', next: '06', idea: '00', keys: 'keys', screen: 'screen' };
   const install: Record<string, { now: number; goal: number; kids: { o: THREE.Object3D; y: number }[] }> = {};
-  for (const k of ['integ', 'data', 'intel', 'exp', 'next']) install[CELL_ID[k]] = { now: 1, goal: 1, kids: I.parts[k].children.slice(1).map((o) => ({ o, y: o.position.y })) };
+  for (const k of ['integ', 'data', 'intel', 'exp', 'next']) install[CELL_ID[k]] = { now: 1, goal: 1, kids: I.parts[k].children.slice(1).filter((o) => !o.userData.cable).map((o) => ({ o, y: o.position.y })) /* cables have their own animation */ };
   figure.addEventListener('install', (e) => { const on = new Set((e as CustomEvent).detail as string[]); for (const id in install) install[id].goal = on.has(id) ? 1 : 0; invalidate(); });
   function applyInstall() {
     for (const id in install) { const s = install[id]; for (const k of s.kids) { k.o.visible = s.now > 0.5; k.o.position.y = k.y - (1 - s.now) * 0.25; } }

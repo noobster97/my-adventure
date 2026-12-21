@@ -29,7 +29,7 @@ const mix = (a: Cam, b: Cam, k: number): Cam => {
 // memory chips), then the jacks where outside services plug in, then the case, while everything else dims.
 // Where each part sits comes from the 3D itself (data-targets); before it is live, rough positions stand in.
 const STEP_IDS = ['ui', 'backend', 'data', 'plugs', 'hosting'];
-const NL = STEP_IDS.length, E = 1 + NL; // build scene: intro 0..1, steps 1..E, then onto the screen
+const NL = STEP_IDS.length, E = 1 + NL; // build scene: intro 0..1, steps 1..E, then onto the screen and a pause there (E..E+2)
 const ROUGH: Record<string, { c: number[]; s: number }> = { idea: { c: [0.1, 0.42, 0.6], s: 1 }, ui: { c: [-1.6, 2.5, -0.3], s: 2.3 }, backend: { c: [0, 1.4, 0], s: 5.9 }, data: { c: [2.4, 1.5, 0.6], s: 1 }, plugs: { c: [0.1, 2.5, -0.6], s: 1 }, hosting: { c: [0, 0.15, 0], s: 6.2 } };
 let targets: Record<string, { c: number[]; s: number }> | null = null;
 // Services: the instrument opened up beside the prices. Contact: close on the "Idea in" ball.
@@ -122,9 +122,11 @@ function direct({ u }: FilmDetail) {
     else if (b < 1) cam = mix(K.build(), layerCam('ui'), seg(b, 0.4, 1));
     else if (b < E - 0.4) cam = mix(layerCam(STEP_IDS[qi]), layerCam(STEP_IDS[qi + 1]), qf);
     else if (b < E + 0.05) cam = mix(layerCam('hosting'), K.build(), seg(b, E - 0.4, E + 0.05));
-    else cam = mix(K.build(), onScreen(K.build(), 0), seg(b, E + 0.05, E + 0.75));
-    // Work slides onto the screen like a phone changing page, then the camera zooms in until it is the view.
-    if (b > E + 0.6) { const z = seg(w, -1, 0); state.work = { z, s: 1 - seg(b, E + 0.6, E + 0.95), on: true }; if (w > -1) cam = onScreen(K.build(), z); }
+    else if (b < E + 0.75) cam = mix(K.build(), onScreen(K.build(), 0), seg(b, E + 0.05, E + 0.75));
+    // A pause on the screen: it shows its live "waiting for an idea" animation while the camera eases a little closer.
+    else cam = onScreen(K.build(), 0.22 * seg(b, E + 0.75, E + 1.6));
+    // Then Work slides onto the screen like a phone changing page, and the camera zooms in until it is the view.
+    if (b > E + 1.6) { const z = 0.22 + 0.78 * seg(w, -1, 0); state.work = { z, s: 1 - seg(b, E + 1.6, E + 1.95), on: true }; if (w > -1) cam = onScreen(K.build(), z); }
   } else if (a < -1) {
     // Work → Services: the camera pulls out of the screen, the page slides off the glass, and the camera swings back
     // to the whole instrument, which opens up beside the prices.
@@ -153,7 +155,7 @@ function direct({ u }: FilmDetail) {
   const lit = sv < -1 ? layer : inServices ? (est.groups.length ? est.groups : '') : a > -1 && c < -0.5 ? ['hosting', ...year.installed] : '';
   send('layer', lit);
   // Cables plug into the jacks on the Integrations step, for what the estimate picked, and on About once a job added them.
-  const tour = sv < -1 ? seg(b, NL - 1.15, NL - 0.65) * (1 - seg(b, E - 0.35, E - 0.05)) : 0;
+  const tour = sv < -1 ? seg(b, NL - 1.02, NL - 0.55) * (1 - seg(b, E - 0.35, E - 0.05)) : 0;
   const about = a > -1 && c < -0.5 && year.installed.includes('plugs') ? seg(a, -0.4, 0) : 0;
   const plug = (id: string) => +Math.max(tour, inServices ? est.plugs[id] ?? 0 : 0, id === 'pay' ? about : 0).toFixed(3);
   send('plugs', { pay: plug('pay'), ai: plug('ai'), alert: plug('alert') });
