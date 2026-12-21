@@ -59,6 +59,9 @@ import { url } from '../../lib';
         body: JSON.stringify({ name: f.get('name'), email: f.get('email'), kind: f.get('kind'), message: f.get('message'), _subject: `Website: ${subject}`, _template: 'table', _captcha: 'false' }),
       });
       const out = await r.json().catch(() => ({}));
+      // Until the address is confirmed (a one-time email from FormSubmit), messages are held back, not lost in transit:
+      // say so and point to the buttons above, instead of opening an email app.
+      if (/activat/i.test(String(out.message))) { status.textContent = 'The form is being switched on. Please use WhatsApp or “Email me” above for now.'; return; }
       if (!r.ok || String(out.success) !== 'true') throw new Error(out.message || String(r.status));
       form.reset(); status.textContent = 'Thanks, it’s sent. I’ll reply within a day.';
     } catch {
