@@ -82,6 +82,13 @@ console.log('\none page');
     await pg.click('#contact-form button[type="submit"]'); await pg.waitForTimeout(500);
     if (!sent || sent.url !== 'https://formsubmit.co/ajax/muhammadsyafiq1102@gmail.com' || sent.body.message !== 'Hello' || sent.body.email !== 'test@example.com') fail('contact form', `sent ${JSON.stringify(sent)}`);
     if (!/sent/.test(await pg.textContent('#contact-form .status'))) fail('contact form', 'no thank-you after sending');
+    await pg.unroute('https://formsubmit.co/**');
+    // Before the address is confirmed, FormSubmit answers "needs activation": the page says so and stays put.
+    await pg.route('https://formsubmit.co/**', (rt) => rt.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"false","message":"This form needs Activation. We\'ve sent you an email containing an \'Activate Form\' link."}' }));
+    await pg.fill('#contact-form [name="name"]', 'Test'); await pg.fill('#contact-form [name="email"]', 'test@example.com'); await pg.fill('#cf-msg', 'Hello');
+    const before = pg.url(); await pg.click('#contact-form button[type="submit"]'); await pg.waitForTimeout(500);
+    if (pg.url() !== before || !/switched on/.test(await pg.textContent('#contact-form .status'))) fail('contact form', 'a form awaiting activation did not say so');
+    await pg.evaluate(() => { document.querySelector('#contact-form').reset(); delete document.querySelector('#cf-msg').dataset.auto; });
     await pg.unroute('https://formsubmit.co/**'); }
   // The instant estimate adds up from the rate card and fills the WhatsApp message and the contact form.
   await pg.check('input[value="web-business"]'); await pg.check('input[value="care-pro"]'); await pg.check('input[value="addon-page"]'); await pg.fill('[data-qty-for="addon-page"]', '2');
