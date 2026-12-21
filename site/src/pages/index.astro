@@ -16,8 +16,7 @@ import '../styles/film.css';
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const parts = await getCollection('parts');
 const path = await getCollection('experience');
-let have: string[] = [];
-const steps = path.map((r) => { have = [...have, ...r.data.adds]; return { ...r.data, id: r.id, installed: [...have] }; });
+const steps = path.map((r) => ({ ...r.data, id: r.id }));
 const since = path[0]?.data.from;
 ---
 <Base film title="" description={site.description}>
@@ -74,7 +73,7 @@ const since = path[0]?.data.from;
       <div class="card who">
         <p class="mono kicker">About</p>
         <h2 id="about-h">Building since {since}.</h2>
-        <p class="lead">Mobile apps first, then government IT, backend APIs and full-stack business systems. Each job added a part of the instrument.</p>
+        <p class="lead">Mobile apps first, then government IT, backend APIs and full-stack business systems. Each job lights up the parts I worked on.</p>
         <p class="acts"><a class="lnk" href="#contact" data-wa="Hi Syafiq, could you send me your resume?">Request my résumé</a><a class="lnk" href={site.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a><a class="lnk" href={site.github} rel="noopener" target="_blank">GitHub ↗</a></p>
       </div>
       <ol class="years">
@@ -84,7 +83,7 @@ const since = path[0]?.data.from;
             <h3>{s.role}</h3>
             <p><b>{s.org}</b></p>
             <p class="soft">{s.did.join(' · ')}</p>
-            {s.adds.length > 0 && <p class="mono add">+ {s.adds.map((id) => STEP_NAME[id]).join(', ')}</p>}
+            {s.covers.length > 0 && <p class="mono add">Worked on: {s.covers.map((id) => STEP_NAME[id]).join(', ')}</p>}
           </li>
         ))}
       </ol>
@@ -93,7 +92,7 @@ const since = path[0]?.data.from;
 
   <ContactScene />
 
-  <script define:vars={{ steps: steps.map((s) => ({ from: s.from, role: s.role, org: s.org, installed: s.installed, adds: s.adds, addNames: s.adds.map((id) => STEP_NAME[id]) })), count: projects.length }}>
+  <script define:vars={{ steps: steps.map((s) => ({ from: s.from, role: s.role, org: s.org, covers: s.covers, names: s.covers.map((id) => STEP_NAME[id]) })), count: projects.length }}>
     window.__home = { steps, count };
   </script>
   <script>import '../scripts/film'; import '../scripts/home';</script>

@@ -9,9 +9,6 @@ export const site = {
   availability: 'Available for new projects',
   github: 'https://github.com/noobster97',
   linkedin: 'https://www.linkedin.com/in/muhammadsyafiq97',
-  // Contact form: paste a Formspree form address here (https://formspree.io/f/xxxxxxx). While it is empty, the form
-  // opens the visitor's email app with their message filled in instead.
-  formEndpoint: '',
   // Umami (cookie-free visitor stats), the same website ID as the previous site.
   analyticsId: '3af10241-b1de-4099-b86d-7e510ea34f25',
   description:

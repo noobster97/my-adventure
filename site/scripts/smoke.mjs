@@ -75,6 +75,14 @@ console.log('\none page');
   if (!/^https:\/\/wa\.me\/601114648597\?text=/.test(wa || '')) fail('contact', `WhatsApp button link is ${wa}`);
   await pg.hover('#contact .ways a[data-mail]'); const mail = await pg.getAttribute('#contact .ways a[data-mail]', 'href');
   if (!(mail || '').startsWith('mailto:muhammadsyafiq1102@gmail.com')) fail('contact', `email button link is ${mail}`);
+  // The contact form sends to Syafiq's email through FormSubmit (stubbed here: nothing is really sent).
+  { let sent = null;
+    await pg.route('https://formsubmit.co/**', (rt) => { sent = { url: rt.request().url(), body: JSON.parse(rt.request().postData() || '{}') }; rt.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' }); });
+    await pg.fill('#contact-form [name="name"]', 'Test'); await pg.fill('#contact-form [name="email"]', 'test@example.com'); await pg.fill('#cf-msg', 'Hello');
+    await pg.click('#contact-form button[type="submit"]'); await pg.waitForTimeout(500);
+    if (!sent || sent.url !== 'https://formsubmit.co/ajax/muhammadsyafiq1102@gmail.com' || sent.body.message !== 'Hello' || sent.body.email !== 'test@example.com') fail('contact form', `sent ${JSON.stringify(sent)}`);
+    if (!/sent/.test(await pg.textContent('#contact-form .status'))) fail('contact form', 'no thank-you after sending');
+    await pg.unroute('https://formsubmit.co/**'); }
   // The instant estimate adds up from the rate card and fills the WhatsApp message and the contact form.
   await pg.check('input[value="web-business"]'); await pg.check('input[value="care-pro"]'); await pg.check('input[value="addon-page"]'); await pg.fill('[data-qty-for="addon-page"]', '2');
   const [once, month] = [await pg.textContent('#est-once'), await pg.textContent('#est-month')];

@@ -3,7 +3,7 @@
 import type { FilmDetail } from './film';
 import { go, at, scrollToPx, pause, filmOn } from './film';
 
-const { steps, count } = (window as any).__home as { steps: { from: string; role: string; org: string; installed: string[]; adds: string[]; addNames: string[] }[]; count: number };
+const { steps, count } = (window as any).__home as { steps: { from: string; role: string; org: string; covers: string[]; names: string[] }[]; count: number };
 const fig = document.querySelector<HTMLElement>('.stage3d')!;
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (x: number) => { const k = clamp(x); return k * k * (3 - 2 * k); };
@@ -160,7 +160,7 @@ function direct({ u, t }: FilmDetail) {
   // About: the case is always there; the rest lights up as each job added it.
   const year = steps[clamp(Math.floor(a + 0.15), 0, steps.length - 1)];
   const inServices = sv > -0.45 && a < -0.6;
-  const lit = sv < -1 ? layer : inServices ? ['case', ...est.groups] : a > -1 && c < -0.5 ? ['hosting', ...year.installed] : '';
+  const lit = sv < -1 ? layer : inServices ? ['case', ...est.groups] : a > -1 && c < -0.5 ? ['hosting', ...year.covers] : '';
   send('layer', lit);
   // Services builds the instrument as packages are picked: what is not picked hovers above the empty case.
   const buildK = sv < -1 || a > -0.4 ? 0 : seg(sv, -0.2, 0.08) * (1 - seg(a, -0.9, -0.45));
@@ -168,7 +168,7 @@ function direct({ u, t }: FilmDetail) {
   send('build', { k: +buildK.toFixed(3), on: { ui: picked.has('ui'), plugs: picked.has('plugs'), backend: picked.has('backend'), data: picked.has('data'), hosting: picked.has('hosting') } });
   // Cables plug into the jacks on the Integrations step, for what the estimate picked, and on About once a job added them.
   const tour = sv < -1 ? seg(b, NL - 1.02, NL - 0.55) * (1 - seg(b, E - 0.35, E - 0.05)) : 0;
-  const about = a > -1 && c < -0.5 && year.installed.includes('plugs') ? seg(a, -0.4, 0) : 0;
+  const about = a > -1 && c < -0.5 && year.covers.includes('plugs') ? seg(a, -0.4, 0) : 0;
   const plug = (id: string) => +Math.max(tour, inServices ? est.plugs[id] ?? 0 : 0, id === 'pay' ? about : 0).toFixed(3);
   send('plugs', { pay: plug('pay'), ai: plug('ai'), alert: plug('alert') });
   // Contact: the ball presses down as the camera arrives.
@@ -183,7 +183,7 @@ function direct({ u, t }: FilmDetail) {
   // The year shows on the glass only once no page is on it (no half-hidden text beside a page).
   if (a > -0.42 && c < -0.35) {
     const i = clamp(Math.floor(a + 0.15), 0, steps.length - 1), s = steps[i];
-    send('screen', { year: s.from, role: s.role, org: s.org, note: s.addNames.length ? `+ ${s.addNames.join(', ')}` : '' });
+    send('screen', { year: s.from, role: s.role, org: s.org, note: s.names.length ? s.names.join(' · ') : '' });
   } else {
     const onGlass = PAGES.some((id) => state[id].on && Math.abs(state[id].s) < 1);
     send('screen', onGlass ? { head: '', lines: [] } : press > 0.5 ? { head: 'IDEA IN', lines: ['+ received', '', '~ I reply within a day'] } : { scope: true });
