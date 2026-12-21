@@ -1,7 +1,7 @@
 ---
 // Contact: an ordinary section at the end of the page (nothing behind it): the words on the left, the form on the
 // right. A short form plus one-tap buttons. The phone number and email address are never written in the page
-// (see src/scripts/contact.ts). The form sends to Syafiq's email through FormSubmit (see the script below).
+// (see src/scripts/contact.ts). The form sends to Syafiq's email through Web3Forms (see the script below).
 import { site } from '../../data/site';
 import { url } from '../../lib';
 ---
@@ -39,10 +39,10 @@ import { url } from '../../lib';
   </div>
 </section>
 <script>
-  // The form sends to Syafiq's email through FormSubmit (formsubmit.co: free, no account). His address is put
-  // together only at the moment of sending (src/scripts/contact.ts), so it never sits in the page. If the service
-  // cannot be reached, the visitor's email app opens with the message filled in instead.
-  import { email, mailLink } from '../../scripts/contact';
+  // The form sends to Syafiq's email through Web3Forms (web3forms.com, free). The access key below is public by
+  // design: it only lets the form send to the inbox it was made for, and the address itself never sits in the page.
+  // If sending fails, the visitor is told and pointed to WhatsApp and email instead; nothing opens on its own.
+  const KEY = '26cf004a-98de-4a99-b887-11672323cb71';
   const form = document.querySelector<HTMLFormElement>('#contact-form')!;
   const status = form.querySelector<HTMLElement>('.status')!;
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
@@ -50,23 +50,17 @@ import { url } from '../../lib';
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(form); if (f.get('_gotcha')) return;
-    const subject = `${f.get('kind')} · ${f.get('name')}`;
-    const text = `${f.get('message')}\n\n${f.get('name')} · ${f.get('email')}`;
     status.textContent = 'Sending…'; button.disabled = true;
     try {
-      const r = await fetch(`https://formsubmit.co/ajax/${email()}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ name: f.get('name'), email: f.get('email'), kind: f.get('kind'), message: f.get('message'), _subject: `Website: ${subject}`, _template: 'table', _captcha: 'false' }),
-      });
+      // Sent as ordinary form data (no JSON header), so the browser needs no extra permission check first.
+      const body = new FormData();
+      for (const [k, v] of Object.entries({ access_key: KEY, subject: `Website: ${f.get('kind')} · ${f.get('name')}`, from_name: 'Portfolio website', name: f.get('name'), email: f.get('email'), kind: f.get('kind'), message: f.get('message') })) body.append(k, String(v ?? ''));
+      const r = await fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { Accept: 'application/json' }, body, signal: AbortSignal.timeout(20000) });
       const out = await r.json().catch(() => ({}));
-      // Until the address is confirmed (a one-time email from FormSubmit), messages are held back, not lost in transit:
-      // say so and point to the buttons above, instead of opening an email app.
-      if (/activat/i.test(String(out.message))) { status.textContent = 'The form is being switched on. Please use WhatsApp or “Email me” above for now.'; return; }
-      if (!r.ok || String(out.success) !== 'true') throw new Error(out.message || String(r.status));
+      if (!r.ok || out.success !== true) throw new Error(out.message || String(r.status));
       form.reset(); status.textContent = 'Thanks, it’s sent. I’ll reply within a day.';
     } catch {
-      status.textContent = 'Opening your email app instead…';
-      location.href = mailLink(subject, text);
+      status.textContent = 'It didn’t send. Please try again, or use WhatsApp or “Email me” above.';
     } finally { button.disabled = false; }
   });
 </script>

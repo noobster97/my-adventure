@@ -75,21 +75,21 @@ console.log('\none page');
   if (!/^https:\/\/wa\.me\/601114648597\?text=/.test(wa || '')) fail('contact', `WhatsApp button link is ${wa}`);
   await pg.hover('#contact .ways a[data-mail]'); const mail = await pg.getAttribute('#contact .ways a[data-mail]', 'href');
   if (!(mail || '').startsWith('mailto:muhammadsyafiq1102@gmail.com')) fail('contact', `email button link is ${mail}`);
-  // The contact form sends to Syafiq's email through FormSubmit (stubbed here: nothing is really sent).
+  // The contact form sends to Syafiq's email through Web3Forms (stubbed here: nothing is really sent).
   { let sent = null;
-    await pg.route('https://formsubmit.co/**', (rt) => { sent = { url: rt.request().url(), body: JSON.parse(rt.request().postData() || '{}') }; rt.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"true"}' }); });
+    await pg.route('https://api.web3forms.com/**', (rt) => { sent = { url: rt.request().url(), body: Object.fromEntries([...(rt.request().postData() || '').matchAll(/name="([^"]+)"\r\n\r\n([^\r]*)/g)].map((m) => [m[1], m[2]])) }; rt.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true,"message":"Email sent successfully!"}' }); });
     await pg.fill('#contact-form [name="name"]', 'Test'); await pg.fill('#contact-form [name="email"]', 'test@example.com'); await pg.fill('#cf-msg', 'Hello');
     await pg.click('#contact-form button[type="submit"]'); await pg.waitForTimeout(500);
-    if (!sent || sent.url !== 'https://formsubmit.co/ajax/muhammadsyafiq1102@gmail.com' || sent.body.message !== 'Hello' || sent.body.email !== 'test@example.com') fail('contact form', `sent ${JSON.stringify(sent)}`);
+    if (!sent || sent.url !== 'https://api.web3forms.com/submit' || !sent.body.access_key || sent.body.message !== 'Hello' || sent.body.email !== 'test@example.com') fail('contact form', `sent ${JSON.stringify(sent)}`);
     if (!/sent/.test(await pg.textContent('#contact-form .status'))) fail('contact form', 'no thank-you after sending');
-    await pg.unroute('https://formsubmit.co/**');
-    // Before the address is confirmed, FormSubmit answers "needs activation": the page says so and stays put.
-    await pg.route('https://formsubmit.co/**', (rt) => rt.fulfill({ status: 200, contentType: 'application/json', body: '{"success":"false","message":"This form needs Activation. We\'ve sent you an email containing an \'Activate Form\' link."}' }));
+    await pg.unroute('https://api.web3forms.com/**');
+    // If sending fails, the page says so and stays put (no email app opens).
+    await pg.route('https://api.web3forms.com/**', (rt) => rt.fulfill({ status: 429, contentType: 'application/json', body: '{"success":false,"message":"Too many requests"}' }));
     await pg.fill('#contact-form [name="name"]', 'Test'); await pg.fill('#contact-form [name="email"]', 'test@example.com'); await pg.fill('#cf-msg', 'Hello');
     const before = pg.url(); await pg.click('#contact-form button[type="submit"]'); await pg.waitForTimeout(500);
-    if (pg.url() !== before || !/switched on/.test(await pg.textContent('#contact-form .status'))) fail('contact form', 'a form awaiting activation did not say so');
+    if (pg.url() !== before || !/didn’t send/.test(await pg.textContent('#contact-form .status'))) fail('contact form', 'a failed send did not say so');
     await pg.evaluate(() => { document.querySelector('#contact-form').reset(); delete document.querySelector('#cf-msg').dataset.auto; });
-    await pg.unroute('https://formsubmit.co/**'); }
+    await pg.unroute('https://api.web3forms.com/**'); }
   // The instant estimate adds up from the rate card and fills the WhatsApp message and the contact form.
   await pg.check('input[value="web-business"]'); await pg.check('input[value="care-pro"]'); await pg.check('input[value="addon-page"]'); await pg.fill('[data-qty-for="addon-page"]', '2');
   const [once, month] = [await pg.textContent('#est-once'), await pg.textContent('#est-month')];
