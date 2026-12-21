@@ -1,5 +1,5 @@
-// Directs the one-page film: turns the scroll position (film events) into what the instrument does, which project
-// slide is showing, and opens project sheets.
+// Directs the one-page film: turns the scroll position (film events) into what the instrument does and when the
+// Work page is laid on its screen, and opens project sheets.
 import type { FilmDetail } from './film';
 import { go, at, scrollToPx, pause, filmOn, T as HANDOVER } from './film';
 
@@ -49,10 +49,6 @@ function send(type: string, detail: unknown) {
   fig.dispatchEvent(new CustomEvent(type, { detail }));
 }
 
-const slides = [...document.querySelectorAll<HTMLElement>('#work .slide')];
-const rail = [...document.querySelectorAll<HTMLAnchorElement>('#work .rail a')];
-const stacks = slides.map((el) => el.querySelector<HTMLElement>('[data-stack]'));
-const PER = Number(document.getElementById('work')?.dataset.per || 1);
 
 // ---- Pages on the screen. Work lives on the instrument's screen: the camera zooms into the
 // screen until its page fills the view, and pulls back out to change page. Each page is drawn by the browser and laid
@@ -148,29 +144,12 @@ function direct({ u: raw, t, past, at: here }: FilmDetail) {
   fig.style.setProperty('--dv', seg(b, E + 0.05, E + 0.75).toFixed(3));
   fig.dataset.at = b > -0.4 ? 'build' : 'hero';
 
-  // Work: each project holds, opens into its own build (its layers part and are labelled with its stack), a light
-  // runs down from the screen to the data, the build closes, and the next project slides in like a film strip.
-  // --d: 0 = showing, 1 = waiting on the right, -1 = gone left. --e: how open the build is. --f: where the light is.
-  const wp = Math.max(0, w) / PER;
-  const f = Math.min(slides.length - 1, hold(wp, 0.72));
-  let cur = 0;
-  slides.forEach((el, i) => {
-    const d = clamp(i - f, -1, 1); el.style.setProperty('--d', d.toFixed(4));
-    if (Math.abs(d) < 0.5) cur = i;
-    const fr = wp - i, open = w < 0 ? 0 : seg(fr, 0.04, 0.24) * (1 - seg(fr, 0.56, 0.72));
-    const grid = el.querySelector<HTMLElement>('.grid'); if (grid) grid.style.visibility = Math.abs(d) >= 0.999 ? 'hidden' : ''; // waiting off screen
-    const stk = stacks[i]; if (stk) { stk.style.visibility = Math.abs(d) >= 0.999 ? 'hidden' : ''; stk.style.setProperty('--e', open.toFixed(4)); stk.style.setProperty('--f', seg(fr, 0.26, 0.5).toFixed(4)); }
-  });
-  slides.forEach((el, i) => el.classList.toggle('cur', i === cur));
-  rail.forEach((r, i) => r.toggleAttribute('aria-current', i === cur));
 }
 let latest: FilmDetail | null = null;
 if (filmOn) addEventListener('film', (e) => { latest = (e as CustomEvent<FilmDetail>).detail; direct(latest); });
 // The 3D arrives after first paint: give it the current state as soon as it is live.
 new MutationObserver(() => { if (fig.dataset.targets && !targets) targets = JSON.parse(fig.dataset.targets); if (fig.dataset.scene === 'live' && latest) { for (const k in last) delete last[k]; direct(latest); } }).observe(fig, { attributes: true, attributeFilter: ['data-scene', 'data-targets'] });
 
-// The rail jumps to a project.
-rail.forEach((r, i) => r.addEventListener('click', (e) => { if (!filmOn) return; e.preventDefault(); e.stopPropagation(); scrollToPx(at('work', i * PER + 0.35 * PER)); }));
 
 // ---- Sheets: project details and the package list grow out of what was clicked.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -202,15 +181,14 @@ document.querySelectorAll<HTMLDialogElement>('dialog.sheet').forEach((d) => {
 });
 function openProject(slug: string, from?: Element | null, push = true) {
   const d = document.querySelector<HTMLDialogElement>(`#sheet-${CSS.escape(slug)}`); if (!d) return;
-  // Bring the project's slide on screen behind the sheet, so closing it lands there.
-  const i = slides.findIndex((s) => s.querySelector(`[data-open="${slug}"]`));
-  if (filmOn && i >= 0) scrollToPx(at('work', i * PER + 0.05), true);
+  // Bring Work on screen behind the sheet, so closing it lands there.
+  if (filmOn && from == null) go('work', true);
   show(d, from);
   if (push) history.pushState(null, '', `#work/${slug}`);
 }
 document.addEventListener('click', (e) => {
   const o = (e.target as Element).closest<HTMLElement>('[data-open]');
-  if (o) { e.preventDefault(); e.stopPropagation(); const slide = o.closest('.slide'); openProject(o.dataset.open!, slide?.querySelector('.shot') || o); return; }
+  if (o) { e.preventDefault(); e.stopPropagation(); openProject(o.dataset.open!, o.querySelector('.mshot') || o); return; }
   const s = (e.target as Element).closest<HTMLElement>('[data-sheet]');
   if (s) show(document.querySelector<HTMLDialogElement>(`#sheet-${s.dataset.sheet}`)!, s);
 }, true);
@@ -224,9 +202,8 @@ let lensDive = false;
 const lensCam = (): Cam => { const t = (targets ?? ROUGH).lens ?? { c: [2.4, 0.42, 0.6], s: 1 }; return { ...K.about(), az: 10, el: 62, look: t.c, size: 0.5, fit: 0.9, sx: 0, sy: 0 }; };
 const startProject = () => go('contact', false, () => document.querySelector<HTMLTextAreaElement>('#cf-msg')?.focus({ preventScroll: true }));
 const openAt = (slug: string) => {
-  // Glide to the project in Work (its own slide, or the "More projects" grid), then its view grows open out of it.
-  const i = Math.max(0, slides.findIndex((s) => s.querySelector(`[data-open="${slug}"]`))), slide = slides[i];
-  scrollToPx(at('work', i * PER + 0.05), false, () => openProject(slug, slide?.querySelector(`.shot[data-open="${slug}"], [data-open="${slug}"] .mshot`) || slide, true));
+  // Glide to Work, then the project's view grows open out of its card.
+  go('work', false, () => openProject(slug, document.querySelector(`#work [data-open="${slug}"] .mshot`), true));
 };
 addEventListener('instrument', (e) => {
   const d = (e as CustomEvent).detail as { type: string; to?: string; slug?: string; i?: number; on?: boolean };

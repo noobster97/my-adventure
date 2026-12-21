@@ -1,74 +1,32 @@
 ---
-// Work: the four strongest projects one by one (PER screens of scrolling each): each holds, opens into its own build
-// (the instrument's parts, labelled with the project's real stack), closes again and slides on. Then one last slide
-// with the other projects as a grid. Any project opens as a full-screen sheet; #work/<slug> links to it.
-// "Open project" grows the screenshot into a full-screen sheet (a <dialog>) with the whole story; #work/<slug> links to it.
+// Work: every project on one screen, the strongest first. It is the page the camera dives into on the instrument's
+// screen (home.ts lays it onto the glass and zooms in). Any project opens as a full-screen sheet with its story and
+// its build drawn as the instrument taken apart; #work/<slug> links to it.
 import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import Stack from './Stack.astro';
-import { LAYERS, sortTools } from '../../data/layers';
-const PER = 0.85; // screens of scrolling per slide
-const FEATURED = 4; // shown one by one; the rest are in the "More projects" grid
+import { sortTools } from '../../data/layers';
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
-const N = projects.length;
-const featured = projects.slice(0, FEATURED), more = projects.slice(FEATURED);
-const SLIDES = featured.length + (more.length ? 1 : 0);
+const N = projects.length, live = projects.filter((p) => p.data.status === 'live').length;
 const pad = (n: number) => String(n).padStart(2, '0');
 const host = (u: string) => new URL(u).hostname.replace('www.', '');
 ---
-<section class="scene solid" id="work" data-len={SLIDES * PER} data-per={PER} data-bg="#f3eee6" data-tone="dark" aria-labelledby="work-h">
+<section class="scene solid" id="work" data-len="0.5" data-bg="#f3eee6" data-tone="dark" aria-labelledby="work-h">
   <div class="frame work">
     <header class="whead">
       <p class="mono kicker">Work</p>
-      <h2 id="work-h" class="visually-hidden">Things I've built</h2>
-      <ol class="rail" aria-label="Jump to a project">
-        {featured.map((p, i) => <li><a href={`#work/${p.id}`} data-jump={i} aria-label={`${i + 1}. ${p.data.title}`}><span></span></a></li>)}
-        {more.length > 0 && <li><a href="#work" data-jump={featured.length} aria-label="More projects"><span></span></a></li>}
-      </ol>
+      <h2 id="work-h">{N} projects, {live} live now.</h2>
+      <p class="sum">Websites, business systems and apps. Open any of them to see how it's built.</p>
     </header>
-    <div class="slides">
-      {featured.map((p, i) => {
-        const d = p.data;
-        return (
-          <article class="slide" data-at={`${i === 0 ? -1 : i * PER},${(i + 1) * PER}`} data-i={i} aria-labelledby={`t-${p.id}`}>
-            <div class="txt">
-              <p class="mono idx"><span>{pad(i + 1)}</span> / {pad(N)} · {d.status === 'live' ? 'Live' : 'Delivered'}</p>
-              <h3 id={`t-${p.id}`}>{d.title}</h3>
-              <p class="kind">{d.kind} · {d.domain}</p>
-              <p class="sum">{d.summary}</p>
-              <p class="acts">
-                <a class="btn" href={`#work/${p.id}`} data-open={p.id}>Open project</a>
-                {d.links.live && <a class="lnk" href={d.links.live} rel="noopener" target="_blank">{host(d.links.live)} ↗</a>}
-              </p>
-            </div>
-            <div class="win"><Stack items={sortTools(d.stack)} plugIds={sortTools(d.stack).plugIds} only flow><a class="shot" href={`#work/${p.id}`} data-open={p.id} tabindex="-1" aria-hidden="true">
-              <span class="bar"><i></i><i></i><i></i><b>{d.links.live ? host(d.links.live) : d.domain}</b></span>
-              {d.media[0]
-                ? <Image src={d.media[0].src} alt="" widths={[640, 1100, 1500]} sizes="(max-width: 900px) 92vw, 56vw" loading={i < 2 ? 'eager' : 'lazy'} />
-                : <span class="blank"><span class="mono">{d.domain}</span><span class="big">{d.title}</span></span>}
-            </a></Stack></div>
-          </article>
-        );
-      })}
-      {more.length > 0 && (
-        <article class="slide more" data-at={`${featured.length * PER},${(featured.length + 1) * PER}`} data-i={featured.length} aria-labelledby="more-h">
-          <div class="txt">
-            <p class="mono idx"><span>{pad(featured.length + 1)}</span> – {pad(N)}</p>
-            <h3 id="more-h">More projects</h3>
-            <p class="sum">{more.length} more systems: bookings, attendance and an investment app. Open any of them.</p>
-          </div>
-          <div class="grid">
-            {more.map((p) => (
-              <a class="mini" href={`#work/${p.id}`} data-open={p.id}>
-                <span class="mshot">{p.data.media[0] ? <Image src={p.data.media[0].src} alt="" widths={[480, 800]} sizes="(max-width: 900px) 44vw, 24vw" loading="lazy" /> : <span class="mono">{p.data.domain}</span>}</span>
-                <span class="mt">{p.data.title}</span>
-                <span class="mk">{p.data.kind} · {p.data.status === 'live' ? 'Live' : 'Delivered'}</span>
-              </a>
-            ))}
-          </div>
-        </article>
-      )}
-    </div>
+    <ul class="grid">
+      {projects.map((p, i) => (
+        <li><a class="mini" href={`#work/${p.id}`} data-open={p.id}>
+          <span class="mshot">{p.data.media[0] ? <Image src={p.data.media[0].src} alt="" widths={[480, 800]} sizes="(max-width: 900px) 44vw, 24vw" loading={i < 4 ? 'eager' : 'lazy'} /> : <span class="mono">{p.data.domain}</span>}</span>
+          <span class="mt">{p.data.title}</span>
+          <span class="mk">{p.data.kind} · {p.data.status === 'live' ? 'Live' : 'Delivered'}</span>
+        </a></li>
+      ))}
+    </ul>
   </div>
 </section>
 
@@ -93,10 +51,9 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
         </div></div>
         <section class="wrap built" aria-label="How it is built">
           <p class="mono soft">How it's built</p>
-          <ol>
-            {LAYERS.filter((l) => sortTools(d.stack)[l.id].length).map((l) => <li><span class="mono">{l.name}</span>{sortTools(d.stack)[l.id].join(' · ')}</li>)}
-            {sortTools(d.stack).plugs.length > 0 && <li><span class="mono">Integrations</span>{sortTools(d.stack).plugs.join(' · ')}</li>}
-          </ol>
+          <div class="pic"><Stack items={sortTools(d.stack)} plugIds={sortTools(d.stack).plugIds} only flow>
+            <span class="shot">{d.media[0] ? <Image src={d.media[0].src} alt="" widths={[640, 1100]} sizes="(max-width: 900px) 60vw, 600px" loading="lazy" /> : <span class="blank"><span class="mono">{d.domain}</span></span>}</span>
+          </Stack></div>
         </section>
         {d.media.length > 0 && (
           <div class="wrap shots">
@@ -121,65 +78,30 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
 })}
 
 <style>
-  .work { height: 100%; display: grid; grid-template-rows: auto 1fr; padding: calc(var(--hh) + 16px) var(--pad) clamp(20px, 4vh, 48px); max-width: 1440px; margin: 0 auto; }
-  .whead { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .work { height: 100%; display: grid; grid-template-rows: auto 1fr; gap: clamp(16px, 3vh, 32px); align-content: safe center; padding: calc(var(--hh) + 16px) var(--pad) clamp(20px, 4vh, 48px); max-width: 1440px; margin: 0 auto; }
+  :global(html.film) .work { align-content: safe center; grid-template-rows: auto auto; }
+  .whead { display: grid; gap: 10px; }
   .kicker { color: #f0ab90; }
-  .rail { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; }
-  .rail a { display: grid; place-items: center; width: 24px; height: 32px; }
-  .rail span { display: block; width: 18px; height: 3px; border-radius: 2px; background: rgba(238, 242, 246, 0.25); transition: background 0.3s, width 0.3s; }
-  .rail a[aria-current] span { background: #f0ab90; width: 24px; }
-  .slides { position: relative; }
-  .slide { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
-  /* Film strip: screenshots slide sideways inside a fixed window; the words wipe up and out (--d from home.ts). */
-  :global(html.film) .slide { pointer-events: none; }
-  :global(html.film) .slide.cur { pointer-events: auto; }
-  :global(html.film) .slide .txt {
-    clip-path: inset(calc(max(0, var(--d, 0)) * 100%) -20px calc(max(0, -1 * var(--d, 0)) * 100%) -20px);
-    transform: translate3d(0, calc(var(--d, 0) * 80px), 0);
-  }
-  /* The column is a window: the build slides through it sideways, and may open up and down beyond it. */
-  :global(html.film) .slide .win { clip-path: inset(-60% 0 -60% 0); }
-  :global(html.film) .slide .win :global(.stk) { transform: translate3d(calc(var(--d, 0) * 104%), 0, 0); }
-  :global(html.film) .slide .shot :global(img) { transform: translate3d(calc(var(--d, 0) * -18%), 0, 0) scale(1.08); }
-  .win { display: block; }
-  :global(html:not(.film)) .win :global(.stk) { --e: 1; margin: 40px 0; }
-  .txt { display: grid; gap: 14px; align-content: center; }
-  .idx { color: #b9c3ce; } .idx span { color: #f0ab90; }
-  .slide h3 { font-size: clamp(40px, 5.6vw, 88px); line-height: 0.95; letter-spacing: -0.05em; font-weight: 300; }
-  .kind { color: #f0ab90; font-size: 15px; }
-  .sum { font-size: clamp(16px, 1.3vw, 19px); color: #d6dde5; max-width: 40ch; }
-  .acts { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; margin-top: 6px; }
-  .lnk { color: #eef2f6; font-size: 15px; text-decoration: none; border-bottom: 1px solid currentColor; }
-  .lnk:hover { color: #f0ab90; }
-  .shot { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; border-radius: 14px; overflow: hidden; background: #2a333e; text-decoration: none; cursor: zoom-in; }
-  .shot .bar { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; background: #323d4a; color: #b9c3ce; font: 500 11px var(--mono); }
-  .shot .bar i { width: 9px; height: 9px; border-radius: 50%; background: rgba(238, 242, 246, 0.25); }
-  .shot .bar b { margin-left: 10px; font-weight: 500; }
-  .shot :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  .blank { display: grid; place-content: center; gap: 10px; text-align: center; color: #eef2f6; background: radial-gradient(circle at 30% 20%, #3b4757, #26303b 60%); }
-  .blank .big { font-size: clamp(28px, 3vw, 44px); font-weight: 300; letter-spacing: -0.03em; } .blank .mono { color: #f0ab90; }
-  /* More projects: a grid of the rest, each opening its sheet. */
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .whead h2 { font-size: clamp(36px, min(5vw, 7vh), 72px); letter-spacing: -0.05em; line-height: 0.95; font-weight: 300; }
+  .sum { font-size: clamp(15px, 1.2vw, 18px); color: #d6dde5; }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); }
   .mini { display: grid; gap: 6px; text-decoration: none; color: #eef2f6; }
   .mshot { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #2a333e; color: #f0ab90; }
   .mshot :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform 0.4s ease; }
   .mini:hover .mshot :global(img) { transform: scale(1.04); }
   .mt { font-size: 17px; letter-spacing: -0.01em; } .mk { font-size: 13px; color: #b9c3ce; }
   .mini:hover .mt { color: #f0ab90; }
-  :global(html.film) .slide.more .grid { transform: translate3d(calc(var(--d, 0) * 100vw), 0, 0); }
-  @media (max-width: 900px) {
-    .slide.more .grid { order: -1; } .mk { display: none; } .mt { font-size: 14px; }
-    .slide { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; gap: 18px; }
-    .slide .win { order: -1; }
-    .slide h3 { font-size: clamp(34px, 10vw, 48px); }
-    .sum { font-size: 15px; }
-    .rail a { width: 14px; } .rail span { width: 10px; } .rail a[aria-current] span { width: 14px; }
-  }
-  @media (max-height: 700px) and (max-width: 900px) { .sum { display: none; } .slide { gap: 12px; } .win { max-width: 92%; justify-self: center; width: 100%; } .slide h3 { font-size: 32px; } }
-  /* Without the film (no JavaScript or reduced motion): an ordinary list of projects. */
-  :global(html:not(.film)) .slides { display: grid; gap: 72px; padding: 32px 0; }
-  :global(html:not(.film)) .slide { position: static; }
-  :global(html:not(.film)) .rail { display: none; }
+  /* Not too wide on big screens: the grid keeps the page within one screen's height. */
+  @media (min-aspect-ratio: 11/10) { .grid { max-width: calc(((100vh - 300px) / 2 - 50px) * 1.6 * 4 + 72px); } }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mk { display: none; } .mt { font-size: 14px; } .sum { display: none; } }
+  @media (max-width: 900px) and (max-height: 700px) { .whead h2 { font-size: 30px; } .grid { gap: 10px; } }
+
+  /* The build of a project in its sheet: the instrument taken apart, labelled with the project's stack. */
+  .pic { margin-top: 12px; background: #1c232b; color: #eef2f6; border-radius: 16px; padding: clamp(20px, 4vw, 56px); }
+  .pic :global(.stk) { --e: 1; --f: 0.5; max-width: 720px; margin: 0 auto; }
+  .shot { display: block; height: 100%; border-radius: 8px; overflow: hidden; background: #2a333e; }
+  .shot :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .blank { display: grid; place-content: center; height: 100%; color: #f0ab90; }
 
   /* Project sheet */
   .sheet { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
@@ -194,9 +116,6 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
   .shots :global(img) { width: 100%; border-radius: 12px; box-shadow: 0 1px 0 var(--line), 0 30px 50px -36px rgba(38, 48, 59, 0.55); }
   .shots figcaption { margin-top: 10px; font-size: 10.5px; }
   .built { margin-top: 40px; }
-  .built ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-  .built li { display: grid; gap: 4px; padding: 14px 16px; border-radius: 12px; background: #fbf8f3; font-size: 15px; }
-  .built li .mono { color: var(--accent); font-size: 10.5px; }
   .story { display: grid; gap: 32px; margin-top: 56px; max-width: 760px; }
   .story p + p { margin-top: 10px; }
   .sh-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 24px; margin-top: 72px; padding-top: 28px; border-top: 1px solid var(--line-strong); }

@@ -15,7 +15,7 @@ type Step = { el: HTMLElement; a: number; b: number };
 type Scene = { pan?: number; el: HTMLElement; id: string; frame: HTMLElement; min: number; len: number; start: number; anchor: number; steps: Step[]; dark: boolean; bg: number[] };
 export type FilmDetail = { t: number; vh: number; u: Record<string, number>; past: number; at: string };
 
-export const T = 0.7; // screens of scrolling for one scene to hand over to the next
+export const T = 0.55; // screens of scrolling for one scene to hand over to the next
 const q = new URLSearchParams(location.search).get('film');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const filmOn = q !== 'off' && (!reduce || q === 'on');

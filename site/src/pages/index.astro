@@ -20,7 +20,7 @@ const path = await getCollection('experience');
 const steps = path.map((r) => ({ ...r.data, id: r.id }));
 const since = path[0]?.data.from;
 // How I build keeps its moves but plays over fewer screens: SB screens per step (home.ts reads it).
-const SB = 0.35;
+const SB = 0.3;
 const f = (x: number) => +x.toFixed(3);
 ---
 <Base film title="" description={site.description}>
