@@ -20,11 +20,11 @@ export const CELLS: Record<string, Cell> = {
   data: { x: 1.2, z: -0.6, w: 1.0, d: 1.0, id: '03', name: 'Levels', href: '#build' },
   intel: { x: 2.4, z: -0.6, w: 1.0, d: 1.0, id: '04', name: 'Dial', href: '#build' },
   idea: { x: 0, z: 0.6, w: 1.0, d: 1.0, id: '00', name: 'Idea in' },
-  exp: { x: 1.2, z: 0.6, w: 1.0, d: 1.0, id: '05', name: 'Faders', href: 'lab/payment/' },
+  exp: { x: 1.2, z: 0.6, w: 1.0, d: 1.0, id: '05', name: 'Faders', href: '#build' },
   next: { x: 2.4, z: 0.6, w: 1.0, d: 1.0, id: '06', name: 'Lens', href: '#build' },
 };
 export const KEYS = [
-  { label: 'BUILD', name: 'How I build', href: '#build' }, { label: 'WORK', name: 'Work', href: '#work' }, { label: 'LAB', name: 'Lab', href: 'lab/payment/' },
+  { label: 'BUILD', name: 'How I build', href: '#build' }, { label: 'WORK', name: 'Work', href: '#work' }, { label: 'HOME', name: 'Home', href: '#top' },
   { label: 'SERV', name: 'Services', href: '#services' }, { label: 'ABOUT', name: 'About', href: '#about' }, { label: 'CONT', name: 'Contact', href: '#contact' },
 ];
 

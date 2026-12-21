@@ -23,7 +23,7 @@
   name: Experiments
   control: Faders
   summary: Prototypes and side projects. Where new ideas get tried before they are trusted.
-  tools: [Prototypes, The lab]
+  tools: [Prototypes]
 - id: "06"
   name: Next
   control: Lens

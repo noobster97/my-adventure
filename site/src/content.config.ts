@@ -59,16 +59,5 @@ const experience = defineCollection({
   }),
 });
 
-const lab = defineCollection({
-  loader: file('./src/content/lab.yaml'),
-  schema: z.object({
-    order: z.number(),
-    title: z.string(),
-    kind: z.enum(['simulation', 'replay', 'live in your browser']),
-    status: z.enum(['building', 'planned', 'ready']),
-    summary: z.string(),
-    parts: z.array(partId),
-  }),
-});
 
-export const collections = { projects, parts, experience, lab };
+export const collections = { projects, parts, experience };

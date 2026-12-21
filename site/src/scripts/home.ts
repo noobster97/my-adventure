@@ -147,7 +147,7 @@ function direct({ u, t }: FilmDetail) {
   send('camera', cam);
   // The key of the section you are in stays lit; the level bars show how far through the site you are; the ball
   // pulses on the opening screen.
-  const KEY: Record<string, number> = { build: 0, work: 1, services: 3, about: 4, contact: 5 };
+  const KEY: Record<string, number> = { build: 0, work: 1, top: 2, services: 3, about: 4, contact: 5 };
   const here = c > -0.5 ? 'contact' : a > -0.5 ? 'about' : sv > -0.5 ? 'services' : w > -0.5 ? 'work' : b > -0.5 ? 'build' : 'top';
   send('key-on', KEY[here] ?? -1);
   send('progress', +clamp(t / (window as any).__filmTotal || 0).toFixed(3));
@@ -274,8 +274,7 @@ const openAt = (slug: string, i: number) => {
 addEventListener('instrument', (e) => {
   const d = (e as CustomEvent).detail as { type: string; to?: string; slug?: string; i?: number; on?: boolean };
   if (d.type === 'go' && d.to) {
-    if (d.to.startsWith('#') || !d.to.includes('/')) go(d.to.replace('#', ''));
-    else setTimeout(() => (location.href = d.to!), 250); // the lab is its own page
+    go(d.to.replace(/^.*#/, ''));
   } else if (d.type === 'idea') setTimeout(startProject, 900); // after the ball sinks and the board lights up
   else if (d.type === 'project' && d.slug != null) openAt(d.slug, d.i ?? 0);
   else if (d.type === 'ports') scrollToPx(at('build', 4.4));
