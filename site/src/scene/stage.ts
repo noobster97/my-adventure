@@ -144,8 +144,10 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
       const n = new THREE.Vector3(0, 0, 1).transformDirection(I.screen.matrixWorld), up = new THREE.Vector3(0, 1, 0).transformDirection(I.screen.matrixWorld);
       const d0 = SCREEN_W / (camNow.zf0 * 2 * tan * aspect), d1 = (2 * pageHalf()[0]) / (2 * tan * aspect);
       const p2 = c.clone().addScaledVector(n, d0 * Math.pow(d1 / d0, clamp01(camNow.zf)));
-      const q2 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p2, c, up));
-      camera.position.lerp(p2, lock); camera.quaternion.slerp(q2, lock);
+      // Blend position, aim point and up together, so the camera always looks at a point on its way from the
+      // instrument's centre to the screen: the instrument never drifts out of frame mid-move.
+      if (lock >= 0.999) { camera.position.copy(p2); camera.up.copy(up); camera.lookAt(c); }
+      else { camera.position.lerp(p2, lock); camera.up.lerp(up, lock).normalize(); camera.lookAt(L.clone().lerp(c, lock)); }
     }
     camera.aspect = aspect; camera.setViewOffset(w, h, -camNow.sx * (1 - lock) * w, -camNow.sy * (1 - lock) * h, w, h); camera.updateProjectionMatrix();
     return moving;
@@ -247,7 +249,9 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
       ui: t(box([I.parts.screen, I.parts.keys])), backend: t(box([I.layers.board.children[0]])), data: t(box([I.layers.storage])),
       plugs: t(box([I.parts.integ.children[0]])), hosting: t(box([I.layers.base.children[0]])),
     });
-    explode.now = save; applyExplode();
+    explode.now = save; applyExplode(); I.root.updateMatrixWorld(true);
+    // The "Idea in" ball is visited with the instrument closed (Contact).
+    const tg = JSON.parse(figure.dataset.targets); tg.idea = t(box([I.parts.idea.children[0]])); figure.dataset.targets = JSON.stringify(tg);
   }
 
   // Interaction targets.
@@ -305,6 +309,9 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   }
 
   figure.addEventListener('idea', () => runIdea());
+  // Contact: the "Idea in" ball pressed down by the scroll (0..1).
+  const press = { now: 0, goal: 0 };
+  figure.addEventListener('press', (e) => { press.goal = Number((e as CustomEvent).detail) || 0; invalidate(); });
   figure.addEventListener('sound', (e) => setSound(!!(e as CustomEvent).detail));
 
   // Screen content from the page (Lab steps, Path years).
@@ -416,6 +423,10 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     applyInstall();
     if (stepPulse(now)) moving = true;
     if (stepAlive(now)) moving = true;
+    if (ideaT < 0) {
+      press.now += (press.goal - press.now) * 0.2; if (Math.abs(press.goal - press.now) > 0.002) moving = true; else press.now = press.goal;
+      I.ball.position.y = I.ball.userData.rest - 0.11 * press.now;
+    }
     if (ideaT >= 0) {
       const k = Math.min(1, (now - ideaT) / 700), e = k * k * (3 - 2 * k);
       I.ball.position.y = I.ball.userData.rest - 0.11 * e; I.dial.rotation.y = -e * 1.2;

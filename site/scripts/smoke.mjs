@@ -82,11 +82,12 @@ console.log('\none page');
   const msg = await pg.getAttribute('#est-send', 'data-wa');
   if (!msg?.includes('Business Website') || !msg.includes('Today: RM 2,100')) fail('estimate', 'WhatsApp message missing the estimate');
   if (!(await pg.inputValue('#cf-msg')).includes('Business Website')) fail('estimate', 'contact form did not pick up the estimate');
-  // The picture beside the estimate lights the layers that were picked and plugs in the payments cable.
-  const lit = await pg.evaluate(() => { const s = document.querySelector('#services [data-stack]'); const li = (l) => s.querySelector(`.labels li[data-layer="${l}"]`); return { ui: !li('ui').classList.contains('off') && li('ui').textContent.includes('Business website'), backend: li('backend').classList.contains('off'), pay: s.querySelector('[data-plug="pay"]').classList.contains('on') }; });
-  if (!lit.ui || !lit.backend || lit.pay) fail('estimate picture', JSON.stringify(lit));
-  await pg.check('input[value="addon-payment"]');
-  if (!(await pg.evaluate(() => document.querySelector('#services [data-plug="pay"]').classList.contains('on')))) fail('estimate picture', 'online payment did not plug in the payments cable');
+  // The estimate says what would be built, part by part, and tells the instrument which parts to light and which
+  // cables to plug in ('estimate' event).
+  const built = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('#est-build li')].map((li) => [li.dataset.part, li.classList.contains('off') ? '' : li.querySelector('[data-what]').textContent])));
+  if (!built.ui?.includes('Business website') || built.backend || !built.hosting?.includes('Updates')) fail('estimate parts', JSON.stringify(built));
+  const lit = await pg.evaluate(() => new Promise((ok) => { addEventListener('estimate', (e) => ok(e.detail), { once: true }); const i = document.querySelector('input[value="addon-payment"]'); i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true })); }));
+  if (!lit.groups.includes('plugs') || lit.plugs.pay !== 1 || !lit.groups.includes('ui')) fail('estimate parts', `instrument told ${JSON.stringify(lit)}`);
   await ctx.close(); }
 // The film: menu links glide to scenes, keyboard focus brings its scene on screen, projects open as sheets.
 { const { ctx, pg, errors } = await page({ reducedMotion: 'no-preference' });
@@ -139,7 +140,7 @@ const sceneState = async (query, opts = {}) => {
   await r.pg.evaluate(() => scrollTo(0, window.__film.at('work', 1.5))); await r.pg.waitForTimeout(4000);
   if ((await r.pg.evaluate(() => [document.getElementById('work').style.transform, document.getElementById('work').style.opacity].join())) !== 'none,1') fail('scene', 'Work page does not fill the view');
   await r.pg.evaluate(() => scrollTo(0, window.__film.at('about', 1))); await r.pg.waitForTimeout(3000);
-  if ((await r.pg.evaluate(() => [document.getElementById('work').style.opacity, document.getElementById('services').style.opacity].join())) !== '0,0') fail('scene', 'pages still showing on About');
+  if ((await r.pg.evaluate(() => document.getElementById('work').style.opacity)) !== '0') fail('scene', 'Work page still showing on About');
   if (r.errors.length) fail('scene', `console after scrolling: ${r.errors.join(' | ')}`);
   await r.ctx.close(); }
 for (const [label, q, opts] of [['scene=off', '?scene=off', {}], ['reduced motion', '', { reducedMotion: 'reduce' }]]) {

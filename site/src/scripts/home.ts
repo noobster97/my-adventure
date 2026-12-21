@@ -30,8 +30,14 @@ const mix = (a: Cam, b: Cam, k: number): Cam => {
 // Where each part sits comes from the 3D itself (data-targets); before it is live, rough positions stand in.
 const STEP_IDS = ['ui', 'backend', 'data', 'plugs', 'hosting'];
 const NL = STEP_IDS.length, E = 1 + NL; // build scene: intro 0..1, steps 1..E, then onto the screen
-const ROUGH: Record<string, { c: number[]; s: number }> = { ui: { c: [-1.6, 2.5, -0.3], s: 2.3 }, backend: { c: [0, 1.4, 0], s: 5.9 }, data: { c: [2.4, 1.5, 0.6], s: 1 }, plugs: { c: [0.1, 2.5, -0.6], s: 1 }, hosting: { c: [0, 0.15, 0], s: 6.2 } };
+const ROUGH: Record<string, { c: number[]; s: number }> = { idea: { c: [0.1, 0.42, 0.6], s: 1 }, ui: { c: [-1.6, 2.5, -0.3], s: 2.3 }, backend: { c: [0, 1.4, 0], s: 5.9 }, data: { c: [2.4, 1.5, 0.6], s: 1 }, plugs: { c: [0.1, 2.5, -0.6], s: 1 }, hosting: { c: [0, 0.15, 0], s: 6.2 } };
 let targets: Record<string, { c: number[]; s: number }> | null = null;
+// Services: the instrument opened up beside the prices. Contact: close on the "Idea in" ball.
+const servicesCam = (): Cam => (wide() ? { ...K.build(), az: 22, el: 30, look: [0, 1.5, 0], size: 7.2, fit: 0.42, sx: 0.25, sy: -0.07 } : { ...K.build(), az: 22, el: 32, look: [0, 1.5, 0], size: 7.2, fit: 0.8, sx: 0, sy: -0.25 });
+const contactCam = (): Cam => { const t = (targets ?? ROUGH).idea ?? ROUGH.idea; return { ...K.about(), az: 18, el: 46, look: t.c, size: 3.4, fit: wide() ? 0.4 : 0.7, sx: wide() ? 0.25 : 0, sy: wide() ? 0 : -0.26 }; };
+// What the estimate has picked (ServicesScene sends it): which parts light up and which cables plug in.
+let est: { groups: string[]; plugs: Record<string, number> } = { groups: [], plugs: {} };
+addEventListener('estimate', (e) => { est = (e as CustomEvent).detail; if (latest) direct(latest); });
 const layerCam = (id: string): Cam => {
   const t = (targets ?? ROUGH)[id] ?? ROUGH[id];
   const size = id === 'hosting' ? 7 : id === 'backend' ? 6.4 : id === 'data' ? 3.6 : Math.max(2.8, t.s * 1.6);
@@ -60,9 +66,9 @@ const PER = Number(document.getElementById('work')?.dataset.per || 1);
 // exactly onto the screen with a CSS matrix3d (the corners come from the 3D view every frame), so the page and the
 // screen are one surface: nothing fades and nothing is laid over anything.
 type Page = { z: number; s: number; on: boolean };
-const PAGES = ['work', 'services', 'contact'] as const;
+const PAGES = ['work'] as const; // only Work lives on the screen: projects are apps and sites, opened there
 const pageEl = Object.fromEntries(PAGES.map((id) => [id, document.getElementById(id)!])) as Record<string, HTMLElement>;
-const state: Record<string, Page> = { work: { z: 0, s: 1, on: false }, services: { z: 0, s: 1, on: false }, contact: { z: 0, s: 1, on: false } };
+const state: Record<string, Page> = { work: { z: 0, s: 1, on: false } };
 let quad: number[][] | null = null, quadZ = -1;
 // With no live 3D (still images), the page grows from the middle of the view instead.
 const pageFrac = () => { const asp = innerWidth / innerHeight; const hh = 0.4, hw = Math.min(hh * asp, 0.99); return (2 * hw) / 2.04; }; // page width / screen width
@@ -103,7 +109,7 @@ function placePages() {
 fig.addEventListener('quad', (e) => { quad = (e as CustomEvent).detail; placePages(); });
 
 function direct({ u }: FilmDetail) {
-  const b = u.build, w = u.work, sv = u.services, a = u.about, c = u.contact;
+  const b = u.build, w = u.work, sv = u.services, a = u.about, c = u.contact, press = seg(c, -0.35, -0.05);
   for (const id of PAGES) state[id] = { z: 0, s: 1, on: false };
   // Instrument: comes apart through "how I build", goes back together, then the camera settles square above the screen.
   const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - (E - 0.3)) / 0.45));
@@ -120,46 +126,53 @@ function direct({ u }: FilmDetail) {
     // Work slides onto the screen like a phone changing page, then the camera zooms in until it is the view.
     if (b > E + 0.6) { const z = seg(w, -1, 0); state.work = { z, s: 1 - seg(b, E + 0.6, E + 0.95), on: true }; if (w > -1) cam = onScreen(K.build(), z); }
   } else if (a < -1) {
-    // Work → Services: out to the screen, swipe to the next page, back in.
-    const z1 = 1 - seg(sv, -1, -0.62), sw = seg(sv, -0.62, -0.38), z2 = seg(sv, -0.38, 0);
-    state.work = { z: z1, s: -sw, on: true };
-    state.services = { z: sv < -0.38 ? z1 : z2, s: 1 - sw, on: true };
-    cam = onScreen(K.build(), sv < -0.38 ? z1 : z2);
+    // Work → Services: the camera pulls out of the screen, the page slides off the glass, and the camera swings back
+    // to the whole instrument, which opens up beside the prices.
+    const z1 = 1 - seg(sv, -1, -0.62), sw = seg(sv, -0.62, -0.45);
+    state.work = { z: z1, s: -sw, on: sv < -0.45 };
+    // Out of the screen, then straight up until the whole instrument is small in view, then round to the side view:
+    // the instrument stays in frame the whole way.
+    const high = { ...onScreen(servicesCam(), 0), zf0: 0.16 };
+    cam = sv < -0.45 ? onScreen(servicesCam(), z1) : sv < -0.25 ? mix(onScreen(servicesCam(), 0), high, seg(sv, -0.45, -0.25)) : mix(high, servicesCam(), seg(sv, -0.25, 0.05));
   } else if (c < -1) {
-    // Services → About: out to the screen, the page swipes away to the year on the screen, the camera swings round.
-    const z1 = 1 - seg(a, -1, -0.66), sw = seg(a, -0.66, -0.42);
-    state.services = { z: z1, s: -sw, on: true };
-    cam = a < -0.42 ? onScreen(K.about(), z1) : mix(onScreen(K.about(), 0), K.about(), seg(a, -0.42, 0));
-    if (a > -0.42) state.services.on = false;
-    // About → Contact begins: handled below once c > -1.
+    // Services → About: the words wipe away and the camera swings round as the instrument closes.
+    cam = mix(servicesCam(), K.about(), seg(a, -0.9, -0.1));
   } else {
-    // About → Contact: the camera returns to the screen, Contact swipes on, and the camera zooms in.
-    cam = mix(K.about(), onScreen(K.about(), 0), seg(c, -0.95, -0.5));
-    const sw = seg(c, -0.5, -0.28), z = seg(c, -0.28, 0);
-    state.contact = { z, s: 1 - sw, on: c > -0.5 };
-    if (c > -0.28) cam = onScreen(K.about(), z);
+    // About → Contact: the camera goes to the "Idea in" ball and presses it.
+    cam = mix(K.about(), contactCam(), seg(c, -0.9, -0.15));
   }
   send('camera', cam);
   document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, E - 0.4, E))).toFixed(3));
-  send('explode', a > -1 ? 0 : explode);
+  const open = sv < -1 ? explode : a < -1 ? seg(sv, -0.2, 0.08) : 1 - seg(a, -0.85, -0.2);
+  send('explode', c > -1 ? 0 : open);
   send('part', '');
-  // About: the case is always there; the rest lights up as each job added it. How I build: the part being explained.
+  // How I build: the part being explained. Services: what the estimate has picked (nothing picked: all of it).
+  // About: the case is always there; the rest lights up as each job added it.
   const year = steps[clamp(Math.floor(a + 0.15), 0, steps.length - 1)];
-  send('layer', a > -1 ? (c < -0.5 ? ['hosting', ...year.installed] : '') : layer);
-  // Cables plug into the jacks on the Integrations step (and on About once a job added integrations).
-  const plugIn = a > -1 ? (c < -0.5 && year.installed.includes('plugs') ? seg(a, -0.4, 0) : 0) : seg(b, NL - 1.15, NL - 0.65) * (1 - seg(b, E - 0.35, E - 0.05));
-  send('plugs', { pay: +plugIn.toFixed(3), ai: a > -1 ? 0 : +plugIn.toFixed(3), alert: a > -1 ? 0 : +plugIn.toFixed(3) });
+  const inServices = sv > -0.45 && a < -0.6;
+  const lit = sv < -1 ? layer : inServices ? (est.groups.length ? est.groups : '') : a > -1 && c < -0.5 ? ['hosting', ...year.installed] : '';
+  send('layer', lit);
+  // Cables plug into the jacks on the Integrations step, for what the estimate picked, and on About once a job added them.
+  const tour = sv < -1 ? seg(b, NL - 1.15, NL - 0.65) * (1 - seg(b, E - 0.35, E - 0.05)) : 0;
+  const about = a > -1 && c < -0.5 && year.installed.includes('plugs') ? seg(a, -0.4, 0) : 0;
+  const plug = (id: string) => +Math.max(tour, inServices ? est.plugs[id] ?? 0 : 0, id === 'pay' ? about : 0).toFixed(3);
+  send('plugs', { pay: plug('pay'), ai: plug('ai'), alert: plug('alert') });
+  // Contact: the ball presses down as the camera arrives.
+  send('press', +press.toFixed(3));
+  // Words beside the instrument wipe in as the camera arrives and away as it leaves.
+  document.getElementById('services')!.style.setProperty('--sw', (seg(sv, -0.06, 0.12) * (1 - seg(a, -1, -0.7))).toFixed(3));
+  document.getElementById('contact')!.style.setProperty('--sw', seg(c, -0.25, 0.05).toFixed(3));
   placePages();
   // Words on About wipe in as the camera arrives and out as it leaves.
   document.getElementById('about')!.style.setProperty('--aw', (seg(a, -0.3, 0.05) * (1 - seg(c, -1, -0.78))).toFixed(3));
   // Screen: the idle waveform, the year on About.
   // The year shows on the glass only once no page is on it (no half-hidden text beside a page).
-  if (a > -0.42 && c < -0.28) {
+  if (a > -0.42 && c < -0.35) {
     const i = clamp(Math.floor(a + 0.15), 0, steps.length - 1), s = steps[i];
     send('screen', { year: s.from, role: s.role, org: s.org, note: s.addNames.length ? `+ ${s.addNames.join(', ')}` : '' });
   } else {
     const onGlass = PAGES.some((id) => state[id].on && Math.abs(state[id].s) < 1);
-    send('screen', onGlass ? { head: '', lines: [] } : { scope: true });
+    send('screen', onGlass ? { head: '', lines: [] } : press > 0.5 ? { head: 'IDEA IN', lines: ['+ received', '', '~ I reply within a day'] } : { scope: true });
   }
   // Stills (before the 3D is live, or instead of it).
   fig.style.setProperty('--ex', explode.toFixed(3));

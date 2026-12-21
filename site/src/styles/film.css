@@ -6,11 +6,11 @@ html.lenis, html.lenis body { height: auto; }
 
 /* ---- Ordinary page (no film) ---- */
 main.film .scene { position: relative; }
-main.film .frame { padding-top: calc(var(--hh) + 32px); padding-bottom: 48px; }
+html:not(.film) main.film .frame { padding-top: calc(var(--hh) + 32px); padding-bottom: 48px; }
 html:not(.film) .stage3d { display: none; }
 html:not(.film) .scene[data-tone='dark'] { background: #1c232b; color: #eef2f6; }
 html:not(.film) #services { background: #f6d9cb; }
-html:not(.film) #contact { background: #26303b; }
+html:not(.film) #contact { background: #dde6ee; }
 html:not(.film) .card .soft { color: var(--soft); }
 html:not(.film) .cue, html:not(.film) .card.dive { display: none; }
 html:not(.film) .build, html:not(.film) .about .years { display: grid; gap: 40px; }
@@ -36,7 +36,7 @@ html.film main.film .scene.solid > .frame { transform: translate3d(var(--sx, 0px
 html.film #build::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: var(--veil, 0); background: linear-gradient(90deg, #f3eee6 0%, #f3eee6 30%, rgba(243, 238, 230, 0.85) 42%, rgba(243, 238, 230, 0) 60%); }
 @media (max-aspect-ratio: 11/10) { html.film #build::before { background: linear-gradient(0deg, #f3eee6 0%, #f3eee6 34%, rgba(243, 238, 230, 0.85) 46%, rgba(243, 238, 230, 0) 62%); } }
 
-html.film #work { --scene-bg: #1c232b; } html.film #services { --scene-bg: #f6d9cb; } html.film #contact { --scene-bg: #26303b; }
+html.film #work { --scene-bg: #1c232b; }
 html.film .frame { position: relative; height: 100%; }
 html.film .scene.cur .frame > * { pointer-events: auto; }
 html.film .scene .frame { will-change: transform; }
@@ -160,3 +160,12 @@ html.film .yr[data-at] {
 }
 /* About leaves as one piece: the year cards wipe away together with the heading. */
 html.film #about .years { clip-path: inset(-20px calc((1 - var(--aw, 0)) * 100%) -20px -20px); }
+
+/* Services and Contact sit beside the 3D instrument. Their words wipe in and out with the camera (--sw from home.ts),
+   and anything taller than the screen scrolls inside the area below the header (on phones, below the instrument). */
+html.film #services .frame > *, html.film #contact .frame > * { clip-path: inset(-40px calc((1 - var(--sw, 0)) * 100%) -40px -40px); }
+html.film #services, html.film #contact { clip-path: inset(var(--hh) 0 0 0); }
+@media (max-aspect-ratio: 11/10) { html.film #services, html.film #contact { clip-path: inset(38vh 0 0 0); } }
+/* Contact: the camera is close on the "Idea in" ball; a soft wash keeps the words readable over the instrument. */
+html.film #contact::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: var(--sw, 0); background: linear-gradient(90deg, #dde6ee 0%, #dde6ee 34%, rgba(221, 230, 238, 0.85) 44%, rgba(221, 230, 238, 0) 60%); }
+@media (max-aspect-ratio: 11/10) { html.film #contact::before { background: linear-gradient(0deg, #dde6ee 0%, #dde6ee 58%, rgba(221, 230, 238, 0) 68%); } }
