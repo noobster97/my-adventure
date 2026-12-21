@@ -158,3 +158,5 @@ html.film .yr[data-at] {
   .yr .year { font-size: 34px; }
   .yr h3 { font-size: 19px; }
 }
+/* About leaves as one piece: the year cards wipe away together with the heading. */
+html.film #about .years { clip-path: inset(-20px calc((1 - var(--aw, 0)) * 100%) -20px -20px); }

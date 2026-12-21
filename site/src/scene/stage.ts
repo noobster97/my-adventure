@@ -90,21 +90,29 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   // Film mode (the one-page home): the canvas fills the screen and the page steers the camera with 'camera' events.
   // az/el: degrees around the look point; size: world units that should fill `fit` of the screen width;
   // sx/sy: lens shift as a fraction of the screen (positive moves the instrument right / down).
-  // lock (0..1) blends towards a camera square above the screen, page-up aligned, with the screen's width filling `zf`
-  // of the view; at lock 1 and zf 1 a page laid on the screen (see 'quad' below) covers the view exactly.
-  type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number; lock: number; zf: number };
-  const KEYS_CAM = ['az', 'el', 'size', 'fit', 'sx', 'sy', 'lock', 'zf'] as const;
-  const camGoal: Cam = { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0, sy: 0, lock: 0, zf: 0.4 };
+  // lock (0..1) blends towards a camera square above the screen, page-up aligned. zf (0..1) is the zoom into the screen:
+  // at 0 the whole screen fills zf0 of the view; at 1 the camera is inside the screen and the page laid on its glass
+  // (see 'quad' below) covers the view exactly. The zoom runs at an even rate (distance interpolated in log space).
+  type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number; lock: number; zf: number; zf0: number };
+  const KEYS_CAM = ['az', 'el', 'size', 'fit', 'sx', 'sy', 'lock', 'zf', 'zf0'] as const;
+  const camGoal: Cam = { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0, sy: 0, lock: 0, zf: 0, zf0: 0.42 };
   const camNow = { ...camGoal, look: [...camGoal.look], ok: false };
   figure.addEventListener('camera', (e) => { Object.assign(camGoal, (e as CustomEvent).detail); invalidate(); });
   figure.addEventListener('visible', (e) => { const was = shown; shown = !!(e as CustomEvent).detail; if (shown && !was) camNow.ok = false; /* reappear in place, no swoop */ if (shown) invalidate(); });
   let shown = true;
   const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-  const SCREEN_W = 2.04;
+  const SCREEN_W = 2.04, SCREEN_D = 0.86;
+  // The page laid on the screen: the view's proportions, as large as fits inside the glass with a small margin, so it
+  // never needs cutting; zooming in until it fills the view is zooming into the screen.
+  function pageHalf() {
+    const asp = innerWidth / innerHeight; let hh = SCREEN_D / 2 - 0.03, hw = hh * asp;
+    if (hw > SCREEN_W / 2 - 0.03) { hw = SCREEN_W / 2 - 0.03; hh = hw / asp; }
+    return [hw, hh];
+  }
   // Where a page the size of the view lands when laid on the screen (full screen width, the view's proportions,
   // centred), in view pixels, corners TL TR BR BL. The page layer is mapped onto these with a CSS matrix3d.
   function sendQuad() {
-    const w = innerWidth, h = innerHeight, hh = (SCREEN_W / 2) * (h / w), hw = SCREEN_W / 2;
+    const w = innerWidth, h = innerHeight, [hw, hh] = pageHalf();
     const q = [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]].map(([x, y]) => {
       const v = I.screen.localToWorld(new THREE.Vector3(x, y, 0)).project(camera);
       return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h];
@@ -134,7 +142,8 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
       I.root.updateMatrixWorld(true);
       const c = I.screen.getWorldPosition(new THREE.Vector3());
       const n = new THREE.Vector3(0, 0, 1).transformDirection(I.screen.matrixWorld), up = new THREE.Vector3(0, 1, 0).transformDirection(I.screen.matrixWorld);
-      const p2 = c.clone().addScaledVector(n, SCREEN_W / (camNow.zf * 2 * tan * aspect));
+      const d0 = SCREEN_W / (camNow.zf0 * 2 * tan * aspect), d1 = (2 * pageHalf()[0]) / (2 * tan * aspect);
+      const p2 = c.clone().addScaledVector(n, d0 * Math.pow(d1 / d0, clamp01(camNow.zf)));
       const q2 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p2, c, up));
       camera.position.lerp(p2, lock); camera.quaternion.slerp(q2, lock);
     }
@@ -155,22 +164,62 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   const plateMats: THREE.Material[] = [];
   I.layers.plate.traverse((o) => { if ((o as THREE.Mesh).isMesh) { const m = o as THREE.Mesh; m.material = (m.material as THREE.Material).clone(); (m.material as THREE.Material).transparent = true; plateMats.push(m.material as THREE.Material); } });
   figure.addEventListener('explode', (e) => { explode.goal = Math.max(0, Math.min(1, (e as CustomEvent).detail)); invalidate(); });
-  // Layer focus (How I build): the other layers dim so the one being explained stands out.
-  const LAYER_OF: Record<string, string> = { ui: 'plate', features: 'inserts', backend: 'board', data: 'base' };
-  const layerMats: Record<string, THREE.Material[]> = { plate: plateMats };
-  // The screen and keys sit in the inserts layer but are the interface (what people see and tap): they light with the plate.
-  const uiCells = new Set([I.screen.parent, I.keys[0]?.parent].filter(Boolean) as THREE.Object3D[]);
-  const inUi = (o: THREE.Object3D) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (uiCells.has(p)) return true; return false; };
+  // Focus (How I build, About): what is being explained stays solid and the rest dims. Every mesh belongs to one group,
+  // the way the hardware works: screen, keys and controls = ui; the jacks (and cables) = plugs; the logic board =
+  // backend; its memory chips = data; the case (base shell and top frame) = hosting.
+  const GROUPS = ['ui', 'plugs', 'backend', 'data', 'hosting'] as const;
+  const groupMats: Record<string, THREE.Material[]> = { ui: [], plugs: [], backend: [], data: [], hosting: plateMats };
+  const under = (o: THREE.Object3D, top: THREE.Object3D | undefined) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === top) return true; return false; };
+  const groupOf = (m: THREE.Object3D, layer: string) =>
+    layer === 'base' ? 'hosting' : layer === 'board' ? (under(m, I.layers.storage) ? 'data' : 'backend') : under(m, I.parts.integ) ? 'plugs' : 'ui';
   for (const k of ['base', 'board', 'inserts']) {
-    layerMats[k] = layerMats[k] || [];
     I.layers[k].traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh || m.renderOrder === 1) return;
       m.material = (m.material as THREE.Material).clone(); (m.material as THREE.Material).transparent = true;
-      (k === 'inserts' && inUi(m) ? plateMats : layerMats[k]).push(m.material as THREE.Material);
+      groupMats[groupOf(m, k)].push(m.material as THREE.Material);
     });
   }
-  const dim: Record<string, { now: number; goal: number }> = { base: { now: 0, goal: 0 }, board: { now: 0, goal: 0 }, inserts: { now: 0, goal: 0 }, plate: { now: 0, goal: 0 } };
-  figure.addEventListener('layer', (e) => { const id = LAYER_OF[(e as CustomEvent).detail] || ''; for (const k in dim) dim[k].goal = id && k !== id ? 1 : 0; invalidate(); });
+  const dim: Record<string, { now: number; goal: number }> = Object.fromEntries(GROUPS.map((g) => [g, { now: 0, goal: 0 }]));
+  // detail: one group, a list of groups to keep solid, or '' for none.
+  figure.addEventListener('layer', (e) => {
+    const d = (e as CustomEvent).detail as string | string[]; const on = new Set(Array.isArray(d) ? d : d ? [d] : []);
+    for (const g of GROUPS) dim[g].goal = on.size && !on.has(g) ? 1 : 0; invalidate();
+  });
+
+  // Cables: outside services plugging into the jacks. 'plugs' detail: { pay, ai, alert } each 0..1 (how far plugged in).
+  const JACKS: Record<string, [number, number]> = { pay: [-0.2, -0.2], ai: [0.2, -0.2], alert: [-0.2, 0.18] };
+  const CABLE_COL: Record<string, string> = { pay: '#f0ab90', ai: '#c4b6e6', alert: '#9dd1bb' };
+  const cables: Record<string, { mesh: THREE.Mesh; head: THREE.Mesh; count: number; now: number; goal: number }> = {};
+  for (const [id, [x, z]] of Object.entries(JACKS)) {
+    const T = TOP - 0.02, out = id === 'alert' ? -1 : 1;
+    // From far away (behind and above the instrument) down into the jack.
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x - 0.9 * out, T + 1.6, z - 2.6), new THREE.Vector3(x - 0.3 * out, T + 1.1, z - 1.2),
+      new THREE.Vector3(x, T + 0.55, z - 0.25), new THREE.Vector3(x, T + 0.12, z),
+    ]);
+    const mat = new THREE.MeshPhysicalMaterial({ color: CABLE_COL[id], roughness: 0.5, clearcoat: 0.3 });
+    const geo = new THREE.TubeGeometry(curve, 64, 0.035, 12, false);
+    const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.visible = false;
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 24), new THREE.MeshPhysicalMaterial({ color: '#e2e2e2', metalness: 1, roughness: 0.25 }));
+    head.visible = false; I.parts.integ.add(mesh, head);
+    groupMats.plugs.push(mat, head.material as THREE.Material);
+    cables[id] = { mesh, head, count: geo.index!.count, now: 0, goal: 0 };
+    head.userData.curve = curve;
+  }
+  figure.addEventListener('plugs', (e) => { const d = (e as CustomEvent).detail as Record<string, number>; for (const id in cables) cables[id].goal = d?.[id] ?? 0; invalidate(); });
+  function stepCables() {
+    let moving = false;
+    for (const c of Object.values(cables)) {
+      c.now += (c.goal - c.now) * 0.2; if (Math.abs(c.goal - c.now) > 0.002) moving = true; else c.now = c.goal;
+      const k = c.now; c.mesh.visible = c.head.visible = k > 0.01;
+      // The cable arrives from far away and ends in the plug sitting in the jack.
+      const from = 1 - k; c.mesh.geometry.setDrawRange(Math.floor(from * c.count / 6) * 6, c.count);
+      // The plug drops into its jack as the cable arrives.
+      const curve = c.head.userData.curve as THREE.CatmullRomCurve3; c.head.position.copy(curve.getPoint(1)); c.head.position.y += 0.05 + from * 0.6;
+    }
+    return moving;
+  }
+
   figure.addEventListener('part', (e) => { const id = (e as CustomEvent).detail; for (const k in lift) lift[k].goal = k === id ? 1 : 0; ghost.goal = id ? 1 : 0; invalidate(); });
   function applyExplode() {
     const e = explode.now;
@@ -189,12 +238,24 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   }
   applyExplode();
 
+  // Where each group sits with the instrument open, for the camera to fly to (home.ts reads data-targets).
+  {
+    const save = explode.now; explode.now = 1; applyExplode(); I.root.updateMatrixWorld(true);
+    const box = (objs: THREE.Object3D[]) => { const b = new THREE.Box3(); for (const o of objs) b.expandByObject(o); return b; };
+    const t = (b: THREE.Box3) => { const c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()); return { c: c.toArray().map((v) => +v.toFixed(3)), s: +Math.max(z.x, z.z).toFixed(3) }; };
+    figure.dataset.targets = JSON.stringify({
+      ui: t(box([I.parts.screen, I.parts.keys])), backend: t(box([I.layers.board.children[0]])), data: t(box([I.layers.storage])),
+      plugs: t(box([I.parts.integ.children[0]])), hosting: t(box([I.layers.base.children[0]])),
+    });
+    explode.now = save; applyExplode();
+  }
+
   // Interaction targets.
   const targets: Target[] = [];
   I.keys.forEach((k) => targets.push({ label: k.userData.name, sub: 'key', href: k.userData.href, obj: k }));
   targets.push({ label: 'Your idea', sub: 'press to start', action: 'idea', obj: I.ball });
   targets.push({ label: 'Work', sub: 'turn the dial for projects', href: '#work', obj: I.dial });
-  for (const k of ['integ', 'data', 'exp', 'next']) { const c = CELLS[k]; targets.push({ label: `${c.id} ${c.name}`, sub: k === 'exp' ? 'the lab' : 'how I build', href: c.href, obj: I.parts[k] }); }
+  for (const k of ['integ', 'data', 'exp', 'next']) { const c = CELLS[k]; targets.push({ label: k === 'integ' ? 'Ports' : c.name!, sub: k === 'integ' ? 'integrations plug in here' : k === 'exp' ? 'the lab' : 'a control', href: c.href, obj: I.parts[k] }); }
   const pickables = targets.map((t) => t.obj);
   const findTarget = (o: THREE.Object3D | null) => { while (o) { const t = targets.find((x) => x.obj === o); if (t) return t; o = o.parent; } return null; };
 
@@ -345,10 +406,11 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
     for (const id in lift) { const l = lift[id]; l.now += (l.goal - l.now) * 0.16; if (Math.abs(l.goal - l.now) > 0.002) moving = true; else l.now = l.goal; }
     const g = ghost.goal * explode.now; ghost.now += (g - ghost.now) * 0.14; if (Math.abs(g - ghost.now) > 0.002) moving = true;
     for (const k in dim) { const d = dim[k]; d.now += (d.goal - d.now) * 0.14; if (Math.abs(d.goal - d.now) > 0.002) moving = true; else d.now = d.goal; }
-    for (const k in layerMats) {
-      const o = (k === 'plate' ? 1 - 0.78 * ghost.now : 1) * (1 - 0.82 * dim[k].now);
-      for (const m of layerMats[k]) { m.opacity = o; m.depthWrite = o > 0.95; }
+    for (const k in groupMats) {
+      const o = (k === 'hosting' ? 1 - 0.78 * ghost.now : 1) * (1 - 0.92 * dim[k].now);
+      for (const m of groupMats[k]) { m.opacity = o; m.depthWrite = o > 0.95; }
     }
+    if (stepCables()) moving = true;
     applyExplode();
     for (const id in install) { const s = install[id]; s.now += (s.goal - s.now) * 0.25; if (Math.abs(s.goal - s.now) > 0.003) moving = true; else s.now = s.goal; }
     applyInstall();

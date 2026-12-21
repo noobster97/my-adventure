@@ -3,34 +3,42 @@
 import type { FilmDetail } from './film';
 import { go, at, scrollToPx, pause, filmOn } from './film';
 
-const { steps, count } = (window as any).__home as { steps: { from: string; role: string; org: string; installed: string[]; adds: string[] }[]; count: number };
+const { steps, count } = (window as any).__home as { steps: { from: string; role: string; org: string; installed: string[]; adds: string[]; addNames: string[] }[]; count: number };
 const fig = document.querySelector<HTMLElement>('.stage3d')!;
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (x: number) => { const k = clamp(x); return k * k * (3 - 2 * k); };
 
 // ---- Camera keyframes (see stage.ts for what each value means). Wide screens put the instrument on the right of the
 // words; tall screens put it above or below them.
-type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number; lock: number; zf: number };
+type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number; lock: number; zf: number; zf0: number };
 const wide = () => innerWidth / innerHeight > 1.1;
 const ZF0 = () => (wide() ? 0.42 : 0.88); // how much of the view the screen fills when the camera sits back from it
 const K = {
-  hero: (): Cam => (wide() ? { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.04, lock: 0, zf: ZF0() } : { az: 14, el: 34, look: [0, 0, 0], size: 7, fit: 1.06, sx: 0, sy: 0.24, lock: 0, zf: ZF0() }),
-  build: (): Cam => (wide() ? { az: 26, el: 22, look: [0, 1.6, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.02, lock: 0, zf: ZF0() } : { az: 24, el: 24, look: [0, 1.6, 0], size: 7, fit: 0.86, sx: 0, sy: -0.24, lock: 0, zf: ZF0() }),
-  about: (): Cam => (wide() ? { az: 4, el: 48, look: [0, 0, 0], size: 7, fit: 0.48, sx: 0.21, sy: 0.04, lock: 0, zf: ZF0() } : { az: 4, el: 50, look: [0, 0, 0], size: 7, fit: 0.9, sx: 0, sy: -0.26, lock: 0, zf: ZF0() }),
+  hero: (): Cam => (wide() ? { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.04, lock: 0, zf: 0, zf0: ZF0() } : { az: 14, el: 34, look: [0, 0, 0], size: 7, fit: 1.06, sx: 0, sy: 0.24, lock: 0, zf: 0, zf0: ZF0() }),
+  build: (): Cam => (wide() ? { az: 26, el: 22, look: [0, 1.6, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.02, lock: 0, zf: 0, zf0: ZF0() } : { az: 24, el: 24, look: [0, 1.6, 0], size: 7, fit: 0.86, sx: 0, sy: -0.24, lock: 0, zf: 0, zf0: ZF0() }),
+  about: (): Cam => (wide() ? { az: 4, el: 48, look: [0, 0, 0], size: 7, fit: 0.48, sx: 0.21, sy: 0.04, lock: 0, zf: 0, zf0: ZF0() } : { az: 4, el: 50, look: [0, 0, 0], size: 7, fit: 0.9, sx: 0, sy: -0.26, lock: 0, zf: 0, zf0: ZF0() }),
 };
-// Square above the screen; z 0 = sitting back (the screen fills ZF0 of the view), 1 = the screen's page fills the view.
-const onScreen = (base: Cam, z: number): Cam => ({ ...base, lock: 1, zf: ZF0() + (1 - ZF0()) * z });
+// Square above the screen; z 0 = sitting back (the screen fills ZF0 of the view), 1 = inside the screen, its page fills the view.
+const onScreen = (base: Cam, z: number): Cam => ({ ...base, lock: 1, zf: z, zf0: ZF0() });
 const mix = (a: Cam, b: Cam, k: number): Cam => {
   const o = { ...a } as Cam;
-  for (const key of ['az', 'el', 'size', 'fit', 'sx', 'sy', 'lock', 'zf'] as const) o[key] = a[key] + (b[key] - a[key]) * k;
+  for (const key of ['az', 'el', 'size', 'fit', 'sx', 'sy', 'lock', 'zf', 'zf0'] as const) o[key] = a[key] + (b[key] - a[key]) * k;
   o.look = a.look.map((v, i) => v + (b.look[i] - v) * k); return o;
 };
-// How I build: the camera visits the four layers of the instrument, top to bottom, while the others dim. Each layer's
-// height once the instrument is apart (world units).
-const LAYER_IDS = ['ui', 'features', 'backend', 'data'];
-const LAYER_Y: Record<string, number> = { ui: 3.5, features: 2.45, backend: 1.4, data: 0.2 };
-const NL = LAYER_IDS.length, E = 1 + NL; // build scene: intro 0..1, layers 1..E, then onto the screen
-const layerCam = (id: string): Cam => ({ ...K.build(), el: 30, look: [0.3, LAYER_Y[id], 0], size: 6.6 });
+// How I build: the camera visits each part of the instrument in the order a request travels (screen, logic board,
+// memory chips), then the jacks where outside services plug in, then the case, while everything else dims.
+// Where each part sits comes from the 3D itself (data-targets); before it is live, rough positions stand in.
+const STEP_IDS = ['ui', 'backend', 'data', 'plugs', 'hosting'];
+const NL = STEP_IDS.length, E = 1 + NL; // build scene: intro 0..1, steps 1..E, then onto the screen
+const ROUGH: Record<string, { c: number[]; s: number }> = { ui: { c: [-1.6, 2.5, -0.3], s: 2.3 }, backend: { c: [0, 1.4, 0], s: 5.9 }, data: { c: [2.4, 1.5, 0.6], s: 1 }, plugs: { c: [0.1, 2.5, -0.6], s: 1 }, hosting: { c: [0, 0.15, 0], s: 6.2 } };
+let targets: Record<string, { c: number[]; s: number }> | null = null;
+const layerCam = (id: string): Cam => {
+  const t = (targets ?? ROUGH)[id] ?? ROUGH[id];
+  const size = id === 'hosting' ? 7 : id === 'backend' ? 6.4 : id === 'data' ? 3.6 : Math.max(2.8, t.s * 1.6);
+  // The board and the memory sit under everything else: look down on them from higher so the dimmed parts above stay out of the way.
+  const el = id === 'hosting' ? 24 : id === 'data' || id === 'backend' ? 58 : 34;
+  return { ...K.build(), el, look: t.c, size, fit: wide() ? 0.46 : 0.84, sx: wide() ? 0.24 : 0 };
+};
 // A position that holds for most of each step and moves only near its end: n + eased glide.
 const hold = (x: number, from = 0.55) => { const n = Math.floor(x); return n + smooth((x - n - from) / (1 - from)); };
 const seg = (x: number, a: number, b: number) => smooth((x - a) / (b - a));
@@ -57,7 +65,11 @@ const pageEl = Object.fromEntries(PAGES.map((id) => [id, document.getElementById
 const state: Record<string, Page> = { work: { z: 0, s: 1, on: false }, services: { z: 0, s: 1, on: false }, contact: { z: 0, s: 1, on: false } };
 let quad: number[][] | null = null, quadZ = -1;
 // With no live 3D (still images), the page grows from the middle of the view instead.
-const fakeQuad = (zf: number) => { const W = innerWidth, H = innerHeight, w = W * zf, h = H * zf, x = (W - w) / 2, y = (H - h) / 2; return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; };
+const pageFrac = () => { const asp = innerWidth / innerHeight; const hh = 0.4, hw = Math.min(hh * asp, 0.99); return (2 * hw) / 2.04; }; // page width / screen width
+const fakeQuad = (z: number) => {
+  const f0 = ZF0() * pageFrac(), f = f0 * Math.pow(1 / f0, z), W = innerWidth, H = innerHeight, w = W * f, h = H * f, x = (W - w) / 2, y = (H - h) / 2;
+  return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+};
 function homography(q: number[][], W: number, H: number) {
   const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
   const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
@@ -69,19 +81,16 @@ function homography(q: number[][], W: number, H: number) {
 let full = false; // a page fills the view exactly: the 3D underneath can rest
 function placePages() {
   const W = innerWidth, H = innerHeight, live = fig.dataset.scene === 'live';
-  // The band of the page that the screen shows (the screen is wider than the view's proportions).
-  const band = Math.min(1, (0.86 / 2.04) * (W / H)), inset = ((1 - band) / 2) * H;
   full = false; let fullDark = false;
   for (const id of PAGES) {
     const p = state[id], el = pageEl[id];
     if (!p.on || Math.abs(p.s) >= 0.999) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; continue; }
-    const q = live && quad ? quad : fakeQuad(ZF0() + (1 - ZF0()) * p.z);
+    const q = live && quad ? quad : fakeQuad(p.z);
     const exact = p.z >= 0.999 && q.every(([x, y], i) => Math.abs(x - [0, W, W, 0][i]) < 2 && Math.abs(y - [0, 0, H, H][i]) < 2);
     el.style.opacity = '1';
     el.style.transform = exact ? 'none' : homography(q, W, H);
-    // Inside the screen the page is cut to the glass; in the last part of the zoom the cut opens to the whole view.
-    const open = seg(p.z, 0.55, 1);
-    el.style.clipPath = exact || open >= 1 ? 'none' : `inset(${(inset * (1 - open)).toFixed(1)}px 0px ${(inset * (1 - open)).toFixed(1)}px 0px)`;
+    // The page sits inside the glass, so it never needs cutting; only a page sliding on or off is cut to its window.
+    el.style.clipPath = exact ? 'none' : 'inset(0px)';
     el.style.setProperty('--sx', `${(p.s * W).toFixed(1)}px`);
     el.style.pointerEvents = exact && p.s === 0 && p.z >= 0.999 ? '' : 'none';
     if (exact && p.s === 0) full = true;
@@ -99,14 +108,14 @@ function direct({ u }: FilmDetail) {
   // Instrument: comes apart through "how I build", goes back together, then the camera settles square above the screen.
   const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - (E - 0.3)) / 0.45));
   const q = clamp(hold(clamp(b - 1, 0, NL - 1), 0.6), 0, NL - 1), qi = Math.min(NL - 2, Math.floor(q)), qf = q - qi;
-  const layer = b >= 0.85 && b < E - 0.3 ? LAYER_IDS[Math.round(q)] : '';
+  const layer = b >= 0.85 && b < E - 0.3 ? STEP_IDS[Math.round(q)] : '';
   let cam: Cam;
   if (sv < -1) {
     // Hero → how I build (layer by layer) → onto the screen → into Work.
     if (b < 0.4) cam = mix(K.hero(), K.build(), smooth((b + 0.8) / 1.2));
     else if (b < 1) cam = mix(K.build(), layerCam('ui'), seg(b, 0.4, 1));
-    else if (b < E - 0.4) cam = mix(layerCam(LAYER_IDS[qi]), layerCam(LAYER_IDS[qi + 1]), qf);
-    else if (b < E + 0.05) cam = mix(layerCam('data'), K.build(), seg(b, E - 0.4, E + 0.05));
+    else if (b < E - 0.4) cam = mix(layerCam(STEP_IDS[qi]), layerCam(STEP_IDS[qi + 1]), qf);
+    else if (b < E + 0.05) cam = mix(layerCam('hosting'), K.build(), seg(b, E - 0.4, E + 0.05));
     else cam = mix(K.build(), onScreen(K.build(), 0), seg(b, E + 0.05, E + 0.75));
     // Work slides onto the screen like a phone changing page, then the camera zooms in until it is the view.
     if (b > E + 0.6) { const z = seg(w, -1, 0); state.work = { z, s: 1 - seg(b, E + 0.6, E + 0.95), on: true }; if (w > -1) cam = onScreen(K.build(), z); }
@@ -134,18 +143,23 @@ function direct({ u }: FilmDetail) {
   document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, E - 0.4, E))).toFixed(3));
   send('explode', a > -1 ? 0 : explode);
   send('part', '');
-  send('layer', a > -1 ? '' : layer);
+  // About: the case is always there; the rest lights up as each job added it. How I build: the part being explained.
+  const year = steps[clamp(Math.floor(a + 0.15), 0, steps.length - 1)];
+  send('layer', a > -1 ? (c < -0.5 ? ['hosting', ...year.installed] : '') : layer);
+  // Cables plug into the jacks on the Integrations step (and on About once a job added integrations).
+  const plugIn = a > -1 ? (c < -0.5 && year.installed.includes('plugs') ? seg(a, -0.4, 0) : 0) : seg(b, NL - 1.15, NL - 0.65) * (1 - seg(b, E - 0.35, E - 0.05));
+  send('plugs', { pay: +plugIn.toFixed(3), ai: a > -1 ? 0 : +plugIn.toFixed(3), alert: a > -1 ? 0 : +plugIn.toFixed(3) });
   placePages();
   // Words on About wipe in as the camera arrives and out as it leaves.
   document.getElementById('about')!.style.setProperty('--aw', (seg(a, -0.3, 0.05) * (1 - seg(c, -1, -0.78))).toFixed(3));
   // Screen: the idle waveform, the year on About.
-  if (a > -0.95 && c < 0) {
+  // The year shows on the glass only once no page is on it (no half-hidden text beside a page).
+  if (a > -0.42 && c < -0.28) {
     const i = clamp(Math.floor(a + 0.15), 0, steps.length - 1), s = steps[i];
-    send('install', s.installed);
-    send('screen', { year: s.from, role: s.role, org: s.org, note: s.adds.length ? `+ ${s.adds.length} part${s.adds.length > 1 ? 's' : ''} installed` : `${s.installed.length + 1} of 6 parts` });
+    send('screen', { year: s.from, role: s.role, org: s.org, note: s.addNames.length ? `+ ${s.addNames.join(', ')}` : '' });
   } else {
-    send('install', ['02', '03', '04', '05', '06']);
-    send('screen', { scope: true });
+    const onGlass = PAGES.some((id) => state[id].on && Math.abs(state[id].s) < 1);
+    send('screen', onGlass ? { head: '', lines: [] } : { scope: true });
   }
   // Stills (before the 3D is live, or instead of it).
   fig.style.setProperty('--ex', explode.toFixed(3));
@@ -170,7 +184,7 @@ function direct({ u }: FilmDetail) {
 let latest: FilmDetail | null = null;
 if (filmOn) addEventListener('film', (e) => { latest = (e as CustomEvent<FilmDetail>).detail; direct(latest); });
 // The 3D arrives after first paint: give it the current state as soon as it is live.
-new MutationObserver(() => { if (fig.dataset.scene === 'live' && latest) { for (const k in last) delete last[k]; direct(latest); } }).observe(fig, { attributes: true, attributeFilter: ['data-scene'] });
+new MutationObserver(() => { if (fig.dataset.targets && !targets) targets = JSON.parse(fig.dataset.targets); if (fig.dataset.scene === 'live' && latest) { for (const k in last) delete last[k]; direct(latest); } }).observe(fig, { attributes: true, attributeFilter: ['data-scene', 'data-targets'] });
 
 // The rail jumps to a project.
 rail.forEach((r, i) => r.addEventListener('click', (e) => { if (!filmOn) return; e.preventDefault(); e.stopPropagation(); scrollToPx(at('work', i * PER + 0.35 * PER)); }));

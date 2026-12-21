@@ -8,7 +8,7 @@ import FilmStage from '../components/film/FilmStage.astro';
 import WorkScene from '../components/film/WorkScene.astro';
 import ServicesScene from '../components/film/ServicesScene.astro';
 import ContactScene from '../components/film/ContactScene.astro';
-import { LAYERS, byLayer } from '../data/layers';
+import { STEPS, STEP_NAME, sortTools } from '../data/layers';
 import arrival from '../assets/instrument/arrival.webp';
 import core from '../assets/instrument/core.webp';
 import { site } from '../data/site';
@@ -18,7 +18,6 @@ const parts = await getCollection('parts');
 const path = await getCollection('experience');
 let have: string[] = [];
 const steps = path.map((r) => { have = [...have, ...r.data.adds]; return { ...r.data, id: r.id, installed: [...have] }; });
-const partNames = Object.fromEntries(parts.map((p) => [p.id, p.data.name]));
 const since = path[0]?.data.from;
 ---
 <Base film title="" description={site.description}>
@@ -38,22 +37,19 @@ const since = path[0]?.data.from;
     </div>
   </section>
 
-  <section class="scene" id="build" data-len={LAYERS.length + 2} data-anchor="1" data-bg="#f3eee6" aria-labelledby="build-h">
+  <section class="scene" id="build" data-len={STEPS.length + 2} data-anchor="1" data-bg="#f3eee6" aria-labelledby="build-h">
     <div class="frame build">
       <div class="card intro" data-at={`-1,1`}>
         <p class="mono kicker">How I build</p>
         <h2 id="build-h">What goes into<br />every project.</h2>
-        <p class="lead">Every system I build has four layers, like the instrument. Keep scrolling and it comes apart, one layer at a time.</p>
+        <p class="lead">A system works like this instrument: a screen you use, a board that does the work, memory that keeps the records, ports for outside services, and a case that holds it all. Keep scrolling and it comes apart.</p>
       </div>
-      {LAYERS.map((l, i) => {
-        const tools = byLayer([...projects.flatMap((x) => x.data.stack), ...parts.flatMap((x) => x.data.tools)], false)[l.id];
-        const proofs = projects.filter((x) => byLayer(x.data.stack)[l.id].length);
+      {STEPS.map((l, i) => {
+        const tools = sortTools([...projects.flatMap((x) => x.data.stack), ...parts.flatMap((x) => x.data.tools)], false)[l.id];
+        const proofs = projects.filter((x) => sortTools(x.data.stack)[l.id].length);
         return (
           <article class="card part" data-at={`${i + 1},${i + 2}`} data-layer={l.id} aria-labelledby={`l-${l.id}`}>
-            <svg class="lg" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
-              {LAYERS.map((_, j) => <rect x="6" y={6 + j * 9} width="32" height="6" rx="2" fill={j === i ? '#f0ab90' : '#cfc7bb'} />)}
-            </svg>
-            <p class="mono soft">Layer {i + 1} of {LAYERS.length} · {l.part}</p>
+            <p class="mono soft">{i + 1} of {STEPS.length} · {l.part}</p>
             <h3 id={`l-${l.id}`}>{l.name}</h3>
             <p class="sum">{l.text}</p>
             {tools.length > 0 && <p class="tools">{tools.map((t) => <span class="chip">{t}</span>)}</p>}
@@ -61,9 +57,9 @@ const since = path[0]?.data.from;
           </article>
         );
       })}
-      <div class="card dive" data-at={`${LAYERS.length + 1},${LAYERS.length + 1.55}`}>
+      <div class="card dive" data-at={`${STEPS.length + 1},${STEPS.length + 1.55}`}>
         <p class="mono kicker">Work</p>
-        <p class="big">{projects.length} projects, each built from these layers.</p>
+        <p class="big">{projects.length} projects, each built from these parts.</p>
       </div>
       <Image class="inline-still" src={core} alt="Exploded view of the instrument: top plate, module inserts, logic board and base" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="lazy" />
     </div>
@@ -77,7 +73,7 @@ const since = path[0]?.data.from;
       <div class="card who">
         <p class="mono kicker">About</p>
         <h2 id="about-h">Building since {since}.</h2>
-        <p class="lead">Mobile apps first, then government IT, backend APIs and full-stack business systems. Each job added a part.</p>
+        <p class="lead">Mobile apps first, then government IT, backend APIs and full-stack business systems. Each job added a part of the instrument.</p>
         <p class="acts"><a class="lnk" href="#contact" data-wa="Hi Syafiq, could you send me your resume?">Request my résumé</a><a class="lnk" href={site.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a><a class="lnk" href={site.github} rel="noopener" target="_blank">GitHub ↗</a></p>
       </div>
       <ol class="years">
@@ -87,7 +83,7 @@ const since = path[0]?.data.from;
             <h3>{s.role}</h3>
             <p><b>{s.org}</b></p>
             <p class="soft">{s.did.join(' · ')}</p>
-            {s.adds.length > 0 && <p class="mono add">+ {s.adds.map((id) => partNames[id]).join(', ')}</p>}
+            {s.adds.length > 0 && <p class="mono add">+ {s.adds.map((id) => STEP_NAME[id]).join(', ')}</p>}
           </li>
         ))}
       </ol>
@@ -96,7 +92,7 @@ const since = path[0]?.data.from;
 
   <ContactScene />
 
-  <script define:vars={{ steps: steps.map((s) => ({ from: s.from, role: s.role, org: s.org, installed: s.installed, adds: s.adds })), count: projects.length }}>
+  <script define:vars={{ steps: steps.map((s) => ({ from: s.from, role: s.role, org: s.org, installed: s.installed, adds: s.adds, addNames: s.adds.map((id) => STEP_NAME[id]) })), count: projects.length }}>
     window.__home = { steps, count };
   </script>
   <script>import '../scripts/film'; import '../scripts/home';</script>

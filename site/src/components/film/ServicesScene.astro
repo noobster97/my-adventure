@@ -5,8 +5,7 @@
 import { rateCard, fromPrices } from '../../data/rates';
 import { rm } from '../../lib';
 import Stack from './Stack.astro';
-import { PACKAGE_LAYERS, MODULES } from '../../data/layers';
-const modsOf = (id: string) => MODULES.filter((x) => x.from.includes(id)).map((x) => x.id).join(',');
+import { PACKAGE_ADDS } from '../../data/layers';
 const m = rateCard.meta;
 const price = (p: { price: number; prefix?: string; suffix?: string; unit?: string }) => `${p.prefix ? p.prefix + ' ' : ''}${rm(p.price)}${p.suffix || p.unit || ''}`;
 ---
@@ -39,7 +38,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
               <label><input type="radio" name={c.id} value="" checked /> <span>None</span></label>
               {c.packages.map((p) => (
                 <label>
-                  <input type="radio" name={c.id} value={p.id} data-layers={JSON.stringify(PACKAGE_LAYERS[p.id] ?? {})} data-mods={modsOf(p.id)} data-name={p.name} data-price={p.price} data-from={p.prefix ? '1' : ''} data-suffix={p.suffix || ''} />
+                  <input type="radio" name={c.id} value={p.id} data-adds={JSON.stringify(PACKAGE_ADDS[p.id] ?? {})} data-name={p.name} data-price={p.price} data-from={p.prefix ? '1' : ''} data-suffix={p.suffix || ''} />
                   <span>{p.name} <span class="soft">{price(p)}</span></span>
                   {p.suffix && !/month|year/.test(p.suffix) && <input class="qty" type="number" min="1" max="200" value="1" aria-label={`${p.name}: how many (${p.suffix.replace('/', '')}s)`} data-qty-for={p.id} />}
                 </label>
@@ -52,7 +51,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
           <div class="opts">
             {rateCard.addons.map((a) => (
               <label>
-                <input type="checkbox" name="addon" value={a.id} data-layers={JSON.stringify(PACKAGE_LAYERS[a.id] ?? {})} data-mods={modsOf(a.id)} data-name={a.name} data-price={a.price} data-suffix={a.unit || ''} />
+                <input type="checkbox" name="addon" value={a.id} data-adds={JSON.stringify(PACKAGE_ADDS[a.id] ?? {})} data-name={a.name} data-price={a.price} data-suffix={a.unit || ''} />
                 <span>{a.name} <span class="soft">{rm(a.price)}{a.unit}</span></span>
                 {a.unit && <input class="qty" type="number" min="1" max="50" value="1" aria-label={`${a.name}: how many`} data-qty-for={a.id} />}
               </label>
@@ -117,18 +116,21 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
       if (/month/.test(suf)) month += total; else if (/year/.test(suf)) month += total / 12; else once += total;
       lines.push(`${i.dataset.name}${n > 1 ? ` × ${n}` : ''}  ${i.dataset.from ? 'from ' : ''}${RM(total)}${/month|year/.test(suf) ? suf : ''}`);
     }
-    // Light up the layers and drop in the modules for what is picked.
-    const on: Record<string, string[]> = { ui: [], features: [], backend: [], data: [] }, mods = new Set<string>();
+    // Light up the parts of the picture for what is picked, and plug in the cables of outside services.
+    const on: Record<string, string[]> = { ui: [], backend: [], data: [], hosting: [] }, plugs: string[] = [], plugIds = new Set<string>();
     for (const i of picked) {
       const n = /month|year/.test(i.dataset.suffix || '') || !i.dataset.suffix ? 1 : qty(i.value);
-      for (const [l, what] of Object.entries(JSON.parse(i.dataset.layers || '{}') as Record<string, string>)) on[l].push(n > 1 ? `${what} × ${n}` : what);
-      (i.dataset.mods || '').split(',').filter(Boolean).forEach((x) => mods.add(x));
+      const adds = JSON.parse(i.dataset.adds || '{}') as Record<string, string> & { plug?: [string, string] };
+      for (const l of ['ui', 'backend', 'data', 'hosting']) if (adds[l]) on[l].push(n > 1 ? `${adds[l]} × ${n}` : adds[l]);
+      if (adds.plug) { plugs.push(adds.plug[1]); plugIds.add(adds.plug[0]); }
     }
     for (const el of stack.querySelectorAll<HTMLElement>('[data-layer]')) {
-      const items = on[el.dataset.layer!]; el.classList.toggle('off', !items.length);
+      const id = el.dataset.layer!, items = on[id], lit = items.length > 0 || (id === 'backend' && plugs.length > 0);
+      el.classList.toggle('off', !lit);
       const what = el.querySelector('[data-what]'); if (what) what.textContent = items.join(' · ') || '—';
     }
-    stack.querySelectorAll<HTMLElement>('[data-mod]').forEach((m) => m.classList.toggle('on', mods.has(m.dataset.mod!)));
+    const pw = stack.querySelector('[data-plugs-what]'); if (pw) pw.textContent = plugs.join(' · ') || '—';
+    stack.querySelectorAll<HTMLElement>('[data-plug]').forEach((p) => p.classList.toggle('on', plugIds.has(p.dataset.plug!)));
     const ul = document.querySelector('#est-lines')!; ul.textContent = '';
     if (!lines.length) { const li = document.createElement('li'); li.className = 'soft'; li.textContent = 'Nothing picked yet.'; ul.append(li); }
     for (const l of lines) { const li = document.createElement('li'); li.textContent = l; ul.append(li); }
@@ -153,7 +155,7 @@ const price = (p: { price: number; prefix?: string; suffix?: string; unit?: stri
   .prices li { display: grid; gap: 6px; border-top: 1px solid var(--line-strong); padding-top: 10px; }
   .big { font-size: clamp(28px, min(3.6vw, 5.6vh), 52px); font-weight: 300; letter-spacing: -0.04em; line-height: 1; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
   .big small { font: 500 12px var(--mono); letter-spacing: 0.04em; color: var(--soft); }
-  .build { margin: 4px 0 0; max-width: min(480px, 54vh); }
+  .build { margin: 4px 0 0; max-width: min(440px, 44vh); }
   @media (min-width: 961px) and (max-height: 800px) { .intro .lead { display: none; } .build figcaption { margin-bottom: 4px; } }
   .build figcaption { margin-bottom: 10px; color: #7a3a24; }
   .prices { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 12px !important; }
