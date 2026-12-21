@@ -18,6 +18,9 @@ const parts = await getCollection('parts');
 const path = await getCollection('experience');
 const steps = path.map((r) => ({ ...r.data, id: r.id }));
 const since = path[0]?.data.from;
+// How I build and About keep their moves but play over fewer screens: SB and SA screens per step (home.ts reads them).
+const SB = 0.45, SA = 0.3;
+const f = (x: number) => +x.toFixed(3);
 ---
 <Base film title="" description={site.description}>
   <FilmStage />
@@ -30,16 +33,16 @@ const since = path[0]?.data.from;
         <p class="lead">I build websites, business systems, payment integrations and AI-assisted tools for businesses in Malaysia. Open to full-time roles too.</p>
         <p class="acts"><a class="btn" href="#contact" data-start>Start a project</a><a class="btn ghost" href="#work">See my work</a></p>
         <p class="hint mono" aria-hidden="true"><span class="fine">Press the ball to start a project · turn the dial to browse work</span><span class="touch">Tap the ball to start a project · tap the dial to browse work</span></p>
-        <ul class="facts mono"><li>Building since {since}</li><li>{projects.length} projects</li><li>ToyyibPay · Billplz · Stripe · CHIP</li><li>{site.location.split(', ').slice(-2).join(', ')}</li></ul>
+        <ul class="facts mono"><li>Building since {since}</li><li>{projects.length} projects, {projects.filter((x) => x.data.status === 'live').length} live now</li><li>ToyyibPay · Billplz · Stripe · CHIP</li><li>{site.location.split(', ').slice(-2).join(', ')}</li></ul>
       </div>
       <Image class="inline-still" src={arrival} alt="The SYAFIQ MS-06, a slim aluminium instrument with a screen, six keys and six coloured modules" widths={[640, 1100, 1600]} sizes="(max-width: 900px) 96vw, 60vw" loading="eager" />
       <p class="cue mono" aria-hidden="true"><span></span>Scroll</p>
     </div>
   </section>
 
-  <section class="scene" id="build" data-len={STEPS.length + 3} data-anchor="1" data-bg="#f3eee6" aria-labelledby="build-h">
+  <section class="scene" id="build" data-len={f((STEPS.length + 3) * SB)} data-anchor={SB} data-scale={SB} data-bg="#f3eee6" aria-labelledby="build-h">
     <div class="frame build">
-      <div class="card intro" data-at={`-1,1`}>
+      <div class="card intro" data-at={`-1,${SB}`}>
         <p class="mono kicker">How I build</p>
         <h2 id="build-h">What goes into<br />every project.</h2>
         <p class="lead">A system works like this instrument: a screen you use, a board that does the work, memory that keeps the records, ports for outside services, and a case that holds it all. Keep scrolling and it comes apart.</p>
@@ -48,7 +51,7 @@ const since = path[0]?.data.from;
         const tools = sortTools([...projects.flatMap((x) => x.data.stack), ...parts.flatMap((x) => x.data.tools)], false)[l.id];
         const proofs = projects.filter((x) => sortTools(x.data.stack)[l.id].length);
         return (
-          <article class="card part" data-at={`${i + 1},${i + 2}`} data-layer={l.id} aria-labelledby={`l-${l.id}`}>
+          <article class="card part" data-at={`${f((i + 1) * SB)},${f((i + 2) * SB)}`} data-layer={l.id} aria-labelledby={`l-${l.id}`}>
             <p class="mono soft">{i + 1} of {STEPS.length} · {l.part}</p>
             <h3 id={`l-${l.id}`}>{l.name}</h3>
             <p class="sum">{l.text}</p>
@@ -57,7 +60,7 @@ const since = path[0]?.data.from;
           </article>
         );
       })}
-      <div class="card dive" data-at={`${STEPS.length + 1},${STEPS.length + 1.55}`}>
+      <div class="card dive" data-at={`${f((STEPS.length + 1) * SB)},${f((STEPS.length + 1.55) * SB)}`}>
         <p class="mono kicker">Work</p>
         <p class="big">{projects.length} projects, each built from these parts.</p>
       </div>
@@ -68,7 +71,7 @@ const since = path[0]?.data.from;
   <WorkScene />
   <ServicesScene />
 
-  <section class="scene" id="about" data-len={steps.length} data-bg="#dde6ee" aria-labelledby="about-h">
+  <section class="scene" id="about" data-len={f(steps.length * SA)} data-scale={SA} data-bg="#dde6ee" aria-labelledby="about-h">
     <div class="frame about">
       <div class="card who">
         <p class="mono kicker">About</p>
@@ -76,9 +79,10 @@ const since = path[0]?.data.from;
         <p class="lead">Mobile apps first, then government IT, backend APIs and full-stack business systems. Each job lights up the parts I worked on.</p>
         <p class="acts"><a class="lnk" href="#contact" data-wa="Hi Syafiq, could you send me your resume?">Request my résumé</a><a class="lnk" href={site.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a><a class="lnk" href={site.github} rel="noopener" target="_blank">GitHub ↗</a></p>
       </div>
+      <ol class="yrs" aria-hidden="true">{steps.map((s, i) => <li data-i={i}><b>{s.from}</b><span>{s.org.replace(' Sdn Bhd', '').replace(/ \(.*\)/, '')}</span></li>)}</ol>
       <ol class="years">
         {steps.map((s, i) => (
-          <li class="card yr" data-at={`${i === 0 ? -0.3 : i},${i === steps.length - 1 ? steps.length + 0.3 : i + 1}`} data-i={i}>
+          <li class="card yr" data-at={`${i === 0 ? -0.3 : f(i * SA)},${i === steps.length - 1 ? f((steps.length + 0.3) * SA) : f((i + 1) * SA)}`} data-i={i}>
             <p class="year">{s.from}<span>{s.to !== s.from ? `–${s.to}` : ''}</span></p>
             <h3>{s.role}</h3>
             <p><b>{s.org}</b></p>

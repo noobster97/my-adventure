@@ -1,28 +1,33 @@
 ---
-// Work: one project per PER screens of scrolling. Each holds, opens into its own build (the instrument's four layers,
-// labelled with the project's real stack), closes again and slides on as the next arrives.
+// Work: the four strongest projects one by one (PER screens of scrolling each): each holds, opens into its own build
+// (the instrument's parts, labelled with the project's real stack), closes again and slides on. Then one last slide
+// with the other projects as a grid. Any project opens as a full-screen sheet; #work/<slug> links to it.
 // "Open project" grows the screenshot into a full-screen sheet (a <dialog>) with the whole story; #work/<slug> links to it.
 import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
 import Stack from './Stack.astro';
 import { LAYERS, sortTools } from '../../data/layers';
-const PER = 1.6; // screens of scrolling per project
+const PER = 1; // screens of scrolling per slide
+const FEATURED = 4; // shown one by one; the rest are in the "More projects" grid
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const N = projects.length;
+const featured = projects.slice(0, FEATURED), more = projects.slice(FEATURED);
+const SLIDES = featured.length + (more.length ? 1 : 0);
 const pad = (n: number) => String(n).padStart(2, '0');
 const host = (u: string) => new URL(u).hostname.replace('www.', '');
 ---
-<section class="scene solid" id="work" data-len={N * PER} data-per={PER} data-bg="#f3eee6" data-tone="dark" aria-labelledby="work-h">
+<section class="scene solid" id="work" data-len={SLIDES * PER} data-per={PER} data-bg="#f3eee6" data-tone="dark" aria-labelledby="work-h">
   <div class="frame work">
     <header class="whead">
       <p class="mono kicker">Work</p>
       <h2 id="work-h" class="visually-hidden">Things I've built</h2>
       <ol class="rail" aria-label="Jump to a project">
-        {projects.map((p, i) => <li><a href={`#work/${p.id}`} data-jump={i} aria-label={`${i + 1}. ${p.data.title}`}><span></span></a></li>)}
+        {featured.map((p, i) => <li><a href={`#work/${p.id}`} data-jump={i} aria-label={`${i + 1}. ${p.data.title}`}><span></span></a></li>)}
+        {more.length > 0 && <li><a href="#work" data-jump={featured.length} aria-label="More projects"><span></span></a></li>}
       </ol>
     </header>
     <div class="slides">
-      {projects.map((p, i) => {
+      {featured.map((p, i) => {
         const d = p.data;
         return (
           <article class="slide" data-at={`${i === 0 ? -1 : i * PER},${(i + 1) * PER}`} data-i={i} aria-labelledby={`t-${p.id}`}>
@@ -45,6 +50,24 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
           </article>
         );
       })}
+      {more.length > 0 && (
+        <article class="slide more" data-at={`${featured.length * PER},${(featured.length + 1) * PER}`} data-i={featured.length} aria-labelledby="more-h">
+          <div class="txt">
+            <p class="mono idx"><span>{pad(featured.length + 1)}</span> – {pad(N)}</p>
+            <h3 id="more-h">More projects</h3>
+            <p class="sum">{more.length} more systems: bookings, attendance and an investment app. Open any of them.</p>
+          </div>
+          <div class="grid">
+            {more.map((p) => (
+              <a class="mini" href={`#work/${p.id}`} data-open={p.id}>
+                <span class="mshot">{p.data.media[0] ? <Image src={p.data.media[0].src} alt="" widths={[480, 800]} sizes="(max-width: 900px) 44vw, 24vw" loading="lazy" /> : <span class="mono">{p.data.domain}</span>}</span>
+                <span class="mt">{p.data.title}</span>
+                <span class="mk">{p.data.kind} · {p.data.status === 'live' ? 'Live' : 'Delivered'}</span>
+              </a>
+            ))}
+          </div>
+        </article>
+      )}
     </div>
   </div>
 </section>
@@ -135,7 +158,17 @@ const host = (u: string) => new URL(u).hostname.replace('www.', '');
   .shot :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: top; }
   .blank { display: grid; place-content: center; gap: 10px; text-align: center; color: #eef2f6; background: radial-gradient(circle at 30% 20%, #3b4757, #26303b 60%); }
   .blank .big { font-size: clamp(28px, 3vw, 44px); font-weight: 300; letter-spacing: -0.03em; } .blank .mono { color: #f0ab90; }
+  /* More projects: a grid of the rest, each opening its sheet. */
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .mini { display: grid; gap: 6px; text-decoration: none; color: #eef2f6; }
+  .mshot { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #2a333e; color: #f0ab90; }
+  .mshot :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform 0.4s ease; }
+  .mini:hover .mshot :global(img) { transform: scale(1.04); }
+  .mt { font-size: 17px; letter-spacing: -0.01em; } .mk { font-size: 13px; color: #b9c3ce; }
+  .mini:hover .mt { color: #f0ab90; }
+  :global(html.film) .slide.more .grid { transform: translate3d(calc(var(--d, 0) * 100vw), 0, 0); }
   @media (max-width: 900px) {
+    .slide.more .grid { order: -1; } .mk { display: none; } .mt { font-size: 14px; }
     .slide { grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; gap: 18px; }
     .slide .win { order: -1; }
     .slide h3 { font-size: clamp(34px, 10vw, 48px); }

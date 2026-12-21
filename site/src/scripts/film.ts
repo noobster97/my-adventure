@@ -12,7 +12,7 @@ type Step = { el: HTMLElement; a: number; b: number };
 type Scene = { pan?: number; el: HTMLElement; id: string; frame: HTMLElement; min: number; len: number; start: number; anchor: number; steps: Step[]; dark: boolean; bg: number[] };
 export type FilmDetail = { t: number; vh: number; u: Record<string, number> };
 
-const T = 1; // screens of scrolling for one scene to hand over to the next
+export const T = 0.7; // screens of scrolling for one scene to hand over to the next
 const q = new URLSearchParams(location.search).get('film');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const filmOn = q !== 'off' && (!reduce || q === 'on');
@@ -88,7 +88,7 @@ if (main && filmOn) {
   }
 
   // Smooth scrolling (wheel and trackpad; touch keeps the phone's own momentum).
-  lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, autoRaf: true, anchors: false });
+  lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 1.15, autoRaf: true, anchors: false });
   lenis.on('scroll', render);
   let rt = 0;
   addEventListener('resize', () => {

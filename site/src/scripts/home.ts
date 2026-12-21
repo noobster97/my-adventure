@@ -1,7 +1,7 @@
 // Directs the one-page film: turns the scroll position (film events) into what the instrument does, which project
 // slide is showing, and opens project sheets.
 import type { FilmDetail } from './film';
-import { go, at, scrollToPx, pause, filmOn } from './film';
+import { go, at, scrollToPx, pause, filmOn, T as HANDOVER } from './film';
 
 const { steps, count } = (window as any).__home as { steps: { from: string; role: string; org: string; covers: string[]; names: string[] }[]; count: number };
 const fig = document.querySelector<HTMLElement>('.stage3d')!;
@@ -108,8 +108,15 @@ function placePages() {
 }
 fig.addEventListener('quad', (e) => { quad = (e as CustomEvent).detail; placePages(); });
 
-function direct({ u, t }: FilmDetail) {
-  const b = u.build, w = u.work, sv = u.services, a = u.about, c = u.contact, press = seg(c, -0.35, -0.05);
+function direct({ u: raw, t }: FilmDetail) {
+  // The moves below are written for a hand-over one screen long; film.ts uses a shorter one, so the part of each
+  // scene before it starts (its hand-over, negative) is stretched back to -1..0. Inside a scene nothing changes.
+  const u = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v < 0 ? v / HANDOVER : v])) as Record<string, number>;
+  // How I build and About play their steps over fewer screens: back to one unit per step for the moves below.
+  const SB = Number(document.getElementById('build')?.dataset.scale || 1), SA = Number(document.getElementById('about')?.dataset.scale || 1);
+  const b = u.build >= 0 ? u.build / SB : u.build, w = u.work, sv = u.services, a = u.about >= 0 ? u.about / SA : u.about, c = u.contact, press = seg(c, -0.35, -0.05);
+  // The row of years on About: the one being shown is highlighted.
+  document.querySelectorAll<HTMLElement>('#about .yrs li').forEach((li, i) => li.classList.toggle('on', i === clamp(Math.floor(a + 0.15), 0, steps.length - 1) && a > -0.5));
   for (const id of PAGES) state[id] = { z: 0, s: 1, on: false };
   // Instrument: comes apart through "how I build", goes back together, then the camera settles square above the screen.
   const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - (E - 0.3)) / 0.45));
@@ -152,7 +159,7 @@ function direct({ u, t }: FilmDetail) {
   send('key-on', KEY[here] ?? -1);
   send('progress', +clamp(t / (window as any).__filmTotal || 0).toFixed(3));
   send('hint', b < -0.4);
-  document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, E - 0.4, E))).toFixed(3));
+  document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, E + 0.5, E + 0.75))) /* stays behind the words until "N projects…" has gone */.toFixed(3));
   const open = sv < -1 ? explode : 0; // Services shows it assembled; parts not picked hover above (see 'build')
   send('explode', c > -1 ? 0 : open);
   send('part', '');
@@ -203,6 +210,7 @@ function direct({ u, t }: FilmDetail) {
     const d = clamp(i - f, -1, 1); el.style.setProperty('--d', d.toFixed(4));
     if (Math.abs(d) < 0.5) cur = i;
     const fr = wp - i, open = w < 0 ? 0 : seg(fr, 0.04, 0.24) * (1 - seg(fr, 0.56, 0.72));
+    const grid = el.querySelector<HTMLElement>('.grid'); if (grid) grid.style.visibility = Math.abs(d) >= 0.999 ? 'hidden' : ''; // waiting off screen
     const stk = stacks[i]; if (stk) { stk.style.visibility = Math.abs(d) >= 0.999 ? 'hidden' : ''; stk.style.setProperty('--e', open.toFixed(4)); stk.style.setProperty('--f', seg(fr, 0.26, 0.5).toFixed(4)); }
   });
   slides.forEach((el, i) => el.classList.toggle('cur', i === cur));
@@ -267,17 +275,18 @@ if (m0) requestAnimationFrame(() => { go('work', true); openProject(m0[1], null,
 let lensDive = false;
 const lensCam = (): Cam => { const t = (targets ?? ROUGH).lens ?? { c: [2.4, 0.42, 0.6], s: 1 }; return { ...K.about(), az: 10, el: 62, look: t.c, size: 0.5, fit: 0.9, sx: 0, sy: 0 }; };
 const startProject = () => go('contact', false, () => document.querySelector<HTMLTextAreaElement>('#cf-msg')?.focus({ preventScroll: true }));
-const openAt = (slug: string, i: number) => {
-  // Glide to the project in Work, then its view grows open out of the screenshot.
-  scrollToPx(at('work', i * PER + 0.05), false, () => { const slide = slides[i]; openProject(slug, slide?.querySelector('.shot') || slide, true); });
+const openAt = (slug: string) => {
+  // Glide to the project in Work (its own slide, or the "More projects" grid), then its view grows open out of it.
+  const i = Math.max(0, slides.findIndex((s) => s.querySelector(`[data-open="${slug}"]`))), slide = slides[i];
+  scrollToPx(at('work', i * PER + 0.05), false, () => openProject(slug, slide?.querySelector(`.shot[data-open="${slug}"], [data-open="${slug}"] .mshot`) || slide, true));
 };
 addEventListener('instrument', (e) => {
   const d = (e as CustomEvent).detail as { type: string; to?: string; slug?: string; i?: number; on?: boolean };
   if (d.type === 'go' && d.to) {
     go(d.to.replace(/^.*#/, ''));
   } else if (d.type === 'idea') setTimeout(startProject, 900); // after the ball sinks and the board lights up
-  else if (d.type === 'project' && d.slug != null) openAt(d.slug, d.i ?? 0);
-  else if (d.type === 'ports') scrollToPx(at('build', 4.4));
+  else if (d.type === 'project' && d.slug != null) openAt(d.slug);
+  else if (d.type === 'ports') scrollToPx(at('build', 4.4 * Number(document.getElementById('build')?.dataset.scale || 1)));
   else if (d.type === 'simple') {
     lensDive = true; if (latest) direct(latest);
     const u = new URL(location.href); u.searchParams.set('film', 'off'); setTimeout(() => location.assign(u.href), 950);

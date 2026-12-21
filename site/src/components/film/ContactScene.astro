@@ -12,6 +12,7 @@ import { url } from '../../lib';
       <p class="mono kicker">Contact</p>
       <h2 id="contact-h">Tell me what<br />you need.</h2>
       <p class="lead">I reply within a day, in Bahasa Melayu or English. Hiring for a role? Use the same form.</p>
+      <ul class="promise" aria-label="What to expect"><li>Free first chat</li><li>Clear quote before any work</li><li>You own everything</li></ul>
       <ul class="ways">
         <li><a class="btn" href="#contact-form" data-wa="Hi Syafiq, I would like to talk about a project.">WhatsApp me</a></li>
         <li><a class="btn ghost" href="#contact-form" data-mail="Hello Syafiq">Email me</a></li>
@@ -76,6 +77,9 @@ import { url } from '../../lib';
   .kicker { color: var(--accent); }
   .say { display: grid; gap: 12px; }
   .say h2 { font-size: clamp(40px, min(5.4vw, 8vh), 84px); letter-spacing: -0.055em; line-height: 0.92; }
+  .promise { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .promise li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; background: rgba(251, 248, 243, 0.8); font-size: 13px; }
+  .promise li::before { content: '✓'; color: var(--accent); font-weight: 600; }
   .ways { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
   .lnk { font-size: 15px; text-decoration: none; border-bottom: 1px solid currentColor; }
   .lnk:hover { color: var(--accent); }

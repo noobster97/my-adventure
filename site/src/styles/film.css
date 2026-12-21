@@ -177,3 +177,13 @@ html.film:has(.stage3d[data-scene='live']) .hero .hint { display: block; }
 @media (pointer: coarse) { .hero .hint .fine { display: none; } .hero .hint .touch { display: inline; } }
 /* Only the section on screen takes clicks: nothing in a hidden section can sit in front of the instrument. */
 html.film main.film .scene:not(.cur), html.film main.film .scene:not(.cur) * { pointer-events: none !important; }
+
+/* About: every year in one row, the one being shown highlighted. */
+.yrs { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
+.yrs li { flex: 1; display: grid; gap: 2px; padding: 8px 8px 6px; border-top: 3px solid rgba(38, 48, 59, 0.15); font-size: 11px; color: var(--soft); transition: border-color 0.3s, color 0.3s; min-width: 0; }
+.yrs li b { font-size: 15px; font-weight: 400; color: var(--ink); }
+.yrs li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yrs li.on { border-color: #f0ab90; color: var(--ink); }
+.yrs li.on b { color: var(--accent); }
+html:not(.film) .yrs { display: none; }
+html.film #about .yrs { clip-path: inset(-20px calc((1 - var(--aw, 0)) * 100%) -20px -20px); }
