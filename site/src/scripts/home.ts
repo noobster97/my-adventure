@@ -153,15 +153,19 @@ function direct({ u, t }: FilmDetail) {
   send('progress', +clamp(t / (window as any).__filmTotal || 0).toFixed(3));
   send('hint', b < -0.4);
   document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, E - 0.4, E))).toFixed(3));
-  const open = sv < -1 ? explode : a < -1 ? seg(sv, -0.2, 0.08) : 1 - seg(a, -0.85, -0.2);
+  const open = sv < -1 ? explode : 0; // Services shows it assembled; parts not picked hover above (see 'build')
   send('explode', c > -1 ? 0 : open);
   send('part', '');
   // How I build: the part being explained. Services: what the estimate has picked (nothing picked: all of it).
   // About: the case is always there; the rest lights up as each job added it.
   const year = steps[clamp(Math.floor(a + 0.15), 0, steps.length - 1)];
   const inServices = sv > -0.45 && a < -0.6;
-  const lit = sv < -1 ? layer : inServices ? (est.groups.length ? est.groups : '') : a > -1 && c < -0.5 ? ['hosting', ...year.installed] : '';
+  const lit = sv < -1 ? layer : inServices ? ['case', ...est.groups] : a > -1 && c < -0.5 ? ['hosting', ...year.installed] : '';
   send('layer', lit);
+  // Services builds the instrument as packages are picked: what is not picked hovers above the empty case.
+  const buildK = sv < -1 || a > -0.4 ? 0 : seg(sv, -0.2, 0.08) * (1 - seg(a, -0.9, -0.45));
+  const picked = new Set(est.groups);
+  send('build', { k: +buildK.toFixed(3), on: { ui: picked.has('ui'), plugs: picked.has('plugs'), backend: picked.has('backend'), data: picked.has('data'), hosting: picked.has('hosting') } });
   // Cables plug into the jacks on the Integrations step, for what the estimate picked, and on About once a job added them.
   const tour = sv < -1 ? seg(b, NL - 1.02, NL - 0.55) * (1 - seg(b, E - 0.35, E - 0.05)) : 0;
   const about = a > -1 && c < -0.5 && year.installed.includes('plugs') ? seg(a, -0.4, 0) : 0;

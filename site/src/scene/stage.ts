@@ -169,11 +169,12 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   // Focus (How I build, About): what is being explained stays solid and the rest dims. Every mesh belongs to one group,
   // the way the hardware works: screen, keys and controls = ui; the jacks (and cables) = plugs; the logic board =
   // backend; its memory chips = data; the case (base shell and top frame) = hosting.
-  const GROUPS = ['ui', 'plugs', 'backend', 'data', 'hosting'] as const;
-  const groupMats: Record<string, THREE.Material[]> = { ui: [], plugs: [], backend: [], data: [], hosting: plateMats };
+  // hosting = the lid (top plate); case = the base shell, which lights with hosting and stays solid in Services.
+  const GROUPS = ['ui', 'plugs', 'backend', 'data', 'hosting', 'case'] as const;
+  const groupMats: Record<string, THREE.Material[]> = { ui: [], plugs: [], backend: [], data: [], hosting: plateMats, case: [] };
   const under = (o: THREE.Object3D, top: THREE.Object3D | undefined) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === top) return true; return false; };
   const groupOf = (m: THREE.Object3D, layer: string) =>
-    layer === 'base' ? 'hosting' : layer === 'board' ? (under(m, I.layers.storage) ? 'data' : 'backend') : under(m, I.parts.integ) ? 'plugs' : 'ui';
+    layer === 'base' ? 'case' : layer === 'board' ? (under(m, I.layers.storage) ? 'data' : 'backend') : under(m, I.parts.integ) ? 'plugs' : 'ui';
   for (const k of ['base', 'board', 'inserts']) {
     I.layers[k].traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh || m.renderOrder === 1) return;
@@ -185,6 +186,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
   // detail: one group, a list of groups to keep solid, or '' for none.
   figure.addEventListener('layer', (e) => {
     const d = (e as CustomEvent).detail as string | string[]; const on = new Set(Array.isArray(d) ? d : d ? [d] : []);
+    if (on.has('hosting')) on.add('case');
     for (const g of GROUPS) dim[g].goal = on.size && !on.has(g) ? 1 : 0; invalidate();
   });
 
@@ -234,10 +236,31 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
 
 
   figure.addEventListener('part', (e) => { const id = (e as CustomEvent).detail; for (const k in lift) lift[k].goal = k === id ? 1 : 0; ghost.goal = id ? 1 : 0; invalidate(); });
+  // Services builds the instrument as packages are picked: parts not picked hover above the empty case ('build'
+  // detail: { k: how far Services is in (0..1), on: { ui, plugs, backend, data, hosting } }); picked ones drop into place.
+  const OUT = { ui: 1.7, plugs: 1.7, backend: 0.95, data: 0.55, hosting: 2.6 } as Record<string, number>;
+  const out: Record<string, { now: number; goal: number }> = Object.fromEntries(Object.keys(OUT).map((k) => [k, { now: 0, goal: 0 }]));
+  let buildT = 0;
+  figure.addEventListener('build', (e) => {
+    const d = (e as CustomEvent).detail as { k: number; on: Record<string, boolean> };
+    for (const g in out) out[g].goal = d.k * (d.on[g] ? 0 : 1); invalidate();
+  });
+  function stepBuild() {
+    let moving = false; const now = performance.now(), dt = Math.min(0.1, (now - (buildT || now)) / 1000) || 1 / 60; buildT = now;
+    const ease = 1 - Math.exp(-dt * 6);
+    for (const g in out) { const o = out[g], d = o.goal - o.now; o.now += d * ease; if (Math.abs(d) > 0.001) moving = true; else o.now = o.goal; }
+    if (!moving) buildT = 0;
+    return moving;
+  }
   function applyExplode() {
     const e = explode.now;
-    I.layers.board.position.y = e * LIFT.board; I.layers.inserts.position.y = e * LIFT.inserts; I.layers.plate.position.y = e * LIFT.plate;
+    I.layers.board.position.y = e * LIFT.board; I.layers.inserts.position.y = e * LIFT.inserts; I.layers.plate.position.y = e * LIFT.plate + out.hosting.now * OUT.hosting;
+    I.layers.storage.position.y = out.data.now * OUT.data;
+    for (const k of ['screen', 'keys', 'idea']) I.parts[k].position.y = out.ui.now * OUT.ui;
     for (const id in PART_OBJ) { const o = PART_OBJ[id]; const b = id === '01' ? e * LIFT.board : baseY.get(o)!; o.position.y = b + lift[id].now * 0.3 * e; (halos[id]?.material as THREE.MeshBasicMaterial | undefined)?.setValues({ opacity: 0.55 * lift[id].now * e }); }
+    I.layers.board.position.y += out.backend.now * OUT.backend;
+    for (const k of ['data', 'intel', 'exp', 'next']) I.parts[k].position.y += out.ui.now * OUT.ui;
+    I.parts.integ.position.y += out.plugs.now * OUT.plugs;
   }
   // A soft peach glow in the slot a part lifts out of.
   const glowMat = () => new THREE.MeshBasicMaterial({ color: PAL.c.orange, transparent: true, opacity: 0, depthWrite: false });
@@ -549,6 +572,7 @@ export async function mountStage(figure: HTMLElement, tier: Tier) {
       for (const m of groupMats[k]) { m.opacity = o; m.depthWrite = o > 0.95; }
     }
     if (stepCables()) moving = true;
+    if (stepBuild()) moving = true;
     applyExplode();
     for (const id in install) { const s = install[id]; s.now += (s.goal - s.now) * 0.25; if (Math.abs(s.goal - s.now) > 0.003) moving = true; else s.now = s.goal; }
     applyInstall();
