@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idea: Batik</title>
+<meta name="claude:search" content="A working sketch of a portfolio opening screen: a batik cloth drawn in white wax lines that the visitor fills with dye by touching it. The dye spreads like real ink and stops at the wax.">
+<style>
+@font-face{font-family:Caprasimo;src:url(fonts/caprasimo-latin-400-normal.woff2)}@font-face{font-family:Figtree;src:url(fonts/figtree-latin-wght-normal.woff2);font-weight:300 900}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#f6efe2}body{font:500 17px/1.45 Figtree,sans-serif;color:#1c1330}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.bar{position:fixed;left:50%;bottom:22px;translate:-50% 0;display:flex;align-items:center;gap:12px;padding:10px 12px;background:#1c1330;color:#fff;border-radius:40px;max-width:calc(100vw - 24px)}
+.pots{display:flex;gap:6px}.pots button{width:44px;height:44px;border-radius:50%;border:3px solid transparent;background:var(--c);cursor:pointer;background-clip:padding-box}.pots button[aria-pressed=true]{border-color:#fff}
+.bar .do{height:44px;padding:0 18px;border-radius:30px;border:0;background:#fff;color:#1c1330;font:700 16px Figtree,sans-serif;cursor:pointer;white-space:nowrap}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.tag{position:fixed;padding:12px 16px;max-width:290px;background:#fff;color:#1c1330;border-radius:14px;font-size:16px;opacity:0;pointer-events:none;transition:opacity .25s;box-shadow:0 10px 40px #1c133055}.tag.on{opacity:1}.tag b{display:block;font:400 23px/1.1 Caprasimo,serif;margin-bottom:4px}
+.back{position:fixed;left:18px;top:16px;padding:9px 15px;background:#1c1330;color:#fff;border-radius:30px;text-decoration:none;font-weight:700;font-size:15px}
+h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:560px){.bar{gap:6px}.pots{gap:3px}.pots button{width:32px;height:44px;border-radius:20px}.bar{padding:8px}.bar .do{padding:0 12px;font-size:15px}}
+</style></head><body>
+<h1>Everything I build starts as a line. Muhammad Syafiq, full-stack developer</h1>
+<canvas id="c" aria-label="A batik cloth. Touch it to drop dye."></canvas><a class="back" href="index.html">All ideas</a>
+<div class="tag" id="tag" role="status"></div>
+<div class="bar"><div class="pots" id="pots" role="group" aria-label="Dye colour"></div><button class="do" id="boil">Melt the wax</button></div>
+<script>{
+const cv=document.getElementById('c'),gl=cv.getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});gl.getExtension('EXT_color_buffer_float');gl.getExtension('OES_texture_float_linear');
+let W=innerWidth,H=innerHeight;const DPR=Math.min(devicePixelRatio||1,2),tall=()=>H>W*1.1;
+// Dyes are stored as what they absorb, so two colours mix the way ink does, not the way light does.
+const DYES=[['Indigo','#1f2fa8'],['Magenta','#e0167f'],['Turquoise','#00a7b5'],['Saffron','#ffb400'],['Vermilion','#f2401d'],['Violet','#6a1fb0']];
+const absorb=h=>[1,3,5].map(i=>-Math.log(Math.max(.012,parseInt(h.slice(i,i+2),16)/255)));
+let dye=1;const GROUND='#17278c',LEAF='#0f9f8f',GREEN='#3aa655',SUN='#ffb400',RED='#f03e1f',PINK='#e8207f',SKY='#29b6e0',NONE='#ffffff';
+// ---- the drawing: everything in wax, as a real cloth is drawn before any colour touches it
+const wax=document.createElement('canvas'),plan=document.createElement('canvas'),when=document.createElement('canvas');let spots=[];
+const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(77123);
+function draw(){
+  wax.width=Math.round(W*DPR);wax.height=Math.round(H*DPR);plan.width=when.width=wax.width;plan.height=when.height=wax.height;
+  // Three drawings at once: the wax, which dye each shape is meant for, and when it gets dyed.
+  const g0=wax.getContext('2d'),gp=plan.getContext('2d'),gt=when.getContext('2d'),all=[g0,gp,gt];
+  const g=new Proxy(g0,{get(o,k){if(k==='wipe')return(c,t)=>{g0.save();g0.globalCompositeOperation='destination-out';g0.fill();g0.restore();gp.fillStyle=c;gp.fill();gt.fillStyle=`rgb(${t*255|0},0,0)`;gt.fill()};const v=o[k];if(typeof v!=='function')return v;return/stroke|^fill|measure/.test(k)?v.bind(o):(...a)=>{let r;for(const q of all)r=q[k](...a);return r}},set(o,k,v){o[k]=v;return true}});
+  g.scale(DPR,DPR);const gr=gt.createLinearGradient(W,H*.1,0,H*.9);gr.addColorStop(0,'rgb(115,0,0)');gr.addColorStop(1,'rgb(235,0,0)');gt.fillStyle=gr;gt.fillRect(0,0,W,H);gp.fillStyle=GROUND;gp.fillRect(0,0,W,H);const soon=(x,y)=>.02+.36*Math.min(1,Math.hypot(x-W*.75,y-H*.7)/Math.hypot(W,H)/.75)+rnd()*.06;g.lineCap=g.lineJoin='round';g.strokeStyle=g.fillStyle='#fff';spots=[];
+  const u=Math.min(W,H*1.5)/1440*(tall()?1.9:1),L=Math.max(2.4,3.6*u),line=(w=1)=>{g.lineWidth=L*w;g.stroke()},taken=[];
+  const S=(x,y,r,rot,f)=>{g.save();g.translate(x,y);g.rotate(rot);g.scale(r,r);const st=g.stroke.bind(g);f((w=1)=>{g.save();g.setTransform(DPR,0,0,DPR,0,0);g.lineWidth=L*w;st();g.restore()});g.restore()};
+  // ---- headline, outlined in wax so each letter is a pool for dye
+  const lines=tall()?['Everything','I build','starts as','a line.']:['Everything I build','starts as a line.'];let fs=tall()?W*.158:Math.min(W*.092,H*.18);g.font=`400 ${fs}px Caprasimo`;g.textBaseline='alphabetic';
+  const x0=tall()?W*.06:W*.055,y0=tall()?H*.19:H*.31;const boxes=[];
+  // ---- motifs. petals, leaves and vines first; anything under the letters is wiped before they go down
+  let tm=.1;const hibiscus=(x,y,r,rot,col=PINK)=>{tm=soon(x,y)+.05;for(let k=0;k<5;k++){const a=rot+k*Math.PI*2/5;S(x,y,r,a,s=>{g.beginPath();g.moveTo(.1,-.05);g.bezierCurveTo(.3,-.5,.78,-.62,.98,-.3);g.bezierCurveTo(1.12,-.12,1.02,.02,1.06,.12);g.bezierCurveTo(1.1,.42,.62,.6,.1,.07);g.closePath();g.wipe(col,tm);s(1.15);
+      for(const q of[-.22,0,.22]){g.beginPath();g.moveTo(.24,q*.25);g.quadraticCurveTo(.5,q*.9,.8,q*1.15);s(.5)}});}
+    S(x,y,r,rot+.3,s=>{g.beginPath();g.moveTo(0,0);g.bezierCurveTo(.3,-.1,.5,.12,.78,-.06);s(1.3);for(let i=0;i<7;i++){g.beginPath();g.arc(.5+i*.05,.02-i*.012+(i%2?.06:-.06),.025,0,7);g.fill()}g.beginPath();g.arc(0,0,.12,0,7);s(1)})};
+  const leaf=(x,y,r,rot,c=LEAF)=>{tm=soon(x,y);S(x,y,r,rot,s=>{g.beginPath();g.moveTo(0,0);g.bezierCurveTo(.25,-.42,.75,-.36,1.15,0);g.bezierCurveTo(.75,.3,.25,.34,0,0);g.wipe(c,tm);s(1);g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(.55,-.06,1.08,0);s(.6);for(let i=1;i<6;i++)for(const q of[-1,1]){g.beginPath();g.moveTo(i*.16,-.02);g.lineTo(i*.16+.14,q*(.2-.028*Math.abs(i-2.5)*1.6));s(.42)}});};
+  const curl=(x,y,r,rot,f=1)=>{S(x,y,r,rot,s=>{g.scale(1,f);g.beginPath();g.moveTo(0,0);g.bezierCurveTo(.5,-.5,1.2,-.3,1.1,.2);g.bezierCurveTo(1,.6,.5,.5,.6,.18);g.bezierCurveTo(.66,.02,.88,.06,.84,.22);s(1);for(let i=0;i<5;i++){g.beginPath();g.arc(.2+i*.2,-.42+Math.abs(i-2)*.05,.032,0,7);g.fill()}})};
+  // The projects are motifs too: each one is a flower in the pattern that opens when touched.
+  const pod=(x,y,r,name,text,f,c)=>{tm=soon(x,y);for(let k=0;k<14;k++){const a=k*Math.PI/7;S(x,y,r,a,s=>{g.beginPath();g.moveTo(.86,-.17);g.quadraticCurveTo(1.32,0,.86,.17);g.wipe(k%2?SUN:RED,tm);s(.85)});}
+    S(x,y,r,0,s=>{g.beginPath();g.arc(0,0,.86,0,7);g.wipe(c,tm+.05);s(1.2);f(s)});spots.push({x,y,r:r*1.15,name,text})};
+  const rr=(x,y,w,h,q)=>{g.beginPath();g.roundRect(x,y,w,h,q)};
+  const camera=s=>{rr(-.5,-.28,1,.66,.1);s();g.beginPath();g.arc(0,.06,.22,0,7);s();g.beginPath();g.arc(0,.06,.1,0,7);s(.7);rr(-.2,-.44,.4,.16,.05);s(.8)},
+  coin=s=>{for(const[x,y]of[[-.22,.24],[.22,.24],[0,-.16]]){g.beginPath();g.arc(x,y,.27,0,7);g.wipe(SUN,tm);s();g.beginPath();g.arc(x,y,.17,0,7);s(.6)}},
+  cal=s=>{rr(-.46,-.42,.92,.86,.08);s();g.beginPath();g.moveTo(-.46,-.16);g.lineTo(.46,-.16);for(const x of[-.15,.15]){g.moveTo(x,-.16);g.lineTo(x,.44)}g.moveTo(-.46,.14);g.lineTo(.46,.14);s(.8)},
+  phone=s=>{rr(-.27,-.52,.54,1.04,.1);s();for(const[x,y]of[[-.13,-.26],[.05,-.26],[-.13,-.06]]){g.beginPath();g.rect(x,y,.13,.13);s(.7)}g.beginPath();g.rect(.08,-.02,.07,.07);g.fill();g.beginPath();g.moveTo(-.12,.3);g.lineTo(.12,.3);s(.9)},
+  swatch=s=>{for(let i=0;i<4;i++){g.save();g.rotate(-.75+i*.5);rr(-.13,-.62,.26,.62,.06);g.wipe([PINK,SUN,LEAF,RED][i],tm);s();g.restore()}};
+  const P=tall()?[[.24,.60,camera],[.75,.565,cal],[.5,.765,coin]]:[[.595,.71,camera],[.78,.60,cal],[.925,.82,coin],[.40,.80,phone],[.915,.14,swatch]];
+  const info=new Map([[camera,['MaiGambar','Photographers get their own booking page, take payments and manage clients.']],[cal,['Rumah Kawin MADAD','Hall booking with a live calendar. A taken session cannot be booked twice.']],[coin,['mAIspend','Type “nasi lemak RM8.50”. It tells you what is safe to spend today.']],[phone,['Student Attendance','Students scan in with a phone. Staff see it the same moment.']],[swatch,['Design Web Visualizer','See colours and fonts on a real page before building it.']]]);
+  const R=(tall()?.135*W:.088*Math.min(W,H*1.6));const F=tall()?[[.98,.08,.2],[.04,.46,.17],[.98,.75,.17],[.1,.84,.16]]:[[.66,.03,.12],[.07,.77,.14],[1,.47,.1],[.50,1.,.1],[.235,.93,.1],[.76,1.0,.1],[.03,.02,.1]];
+  const M=Math.min(W,H*1.6);let fi=0;
+  // vines behind: a loose lattice of curls and leaves so no part of the cloth is bare
+  const step=M*(tall()?.26:.118);for(let y=-step*.3;y<H+step;y+=step*.86)for(let x=-step*.3+((y/step/.86|0)%2)*step*.5;x<W+step;x+=step){const a=rnd()*6.28;curl(x,y,step*.42,a,rnd()<.5?-1:1);leaf(x+Math.cos(a+2)*step*.1,y+Math.sin(a+2)*step*.1,step*.5,a+2.2+rnd(),rnd()<.6?LEAF:GREEN);for(let i=0;i<3;i++){g.beginPath();g.arc(x+(rnd()-.5)*step*.9,y+(rnd()-.5)*step*.9,L*.8,0,7);g.fill()}}
+  for(const[x,y,r]of F){const X=x*W,Y=y*H,q=r*M;for(let k=0;k<4;k++)leaf(X,Y,q*1.35,k*1.57+.5+x*3,k%2?GREEN:LEAF);hibiscus(X,Y,q,x*5+y,fi++%2?RED:PINK)}
+  P.forEach(([x,y,f],i)=>pod(x*W,y*H,R,...info.get(f),f,[SKY,PINK,LEAF,RED,SKY][i]));
+  // letters: wipe a soft halo, then lay the outline
+  g.font=`400 ${fs}px Caprasimo`;lines.forEach((t,i)=>{const y=y0+i*fs*.98;g.save();g.globalCompositeOperation='destination-out';g.lineWidth=fs*.17;g.strokeText(t,x0,y);g.fillText(t,x0,y);g.restore();gp.font=g0.font;gp.lineJoin='round';gp.lineWidth=fs*.17;gp.strokeStyle=GROUND;gp.strokeText(t,x0,y);gt.font=g0.font;gt.lineWidth=fs*.17;gt.lineJoin='round';gt.strokeStyle=gr;gt.strokeText(t,x0,y)});
+  lines.forEach((t,i)=>{gp.fillStyle=NONE;gp.fillText(t,x0,y0+i*fs*.98)});
+  lines.forEach((t,i)=>{const y=y0+i*fs*.98;g.lineWidth=fs*.17+L*1.6;g.strokeText(t,x0,y)});
+  g.save();g.globalCompositeOperation='destination-out';lines.forEach((t,i)=>{const y=y0+i*fs*.98;g.lineWidth=fs*.17-L*.2;g.strokeText(t,x0,y);g.fillText(t,x0,y)});g.restore();
+  lines.forEach((t,i)=>{const y=y0+i*fs*.98;g.lineWidth=L*1.5;g.strokeText(t,x0,y);let x=x0;for(const c of t){const w=g.measureText(c).width;if(c!==' ')boxes.push([x+w/2,y-fs*.28,w,fs]);x+=w}});
+  letters=boxes;head={x:x0,y:y0,fs,lines};
+}
+let letters=[],head;
+// ---- cloth simulation: dye soaks along the weave, wet cloth carries it, wax stops it
+const VS=`#version 300 es
+out vec2 v;void main(){vec2 p=vec2(gl_VertexID%2,gl_VertexID/2)*2.;v=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+const NOISE=`float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}float fb(vec2 p){return n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.15+n(p*8.7)*.08;}`;
+// How open each thread is to dye (wax closes it), worked out once so every step of the soak is cheap.
+const PREP=`#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D w;uniform float asp;${NOISE}
+void main(){vec2 q=v*vec2(asp,1.);o=vec4(1.-smoothstep(.25,.6,texture(w,v).a),.55*(.55+.9*n(q*190.)),n(q*34.),clamp(fb(q*4.5)*1.6-.3,0.,1.));}`;
+const SIM=`#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D s,w;uniform vec2 px;uniform int nd;uniform vec4 d[24];uniform vec3 dc[24];uniform float asp,T;uniform sampler2D pl,tm;
+void main(){vec4 c=texture(s,v),P=texture(w,v),sum=vec4(0);
+if(P.r>.01){vec2 X=vec2(px.x,0.),Y=vec2(0.,px.y);vec4 a=texture(s,v+X),b=texture(s,v-X),e=texture(s,v+Y),f=texture(s,v-Y);vec4 k=vec4(texture(w,v+X).r,texture(w,v-X).r,texture(w,v+Y).r,texture(w,v-Y).r)*P.r;
+vec4 r=min(k*clamp(max(vec4(a.a,b.a,e.a,f.a),vec4(c.a))*1.4,0.,1.)*P.g*.43,.245);sum=(a-c)*r.x+(b-c)*r.y+(e-c)*r.z+(f-c)*r.w;}
+c+=sum;c.a*=.9965;
+if(T>0.&&P.r>.2){float t0=texture(tm,v).r+.1*P.b,on=smoothstep(t0,t0+.02,T)*(1.-smoothstep(t0+.16,t0+.24,T));if(on>0.){vec3 a=-log(max(texture(pl,v).rgb,.02));float am=.5+.85*P.a;c.rgb+=(a*am-c.rgb)*on*.075;c.a=mix(c.a,.55,on*.2);}}
+for(int i=0;i<nd;i++){vec2 q=(v-d[i].xy)*vec2(asp,1.);float r=d[i].z*(.8+.4*P.b);float f=smoothstep(r,r*.35,length(q))*P.r*d[i].w;c.rgb=mix(c.rgb,c.rgb*.55+dc[i],f*.75);c.a=min(1.4,c.a+f);}
+o=c;}`;
+const SHOW=`#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D s,w;uniform vec2 px,res;uniform float boil,t;uniform vec2 m;${NOISE}
+void main(){vec2 p=v*res;vec4 c=texture(s,v);float g=0.;vec4 cx=texture(s,v+vec2(px.x,0.)),cy=texture(s,v+vec2(0.,px.y));float edge=length(cx.rgb-c.rgb)+length(cy.rgb-c.rgb);
+float wv=(sin(p.x*2.1)*.5+.5)*(sin(p.y*2.1)*.5+.5);float weave=.93+.07*wv+.05*(n(p*vec2(.9,.06))-.5)+.05*(n(p*vec2(.06,.9))-.5);
+float mot=.82+.36*fb(p*.012);vec3 a=c.rgb*mot*(1.+edge*.5);
+float wx=texture(w,v).a;
+// hot wax cracks as the cloth is handled: hairlines of dye leak into the white
+float cr=1.-smoothstep(.0,.05,abs(fb(p*.02)-.5));cr*=smoothstep(.45,.7,n(p*.006+3.));
+vec3 near=(texture(s,v+px*3.).rgb+texture(s,v-px*3.).rgb+texture(s,v+px*vec2(3.,-3.)).rgb+texture(s,v+px*vec2(-3.,3.)).rgb)*.25;
+vec3 cloth=vec3(.985,.955,.895);a=mix(a,near*cr*.55,smoothstep(.3,.75,wx));vec3 col=cloth*exp(-a);
+// before boiling, wax sits proud of the cloth: shiny, honey coloured, slightly lit
+float wl=texture(w,v-vec2(1.6,1.6)/res).a,wr=texture(w,v+vec2(1.6,1.6)/res).a;float b=(1.-boil);vec3 hot=mix(vec3(.93,.72,.36),vec3(1.,.93,.72),clamp(.5+(wr-wl)*.9,0.,1.));col=mix(col,hot,wx*b*.92);col*=1.-.22*b*clamp(texture(w,v+vec2(-2.5,3.5)/res).a-wx,0.,1.);
+float fold=.965+.05*fb(vec2(v.x*3.+v.y*.6,v.y*1.3)+t*.01);col*=weave*fold;o=vec4(col,1.);}`;
+const prog=(f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,f]]){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));gl.attachShader(p,x)}gl.linkProgram(p);return new Proxy({p},{get:(o,k)=>k==='p'?p:(o[k]??=gl.getUniformLocation(p,k))})};
+const prep=prog(PREP),sim=prog(SIM),show=prog(SHOW);let A,B,wt,ws,sw,sh;gl.bindVertexArray(gl.createVertexArray());
+const tex=(w,h,int,fmt,type,data)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);if(data){gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,int,fmt,type,data)}else gl.texImage2D(gl.TEXTURE_2D,0,int,w,h,0,fmt,type,null);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t};
+const target=()=>{const t=tex(sw,sh,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT),f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);return{t,f}};
+let pt,tt;const DUR=430;let queue=[],boil=0,boilTo=0,live=true;
+function setup(){W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);draw();const k=Math.min(1,(new URLSearchParams(location.search).get('k')||900)/Math.max(W,H));sw=Math.round(W*k);sh=Math.round(H*k);A=target();B=target();wt=tex(0,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,wax);
+  // the simulation sees slightly fatter wax so nothing leaks at low resolution
+  const c=document.createElement('canvas');c.width=sw;c.height=sh;const g=c.getContext('2d');for(const[x,y]of[[0,0],[.6,0],[-.6,0],[0,.6],[0,-.6]])g.drawImage(wax,x,y,sw,sh);const small=q=>{const k=document.createElement('canvas');k.width=sw;k.height=sh;k.getContext('2d').drawImage(q,0,0,sw,sh);return tex(0,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,k)};pt=small(plan);tt=small(when);const raw=tex(0,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);ws=tex(sw,sh,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ws,0);gl.viewport(0,0,sw,sh);gl.useProgram(prep.p);gl.uniform1i(prep.w,0);gl.uniform1f(prep.asp,W/H);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,raw);gl.drawArrays(gl.TRIANGLES,0,3)}
+const drop=(x,y,r,c,a=1)=>queue.push([x/W,1-y/H,r/H,a,...absorb(DYES[c][1])]);
+let f=0;function step(){gl.useProgram(sim.p);gl.viewport(0,0,sw,sh);const q=queue.splice(0,24);const d=new Float32Array(96),dc=new Float32Array(72);q.forEach((e,i)=>{d.set(e.slice(0,4),i*4);dc.set(e.slice(4),i*3)});
+  gl.uniform2f(sim.px,1/sw,1/sh);gl.uniform1f(sim.asp,W/H);gl.uniform1i(sim.s,0);gl.uniform1i(sim.w,1);gl.uniform1i(sim.pl,2);gl.uniform1i(sim.tm,3);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,pt);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tt);gl.uniform4fv(sim.d,d);gl.uniform3fv(sim.dc,dc);
+  for(let i=0;i<9;i++){gl.uniform1i(sim.nd,i?0:q.length);gl.uniform1f(sim.T,i?0:f/DUR);gl.bindFramebuffer(gl.FRAMEBUFFER,B.f);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,A.t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,ws);gl.drawArrays(gl.TRIANGLES,0,3);[A,B]=[B,A]}}
+function paint(){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(show.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,A.t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,wt);gl.uniform1i(show.s,0);gl.uniform1i(show.w,1);gl.uniform2f(show.px,1/sw,1/sh);gl.uniform2f(show.res,W,H);gl.uniform1f(show.boil,boil);gl.uniform1f(show.t,0);gl.drawArrays(gl.TRIANGLES,0,3)}
+function tick(){f++;step();boil+=(boilTo-boil)*.05}
+const loop=()=>{if(live){tick();paint()}requestAnimationFrame(loop)};
+let down=false,last=null;const at=e=>{const{clientX:x,clientY:y}=e;if(!last||Math.hypot(x-last[0],y-last[1])>8){drop(x,y,Math.min(W,H)*.042,dye);last=[x,y]}};
+const tag=document.getElementById('tag');cv.addEventListener('pointerdown',e=>{down=true;last=null;at(e);const s=spots.find(s=>Math.hypot(s.x-e.clientX,s.y-e.clientY)<s.r);tag.classList.toggle('on',!!s);if(s){tag.replaceChildren(Object.assign(document.createElement('b'),{textContent:s.name}),s.text);tag.style.left=Math.max(12,Math.min(W-302,s.x-145))+'px';tag.style.top=(s.y+s.r+110>H-90?s.y-s.r-120:s.y+s.r+8)+'px'}});
+cv.addEventListener('pointermove',e=>down&&at(e));addEventListener('pointerup',()=>down=false);
+const pots=document.getElementById('pots');DYES.forEach(([n,c],i)=>{const b=document.createElement('button');b.style.setProperty('--c',c);b.ariaLabel=n;b.title=n;b.setAttribute('aria-pressed',i===dye);b.onclick=()=>{dye=i;[...pots.children].forEach((x,j)=>x.setAttribute('aria-pressed',j===i))};pots.append(b)});
+document.getElementById('boil').onclick=e=>{boilTo=1-boilTo;e.target.textContent=boilTo?'Put the wax back':'Melt the wax'};
+document.fonts.load('60px Caprasimo').then(()=>{setup();loop()});let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{f=0;queue=[];setup()},250)});
+window.study={go(n,b,at){live=false;if(at)f=at;for(let i=0;i<n;i++)tick();if(b!=null)boil=boilTo=b;paint();gl.finish();return f}};
+}</script></body></html>

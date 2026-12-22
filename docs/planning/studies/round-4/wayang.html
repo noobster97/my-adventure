@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Idea: Wayang</title>
+<meta name="claude:search" content="A working sketch of a portfolio told as a Malaysian shadow puppet show. The visitor holds the oil lamp, so every shadow stretches as they move, and the story is a double-booked wedding hall.">
+<style>
+@font-face{font-family:Rakkas;src:url(fonts/rakkas-latin-400-normal.woff2)}@font-face{font-family:Figtree;src:url(fonts/figtree-latin-wght-normal.woff2);font-weight:300 900}
+*{box-sizing:border-box;margin:0}body{background:#0d0503;font:600 17px/1.4 Figtree,sans-serif;color:#ffe2ae}#track{height:480vh}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:none}
+.back,.next{position:fixed;z-index:2;padding:10px 16px;border-radius:30px;background:#3a0d06;color:#ffe2ae;text-decoration:none;font:700 15px Figtree,sans-serif;border:0;cursor:pointer}.back{left:18px;top:16px}.next{right:18px;top:16px;background:#ffb73b;color:#2a0a04}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style></head><body><canvas id="c" aria-hidden="true"></canvas><a class="back" href="index.html">All ideas</a><button class="next" id="next">Next scene</button>
+<div class="sr"><h1>Every system starts with a quarrel.</h1><p>Saturday night, one hall, two weddings.</p><p>So I wrote one rule: one session, one couple.</p><p>Rumah Kawin MADAD. A taken session cannot be booked twice. Built by Muhammad Syafiq.</p></div><div id="track"></div>
+<script>{
+const cv=document.getElementById('c'),gl=cv.getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});let W,H,tall;const DPR=Math.min(devicePixelRatio||1,1.5);
+const RED='#e0331b',GOLD='#ffb02e',GREEN='#4fae4a',BLUE='#3f8fe0',PINK='#ff7a8c',HIDE='#120604',CREAM='#ffe6b0';
+// A puppet is cut hide. Dark leather stops the light, dyed parts let their colour through, holes let all of it through.
+const cvs=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.lineCap=g.lineJoin='round';f(g);return c};
+const hole=(g,f)=>{g.save();g.globalCompositeOperation='destination-out';g.fillStyle=g.strokeStyle='#000';f();g.restore()};
+const dye=(g,c,f)=>{hole(g,f);g.save();g.globalAlpha=.8;g.fillStyle=g.strokeStyle=c;f();g.restore()};
+const drop=(g,x,y,r,a,l=2)=>{g.save();g.translate(x,y);g.rotate(a);g.beginPath();g.moveTo(-r*.2,0);g.bezierCurveTo(r*.1,-r*.75,r*l*.7,-r*.5,r*l,0);g.bezierCurveTo(r*l*.7,r*.5,r*.1,r*.75,-r*.2,0);g.fill();g.restore()};
+const dot=(g,x,y,r)=>{g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+const flower=(g,x,y,r,n=8,c=GOLD)=>{dye(g,c,()=>{for(let i=0;i<n;i++)drop(g,x+Math.cos(i/n*6.283)*r*.35,y+Math.sin(i/n*6.283)*r*.35,r*.3,i/n*6.283,2.1)});hole(g,()=>dot(g,x,y,r*.17))};
+// ---- the tree of life that opens every show, with a system growing inside it
+const tree=cvs(1000,1500,g=>{const out=k=>{g.beginPath();g.moveTo(500,30-k);g.bezierCurveTo(540,210-k,1010+k*1.2,470,955+k,860);g.bezierCurveTo(930+k,1090+k,800+k,1150,790+k*.6,1215);g.lineTo(880+k*.6,1330+k*.5);g.lineTo(120-k*.6,1330+k*.5);g.lineTo(210-k*.6,1215);g.bezierCurveTo(200-k,1150,70-k,1090+k,45-k,860);g.bezierCurveTo(-10-k*1.2,470,460,210-k,500,30-k)};
+  g.fillStyle=HIDE;out(0);g.fill();g.fillRect(488,1320,24,180);
+  hole(g,()=>{out(-20);g.lineWidth=7;g.stroke()});dye(g,RED,()=>{out(-42);g.lineWidth=17;g.stroke()});g.save();out(-62);g.clip();
+  const both=f=>{f();g.save();g.translate(1000,0);g.scale(-1,1);f();g.restore()};
+  // light between the branches
+  let s=5;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  both(()=>{for(let i=0;i<9;i++){const y=250+i*84,L=(i<4?95+i*82:360-(i-4)*34)*.98;g.save();hole(g,()=>{g.lineWidth=9;g.beginPath();g.moveTo(520,y+80);g.bezierCurveTo(560+L*.2,y+70,560+L*.5,y+30,520+L,y-20);g.stroke()});
+     for(let k=1;k<=Math.floor(L/52);k++){const u=k*52/L,x=520+L*u,yy=y+80-104*u*u*.96;const c=[GREEN,GOLD,GREEN,RED,BLUE][(i+k)%5];dye(g,c,()=>{drop(g,x-4,yy-14,19,-1.15,2.3)});dye(g,k%2?GREEN:GOLD,()=>drop(g,x+4,yy+14,15,.95,2.2));hole(g,()=>dot(g,x+26,yy-2,4.5))}
+     dye(g,i%2?PINK:GOLD,()=>dot(g,520+L+10,y-34,17));hole(g,()=>dot(g,520+L+10,y-34,6));g.restore()}
+     for(const[x,y]of[[610,480],[700,690],[620,850]]){dye(g,BLUE,()=>{drop(g,x,y,26,-.5,2.6);drop(g,x+24,y+2,22,2.6,2.4)});dye(g,GOLD,()=>dot(g,x+58,y-28,12))}});
+  // trunk: a stack of services joined by lines of light
+  g.fillStyle=HIDE;g.fillRect(462,170,76,900);for(let i=0;i<9;i++){const y=205+i*92;dye(g,[GOLD,RED,GREEN,BLUE][i%4],()=>{g.beginPath();g.roundRect(474,y,52,54,9);g.fill()});g.fillStyle=HIDE;g.fillRect(484,y+16,32,7);g.fillRect(484,y+31,20,7);hole(g,()=>{g.fillRect(497,y+58,6,30)})}
+  // the house at the root
+  g.fillStyle=HIDE;g.fillRect(235,1010,530,230);dye(g,RED,()=>{g.beginPath();g.moveTo(500,930);g.quadraticCurveTo(560,1020,760,1058);g.lineTo(240,1058);g.quadraticCurveTo(440,1020,500,930);g.fill()});g.fillStyle=HIDE;for(let i=0;i<13;i++){g.fillRect(262+i*39,1034-Math.max(0,60-Math.abs(i-6)*12),5,60)}
+  for(let i=0;i<6;i++){const x=290+i*84-(i>2?0:0);if(i===2||i===3)continue;dye(g,GOLD,()=>{g.beginPath();g.roundRect(x-24,1084,48,96,[24,24,2,2]);g.fill()});g.fillStyle=HIDE;g.fillRect(x-2,1084,4,96);g.fillRect(x-24,1126,48,4)}hole(g,()=>{g.beginPath();g.roundRect(456,1078,88,162,[44,44,0,0]);g.fill()});g.restore();
+  hole(g,()=>{for(let i=0;i<9;i++)dot(g,240+i*65,1270,9)});dye(g,GOLD,()=>{for(let i=0;i<8;i++)drop(g,262+i*65,1284,11,-1.57,2)});dye(g,RED,()=>g.fillRect(190,1298,620,12))});
+// ---- people. Same bones, different clothes, as in a real puppet chest. They face right.
+const person=o=>cvs(900,1500,g=>{const f=(c,p)=>{g.fillStyle=c;g.beginPath();p();g.fill()};g.fillStyle=HIDE;
+  g.fillRect(438,1240,16,260);
+  // sarong / skirt with a batik hem
+  const skirt=()=>{g.moveTo(330,760);g.bezierCurveTo(300,960,o.lady?235:262,1110,o.lady?215:250,1262);g.lineTo(o.lady?640:612,1262);g.bezierCurveTo(o.lady?632:600,1080,580,930,560,760);g.closePath()};f(HIDE,skirt);g.save();g.beginPath();skirt();g.clip();
+  dye(g,o.a,()=>{for(let y=0;y<4;y++)g.fillRect(200,838+y*110,460,56)});g.fillStyle=HIDE;for(let i=0;i<9;i++){g.save();g.translate(445,760);g.rotate(-.42+i*.105);g.fillRect(-3,0,6,520);g.restore()}
+  for(let y=0;y<4;y++)for(let x=0;x<6;x++){const X=262+x*66+(y%2)*30,Y=866+y*110;f(HIDE,()=>g.arc(X,Y,24,0,7));flower(g,X,Y,21,6,o.b)}hole(g,()=>{for(let i=0;i<18;i++)dot(g,232+i*24,1240,6)});dye(g,o.b,()=>g.fillRect(200,1206,460,14));g.restore();
+  // feet
+  for(const x of[300,500])f(HIDE,()=>{g.moveTo(x-34,1255);g.lineTo(x+40,1255);g.quadraticCurveTo(x+70,1292,x+128,1298);g.quadraticCurveTo(x+136,1318,x+110,1318);g.lineTo(x-34,1318);g.closePath()});
+  // torso leaning back, chest forward
+  const torso=()=>{g.moveTo(338,790);g.bezierCurveTo(332,680,300,600,340,505);g.bezierCurveTo(372,462,520,455,566,512);g.bezierCurveTo(612,590,566,700,566,790);g.closePath()};f(HIDE,torso);g.save();g.beginPath();torso();g.clip();dye(g,o.c,()=>{g.beginPath();g.moveTo(362,780);g.bezierCurveTo(352,680,330,610,364,522);g.bezierCurveTo(400,492,500,486,540,526);g.bezierCurveTo(578,600,540,690,540,780);g.fill()});g.fillStyle=HIDE;g.fillRect(443,480,9,310);for(let i=0;i<5;i++){f(HIDE,()=>g.arc(448,560+i*46,14,0,7));dye(g,o.b,()=>dot(g,448,560+i*46,8))}
+  for(const[x,y]of[[396,590],[392,690],[506,590],[506,690]]){f(HIDE,()=>g.arc(x,y,30,0,7));flower(g,x,y,27,8,o.b)}g.restore();
+  // belt and keris
+  f(HIDE,()=>g.roundRect(322,752,256,54,12));dye(g,o.b,()=>{for(let i=0;i<8;i++)drop(g,346+i*28,779,9,0,1.9)});
+  if(!o.lady&&!o.plain){g.save();g.translate(330,770);g.rotate(-.7);f(HIDE,()=>g.roundRect(-150,-20,170,40,16));dye(g,GOLD,()=>g.fillRect(-120,-7,110,13));f(HIDE,()=>{g.moveTo(-150,-34);g.quadraticCurveTo(-215,-30,-205,34);g.quadraticCurveTo(-180,10,-150,24);g.closePath()});g.restore()}
+  // neck, necklace
+  f(HIDE,()=>{g.moveTo(420,500);g.lineTo(430,380);g.lineTo(508,380);g.lineTo(516,500);g.closePath()});dye(g,o.b,()=>{for(let i=0;i<3;i++)drop(g,440+i*26,470,10,1.57,2)});
+  // the face: long nose, almond eye, all profile
+  const face=()=>{g.moveTo(396,250);g.bezierCurveTo(420,196,520,190,556,232);g.bezierCurveTo(566,262,566,280,574,292);g.lineTo(672,322);g.quadraticCurveTo(682,334,664,338);g.lineTo(586,346);g.quadraticCurveTo(606,356,604,366);g.quadraticCurveTo(594,374,582,374);g.quadraticCurveTo(604,382,596,396);g.quadraticCurveTo(574,436,520,430);g.bezierCurveTo(450,424,400,380,396,250)};f(HIDE,face);
+  g.save();g.beginPath();face();g.clip();dye(g,o.skin||'#ffcf8a',()=>{g.beginPath();g.moveTo(452,262);g.bezierCurveTo(470,216,524,214,544,244);g.bezierCurveTo(552,270,552,288,566,304);g.lineTo(640,326);g.lineTo(572,334);g.lineTo(568,350);g.lineTo(580,362);g.lineTo(560,372);g.lineTo(576,390);g.quadraticCurveTo(552,418,516,412);g.bezierCurveTo(468,404,448,350,452,262);g.fill()});g.restore();
+  f(HIDE,()=>{g.moveTo(486,282);g.quadraticCurveTo(520,258,556,286);g.quadraticCurveTo(522,304,486,282)});hole(g,()=>dot(g,524,282,6));g.strokeStyle=HIDE;g.lineWidth=8;g.beginPath();g.moveTo(480,258);g.quadraticCurveTo(516,232,554,256);g.stroke();if(o.tash){g.lineWidth=9;g.beginPath();g.moveTo(590,350);g.quadraticCurveTo(560,346,540,366);g.stroke()}
+  // ear and hair
+  f(HIDE,()=>g.arc(436,300,30,0,7));flower(g,436,304,24,7,o.b);
+  o.hat(g,f)});
+const tanjak=c=>(g,f)=>{f(HIDE,()=>{g.moveTo(384,262);g.quadraticCurveTo(470,190,574,240);g.lineTo(568,196);g.quadraticCurveTo(540,130,470,60);g.quadraticCurveTo(478,110,440,96);g.quadraticCurveTo(400,60,330,40);g.quadraticCurveTo(376,120,372,190);g.closePath()});dye(g,c,()=>{g.beginPath();g.moveTo(400,232);g.quadraticCurveTo(470,178,552,214);g.quadraticCurveTo(530,150,484,102);g.quadraticCurveTo(478,136,436,124);g.quadraticCurveTo(404,104,372,82);g.quadraticCurveTo(398,140,396,190);g.fill()});for(const[x,y]of[[430,170],[486,162]]){f(HIDE,()=>g.arc(x,y,23,0,7));flower(g,x,y,21,7,GOLD)}};
+const crown=c=>(g,f)=>{f(HIDE,()=>g.ellipse(368,290,56,76,.2,0,7));for(let i=0;i<5;i++)flower(g,350+(i%2)*32,236+i*26,15,6,PINK);f(HIDE,()=>{g.moveTo(384,254);g.quadraticCurveTo(470,196,572,240);for(const[x,y]of[[566,150],[532,186],[506,92],[474,160],[436,50],[416,150],[370,96],[384,200]])g.lineTo(x,y);g.closePath()});dye(g,c,()=>{for(const[x,y]of[[552,204],[504,150],[440,116],[386,152]])drop(g,x-4,y+34,17,-1.7,2.5)});hole(g,()=>{for(let i=0;i<8;i++)dot(g,404+i*21,232-Math.sin(i/7*3.14)*16,5)});for(const[x,y]of[[566,146],[506,86],[436,44],[368,90]]){f(HIDE,()=>g.arc(x,y,13,0,7));dye(g,GOLD,()=>dot(g,x,y,8))}};
+const songkok=c=>(g,f)=>{f(HIDE,()=>{g.moveTo(388,268);g.quadraticCurveTo(470,214,572,240);g.lineTo(552,128);g.quadraticCurveTo(470,96,398,150);g.closePath()});dye(g,c,()=>{g.beginPath();g.moveTo(402,248);g.quadraticCurveTo(470,204,560,226);g.lineTo(556,204);g.quadraticCurveTo(470,184,400,226);g.fill()});
+  // glasses, for reading other people's code
+  g.strokeStyle=HIDE;g.lineWidth=9;g.beginPath();g.arc(524,282,31,0,7);g.moveTo(493,280);g.lineTo(440,290);g.stroke();hole(g,()=>{g.lineWidth=2;g.beginPath();g.arc(524,282,25,-2.6,-1.4);g.stroke()})};
+const arm=(o,extra)=>cvs(700,300,g=>{const f=(c,p)=>{g.fillStyle=c;g.beginPath();p();g.fill()};
+  f(HIDE,()=>{g.moveTo(40,112);g.quadraticCurveTo(170,84,330,120);g.lineTo(520,118);g.quadraticCurveTo(560,104,590,112);g.lineTo(664,96);g.quadraticCurveTo(676,104,664,114);g.lineTo(610,134);g.lineTo(652,140);g.quadraticCurveTo(660,150,648,156);g.lineTo(600,158);g.quadraticCurveTo(560,176,520,160);g.lineTo(320,184);g.quadraticCurveTo(150,206,40,184);g.quadraticCurveTo(6,150,40,112)});
+  dye(g,o.c,()=>{g.beginPath();g.moveTo(60,128);g.quadraticCurveTo(180,106,320,136);g.lineTo(320,166);g.quadraticCurveTo(170,186,60,168);g.fill()});for(let i=0;i<4;i++){f(HIDE,()=>g.arc(96+i*58,148,20,0,7));flower(g,96+i*58,148,18,6,o.b)}dye(g,GOLD,()=>{g.fillRect(338,132,12,44);g.fillRect(500,124,10,34)});hole(g,()=>{for(let i=0;i<5;i++)dot(g,376+i*24,146,5)});if(extra)extra(g,f)});
+const A={a:RED,b:GOLD,c:GREEN,hat:tanjak(RED),tash:1},B={a:BLUE,b:PINK,c:RED,hat:tanjak(BLUE)},D={a:PINK,b:GOLD,c:RED,lady:1,hat:crown(RED)},E={a:GREEN,b:GOLD,c:BLUE,lady:1,hat:crown(GREEN)},S={a:GREEN,b:GOLD,c:CREAM,plain:1,hat:songkok(GOLD)};
+const scroll=(g,f)=>{};
+const ruleCard=()=>cvs(1200,560,g=>{const f=(c,p)=>{g.fillStyle=c;g.beginPath();p();g.fill()};f(HIDE,()=>g.roundRect(20,40,1160,480,40));hole(g,()=>{g.lineWidth=7;g.beginPath();g.roundRect(44,64,1112,432,28);g.stroke()});dye(g,RED,()=>{g.lineWidth=16;g.beginPath();g.roundRect(68,88,1064,384,20);g.stroke()});hole(g,()=>{g.font='150px Rakkas';g.textAlign='center';g.fillText('one session,',600,262);g.fillText('one couple',600,412)});for(const x of[128,1072])for(const y of[148,412])flower(g,x,y,34,8,GOLD)});
+let text=[];const words=(l,sub)=>cvs(1600,900,g=>{g.fillStyle=HIDE;g.textAlign='center';const s=tall?230:172;g.font=s+'px Rakkas';l.forEach((t,i)=>{const w=g.measureText(t).width,k=Math.min(1,1560/w);g.save();g.translate(800,200+i*s*.92);g.scale(k,k);g.fillText(t,0,0);g.restore()});if(sub){g.font=(tall?74:50)+'px Rakkas';sub.forEach((t,i)=>g.fillText(t,800,200+l.length*s*.92-s*.3+i*(tall?80:58)))}});
+const VS=`#version 300 es
+out vec2 v;void main(){vec2 p=vec2(gl_VertexID%2,gl_VertexID/2)*2.;v=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+const FS=`#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform vec2 res;uniform float t,fl;uniform vec2 lamp;uniform sampler2D tx[12];uniform vec4 pos[12];uniform vec4 dim[12];uniform int n;uniform float hush;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+vec4 tex(int i,vec2 u,float l){if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec4(0);
+ switch(i){case 0:return textureLod(tx[0],u,l);case 1:return textureLod(tx[1],u,l);case 2:return textureLod(tx[2],u,l);case 3:return textureLod(tx[3],u,l);case 4:return textureLod(tx[4],u,l);case 5:return textureLod(tx[5],u,l);case 6:return textureLod(tx[6],u,l);case 7:return textureLod(tx[7],u,l);case 8:return textureLod(tx[8],u,l);case 9:return textureLod(tx[9],u,l);case 10:return textureLod(tx[10],u,l);default:return textureLod(tx[11],u,l);}}
+// pos: x,y (screen heights from centre), depth away from the cloth, turn. dim: size, aspect, pivot
+vec3 through(int i,vec2 s){float d=pos[i].z;if(dim[i].x<=0.)return vec3(1.);vec2 p=lamp+(s-lamp)*(1.-d);p-=pos[i].xy;float c=cos(pos[i].w),k=sin(pos[i].w);p=mat2(c,-k,k,c)*p;vec2 hw=vec2(dim[i].x*abs(dim[i].y),dim[i].x);vec2 u=p/hw*vec2(sign(dim[i].y),1.)+dim[i].zw;
+ if(u.x<-.1||u.y<-.1||u.x>1.1||u.y>1.1)return vec3(1.);float bl=d*.05/dim[i].x;float l=max(0.,log2(bl*900.));vec4 a=vec4(0);float an=h(s*571.)*.6;for(int j=0;j<7;j++){float r=sqrt(float(j)/7.),q=float(j)*2.4+an;a+=tex(i,u+vec2(cos(q)/abs(dim[i].y),sin(q))*r*bl,max(0.,l-1.6));}a/=7.;
+ vec3 col=a.a>.001?a.rgb/a.a:vec3(0);col=pow(col,vec3(1.5));return mix(vec3(1.),col*1.05,smoothstep(.0,1.,a.a)*.985);}
+void main(){vec2 s=(v-.5)*vec2(res.x/res.y,1.);float A=res.x/res.y;vec2 hs=vec2(A*.5-.028,.5-.03);vec2 e=abs(s-vec2(0,.012))-hs;float sag=.006*cos(s.x/A*9.42);float edge=max(e.x,e.y+sag);
+ float dl=length((s-lamp)*vec2(.82,1.));float glow=1.02*exp(-dl*dl*3.4)+.40*exp(-dl*1.7);glow*=fl;vec3 warm=mix(vec3(1.,.32,.05),vec3(1.,.64,.24),clamp(glow*1.15,0.,1.));vec3 L=warm*glow*1.35;
+ vec3 T=vec3(1.);for(int i=0;i<n;i++)T*=through(i,s);
+ float weave=.95+.05*sin(s.x*1500.)*sin(s.y*1500.);float cloth=.9+.16*nz(s*3.)+.05*nz(s*vec2(90.,7.));vec3 c=L*T*weave*cloth;c+=vec3(1.,.72,.32)*exp(-dl*dl*420.)*1.1*fl*mix(1.,.25,1.-T.g);c+=vec3(.05,.012,.004);
+ // seams of the cloth, frame, and the banana trunk the puppets stand in
+ c*=1.-.35*smoothstep(-.012,0.,edge);vec3 fr=vec3(.13,.03,.015)*(.6+.6*nz(s*vec2(6.,40.)))+warm*.05*glow;c=mix(c,fr,smoothstep(0.,.003,edge));float tr=smoothstep(-.408,-.411,s.y+.004*sin(s.x*7.));vec3 trunk=mix(vec3(.10,.16,.03),vec3(.42,.42,.12),clamp((s.y+.5)*8.,0.,1.))*(.4+1.3*glow)*(.75+.4*nz(s*vec2(5.,160.)));c=mix(c,trunk,tr*(1.-smoothstep(0.,.003,e.x)));
+ c=1.-exp(-c*1.55);o=vec4(pow(c,vec3(.94)),1.);}`;
+const pr=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));gl.attachShader(pr,x)}gl.linkProgram(pr);gl.useProgram(pr);const U=k=>gl.getUniformLocation(pr,k),u={res:U('res'),t:U('t'),fl:U('fl'),lamp:U('lamp'),pos:U('pos'),dim:U('dim'),n:U('n')};gl.bindVertexArray(gl.createVertexArray());gl.uniform1iv(U('tx'),[...Array(12).keys()]);
+const tex=c=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);return{t,a:c.width/c.height}};
+let X;function setup(){W=innerWidth;H=innerHeight;tall=W/H<.8;cv.width=W*DPR|0;cv.height=H*DPR|0;X??={tree:tex(tree),A:tex(person(A)),B:tex(person(B)),D:tex(person(D)),E:tex(person(E)),S:tex(person(S)),aA:tex(arm(A)),aB:tex(arm(B)),aS:tex(arm(S)),rule:tex(ruleCard())};
+ X.t=(tall?[words(['Every system','starts with','a quarrel.'],['Move your light.']),words(['Saturday night.','One hall.','Two weddings.']),words(['So I wrote','one rule.']),words(['Rumah Kawin','MADAD.'],['A taken session cannot be','booked twice. Built by','Muhammad Syafiq.'])]:[words(['Every system starts','with a quarrel.'],['Move your light.']),words(['Saturday night.','One hall. Two weddings.']),words(['So I wrote one rule.']),words(['Rumah Kawin MADAD.'],['A taken session cannot be booked twice.','Built by Muhammad Syafiq.'])]).map(tex)}
+const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},lerp=(a,b,k)=>a+(b-a)*k;
+let p=0,time=0,lamp=[.1,.1],lampTo=[.12,.12],moved=false;
+function render(){const L=[],q=p*3,put=(x,X_,Y,size,d,turn=0,flip=1,pv=[.5,0])=>{if(d<.96&&size>0)L.push([x,X_,Y,d,turn,size,flip,pv])};const A2=W/H/2,G=-.455;
+ // away(k): the dalang pulls a puppet back towards the lamp, so its shadow swells, blurs and is gone
+ const away=(on,off)=>{const a=1-ss(on[0],on[1],q),b=ss(off[0],off[1],q);return Math.max(a,b)};const br=Math.sin(time*1.1)*.012;
+ const t0=away([-2,-1],[.25,.6]);if(t0<1)put(X.tree,(tall?0:A2*.5)+t0*.8,G-.03,tall?.6:.92,.05+t0*.8,Math.sin(time*.7)*.035+t0*2.);
+ const words_=(i,k,y=.27,size=.62)=>{if(k<1)put(X.t[i],tall?0:[-A2*.44,0,0,A2*.42][i],y+k*.1,tall?Math.min(.5,A2*2*.94/1.78):[.5,.52,.5,.42][i],.012+k*.9,0,1,[.5,.5])};
+ words_(0,away([-2,-1],[.2,.5]),tall?.22:.08);
+ const s1=away([.45,.9],[2.35,2.7]);if(s1<1){const w=tall?A2*.52:A2*.4,sz=tall?.44:.68,quarrel=1-ss(1.45,1.8,q),j=Math.sin(time*7.)*.05*quarrel,k=Math.sin(time*7.+2.)*.05*quarrel,st=(1-ss(1.4,1.9,q))*.0,d=.035+s1*.85,wx=w+st+(1-quarrel)*(tall?.02:.05);
+  if(!tall){put(X.D,-wx-.26-s1*.5,G,sz*.93,d+.03,br);put(X.E,wx+.26+s1*.5,G,sz*.93,d+.03,-br,-1)}
+  put(X.A,-wx-s1*.5,G,sz,d,br+j*.4);put(X.B,wx+s1*.5,G,sz,d,-br-k*.4,-1);
+  put(X.aA,-wx+.0-s1*.5,G+sz*.635,sz*.2,d+.01,lerp(-.75,.16,quarrel)+j*2.2,1,[.07,.5]);put(X.aB,wx-s1*-.5,G+sz*.635,sz*.2,d+.01,-(lerp(-.75,.16,quarrel)+k*2.2),-1,[.07,.5])}
+ words_(1,away([.6,.95],[1.25,1.5]),tall?.27:.2);
+ const s2=away([1.45,1.85],[2.35,2.7]);if(s2<1){const sz=tall?.42:.62,y=G-s2*.1;put(X.S,-.03,y,sz,.03+s2*.85,Math.sin(time*.9)*.01);put(X.aS,-.03,y+sz*.635,sz*.2,.035+s2*.85,.72+Math.sin(time*1.6)*.05,1,[.07,.5]);put(X.rule,tall?0:.0,tall?.09:.2,tall?.17:.235,.02+s2*.8,Math.sin(time*.8)*.012,1,[.5,0])}
+ words_(2,tall?away([1.6,1.9],[2.25,2.5]):1,.275);
+ const s3=away([2.55,2.95],[9,10]);if(s3<1)put(X.tree,(tall?0:-A2*.5)-s3*.5,G-.03,tall?.58:.92,.05+s3*.8,Math.sin(time*.7)*.035-s3*2.);words_(3,away([2.6,2.97],[9,10]),tall?.25:.1);
+ L.length=Math.min(L.length,12);const P=new Float32Array(48),D=new Float32Array(48);L.forEach(([x,X_,Y,d,turn,size,flip,pv],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,x.t);P.set([X_,Y,d,turn],i*4);D.set([size,x.a*flip,pv[0],pv[1]],i*4)});
+ for(let i=L.length;i<12;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,X.tree.t)}
+ gl.viewport(0,0,cv.width,cv.height);gl.uniform2f(u.res,W,H);gl.uniform1f(u.t,time);gl.uniform1f(u.fl,.94+.05*Math.sin(time*9.1)*Math.sin(time*5.3)+.03*Math.sin(time*23.));gl.uniform2fv(u.lamp,lamp);gl.uniform4fv(u.pos,P);gl.uniform4fv(u.dim,D);gl.uniform1i(u.n,L.length);gl.drawArrays(gl.TRIANGLES,0,3)}
+addEventListener('pointermove',e=>{moved=true;lampTo=[(e.clientX-W/2)/H,.5-e.clientY/H]});let live=true,last=0;
+const loop=n=>{const dt=Math.min(.05,(n-last)/1000);last=n;if(live){time+=dt;const g=scrollY/(document.documentElement.scrollHeight-H);p+=(g-p)*(1-Math.exp(-dt*5));if(!moved)lampTo=[Math.sin(time*.45)*W/H*.22,.12+Math.sin(time*.7)*.07];for(const i of[0,1])lamp[i]+=(lampTo[i]-lamp[i])*(1-Math.exp(-dt*7));render()}requestAnimationFrame(loop)};
+document.getElementById('next').onclick=()=>{const h=document.documentElement.scrollHeight-H,i=Math.round(scrollY/h*3);scrollTo({top:h*((i+1)%4)/3,behavior:'smooth'})};
+document.fonts.load('60px Rakkas').then(()=>{setup();requestAnimationFrame(loop);window.study={go(x,l=[.1,.1],t=2){live=false;p=x;lamp=l;time=t;render();gl.finish();return x}}});addEventListener('resize',setup);
+}</script></body></html>
