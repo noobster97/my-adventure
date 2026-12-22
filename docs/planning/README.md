@@ -44,8 +44,9 @@ type, not production quality.
 - **Prototype rendering:** the studies were rendered in headless Chromium (software WebGL) with three.js r187. Real GPU frame rates were **not** measured; that happens in Phase 2.
 - **Not done:** reference websites were not opened live in this session. Where references are named, they come from prior knowledge and are labelled as such.
 
-## Round 4: five openings to choose from (22 Dec 2026)
+## Round 4: eight openings to choose from (22 Dec 2026)
 
-Working sketches in [`studies/round-4/`](studies/round-4/index.html): Wayang (shadow play), Sawah (rice field), Kaunter (both sides of a
-counter), Batik (live dye). The fifth is the street already built in `site/`. Serve the folder with any static server to open them.
+Working sketches in [`studies/round-4/`](studies/round-4/index.html): Pecah (smash the page, it mends in gold), Siap (builds the
+visitor’s own site), Bunyi (projects as gamelan notes), Wayang (shadow play), Sawah (rice field), Kaunter (both sides of a
+counter), Batik (live dye). The eighth is the street already built in `site/`. Serve the folder with any static server to open them.
 Status: **waiting for Syafiq's choice.**
