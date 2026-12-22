@@ -49,4 +49,4 @@ type, not production quality.
 Working sketches in [`studies/round-4/`](studies/round-4/index.html): Pecah (smash the page, it mends in gold), Siap (builds the
 visitor’s own site), Bunyi (projects as gamelan notes), Wayang (shadow play), Sawah (rice field), Kaunter (both sides of a
 counter), Batik (live dye). The eighth is the street already built in `site/`. Serve the folder with any static server to open them.
-Status: **waiting for Syafiq's choice.**
+Status: Syafiq likes **Bunyi** best so far.
