@@ -18,6 +18,8 @@ const person = {
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    {/* In the page itself, not the stylesheet: on a slow device the next page can appear before its stylesheet has allowed the transition. */}
+    <style is:inline>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />

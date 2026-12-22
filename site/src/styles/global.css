@@ -1,5 +1,4 @@
 /* Lettering is Overpass, drawn from road-sign lettering. Each section takes its colours from something on the street. */
-@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 :root { --ink: #0c2136; --road: #2b3037; --line: #f7f4ec; --sign: #0b4da2; --sun: #ffd21f; --red: #c4161c; --pad: max(clamp(16px, 4vw, 56px), env(safe-area-inset-left, 0px)); --top: 76px; color-scheme: light; }
 *, ::before, ::after { box-sizing: border-box; min-width: 0; }
 html { scroll-padding-top: var(--top); -webkit-text-size-adjust: 100%; }
