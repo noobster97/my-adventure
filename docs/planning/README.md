@@ -49,4 +49,6 @@ type, not production quality.
 Working sketches in [`studies/round-4/`](studies/round-4/index.html): Pecah (smash the page, it mends in gold), Siap (builds the
 visitor’s own site), Bunyi (projects as gamelan notes), Wayang (shadow play), Sawah (rice field), Kaunter (both sides of a
 counter), Batik (live dye). The eighth is the street already built in `site/`. Serve the folder with any static server to open them.
-Status: Syafiq likes **Bunyi** best so far.
+Status: Syafiq likes **Bunyi** best so far. Tap a bar and its project appears as a coloured sand painting. Syafiq sends song links and
+the developer makes the melody (`midi-to-notes.cjs` helps with MIDI files); visitors cannot add songs. Songs on the public site must be
+free to use or licensed. Waiting for the go-ahead to build the full site.
