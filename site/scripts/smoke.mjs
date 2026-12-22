@@ -68,7 +68,7 @@ await Promise.all([
     await pg.evaluate(() => street.stop());
     await pg.evaluate(() => { const w = document.querySelector('#work'); scrollTo({ top: ((w.offsetHeight - innerHeight) * 3) / 8.5, behavior: 'instant' }); }); await pg.waitForTimeout(500);
     check((await pg.textContent('.stop.on h2')) === 'Design Web Visualizer', 'scrolling reaches the third shop'); check(await pg.evaluate(() => document.querySelectorAll('.stop:not([inert])').length === 1), 'only the shop in view can be focused');
-    await pg.click('.stop.on .in'); await pg.waitForURL('**/work/design-web-visualizer/'); check(true, 'Step inside opens its page');
+    await pg.click('.stop.on .in'); await pg.waitForURL('**/work/design-web-visualizer/'); check(true, 'See this project opens its page');
   })(),
   (async () => { // the weather and the ride
     const pg = await open(); await ready(pg); await pg.evaluate(() => street.stop());

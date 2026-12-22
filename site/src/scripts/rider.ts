@@ -23,7 +23,7 @@ function live() {
 }
 function shopCard(i: number, verb: string) {
   clearTimeout(bye); card.hidden = true; void card.offsetWidth; card.className = 'card'; const s = shops[i]; card.style.setProperty('--c', s.c);
-  const a = el('a', 'See how it was built', 'btn ink') as HTMLAnchorElement; a.href = $$<HTMLAnchorElement>('.stop .in')[i].href; const row = el('div', '', 'row'), trade = el('p', s.trade, 'trade'); row.append(a); trade.prepend(el('span', `${verb}. `));
+  const a = el('a', 'See this project', 'btn ink') as HTMLAnchorElement; a.href = $$<HTMLAnchorElement>('.stop .in')[i].href; const row = el('div', '', 'row'), trade = el('p', s.trade, 'trade'); row.append(a); trade.prepend(el('span', `${verb}. `));
   card.replaceChildren(trade, el('h3', s.name), el('p', s.text), row); card.hidden = false; bye = window.setTimeout(() => (card.hidden = true), 6500);
 }
 function end() {

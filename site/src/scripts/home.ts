@@ -61,11 +61,12 @@ $$('[data-sound]').forEach((b) => b.addEventListener('click', () => { const on =
 function measure() {
   if (!street) return; const h = innerHeight;
   const stacked = getComputedStyle($('.hero')).gridTemplateColumns.split(' ').length === 1, dir = $('.dir').offsetHeight;
-  // The play buttons sit under the opening words, above the roofs.
-  $('.stage').style.setProperty('--fun', `${stacked ? $('.hero h1').offsetTop + $('.hero h1').offsetHeight + 8 : $('.hero .lead').offsetTop + $('.hero .lead').offsetHeight + 14}px`);
+  // On wide screens the play buttons sit under the introduction; on phones they wait until the walk starts.
+  const lead = $('.hero .lead'), cta = $('.hero .cta');
+  $('.stage').style.setProperty('--fun', `${lead.offsetTop + lead.offsetHeight + 14}px`);
   street.setFrame({
-    top: ($('.hero h1').offsetTop + $('.hero h1').offsetHeight) / h + 0.03,
-    bottom: stacked ? $('.hero .lead').offsetTop / h - 0.05 : 0.91,
+    top: (cta.offsetTop + cta.offsetHeight) / h + 0.02,
+    bottom: stacked ? lead.offsetTop / h - 0.05 : 0.91,
     road: (Math.max(...stops.map((s) => s.offsetHeight)) + (dir ? dir + 14 : 0) + 46) / h,
   });
 }
@@ -96,7 +97,7 @@ async function boot() {
   const under = (e: PointerEvent) => ((e.target as Element).closest('a, button, input, select, label, .paper, .fun') ? -1 : street!.pick(e.clientX, e.clientY));
   stage.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return; street!.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
-    const i = under(e); if (i !== over) { over = i; street!.hover(i === 9 ? -1 : i); stage.style.cursor = i >= 0 ? 'pointer' : ''; hint.hidden = i < 0; hint.textContent = i === 9 ? 'Get on and ride' : i === stops.length ? 'This one could be yours' : i >= 0 ? `Step inside ${$('h2', stops[i]).textContent}` : ''; }
+    const i = under(e); if (i !== over) { over = i; street!.hover(i === 9 ? -1 : i); stage.style.cursor = i >= 0 ? 'pointer' : ''; hint.hidden = i < 0; hint.textContent = i === 9 ? 'Get on and ride' : i === stops.length ? 'This one could be yours' : i >= 0 ? `See ${$('h2', stops[i]).textContent}` : ''; }
     hint.style.translate = `${Math.min(e.clientX + 16, innerWidth - 240)}px ${e.clientY + 18}px`;
   });
   stage.addEventListener('pointerleave', () => { over = -1; street?.hover(-1); hint.hidden = true; });
