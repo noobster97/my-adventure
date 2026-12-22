@@ -50,5 +50,6 @@ Working sketches in [`studies/round-4/`](studies/round-4/index.html): Pecah (sma
 visitor’s own site), Bunyi (projects as gamelan notes), Wayang (shadow play), Sawah (rice field), Kaunter (both sides of a
 counter), Batik (live dye). The eighth is the street already built in `site/`. Serve the folder with any static server to open them.
 Status: Syafiq likes **Bunyi** best so far. Tap a bar and its project appears as a coloured sand painting. Syafiq sends song links and
-the developer makes the melody (`midi-to-notes.cjs` helps with MIDI files); visitors cannot add songs. Songs on the public site must be
+the developer makes the melody (`midi-to-notes.cjs` helps with MIDI files); visitors cannot add songs. The Remix button plays an original beat
+made in code (kompang, gong, bass, kick) under any song. Songs on the public site must be
 free to use or licensed. Waiting for the go-ahead to build the full site.
