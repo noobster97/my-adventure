@@ -1,14 +1,19 @@
 // The street: eight shops, one empty lot, a road, wires, Gunung Jerai behind, and a day that passes as you walk.
 // One renderer, one directional light. It only draws while it can be seen (see start/stop).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, night, paint, rng, shape } from './kit';
 import { makeSign, makeBlade, loadFonts, type Sign, type SignSpec } from './signs';
 import { SHOPS, LOT_W, buildLot, KINDS, LOOK, type Kind } from './shops';
+import { createPeople, type Heard } from './people';
+import { createRain, createRoad, createPops, shadowOf, sunU, wx } from './weather';
+import { createRide, kapcai, type RideEvent } from './ride';
 
-export type View = { mode: 'hero' } | { mode: 'walk'; at: number } | { mode: 'lot' } | { mode: 'still'; at: number };
+export type View = { mode: 'hero' } | { mode: 'walk'; at: number } | { mode: 'lot' } | { mode: 'still'; at: number } | { mode: 'ride' };
 const LANE = 4.4; // the side lane after the fourth shop
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
-const damp = (a: number, b: number, l: number, dt: number) => lerp(a, b, 1 - Math.exp(-l * dt));
+const damp = (a: number, b: number, l: number, dt: number) => lerp(a, b, 1 - Math.exp(-l * dt)), near = (a: number, b: number, by: number) => (Math.abs(b - a) < by ? b : a + Math.sign(b - a) * by);
+const GREY = new THREE.Color('#5d7488'), PALE = new THREE.Color('#c3d0d6');
 
 // Where everything stands. x = 0 is the middle of the empty lot.
 export const PLACES = (() => { let x = LOT_W / 2; return SHOPS.map((s, i) => { if (i === 4) x += LANE; const at = x + s.w / 2; x += s.w; return { id: s.id, x: at, w: s.w }; }); })();
@@ -25,9 +30,9 @@ const DAY = [
   { t: 1, zen: '#0c1238', hor: '#3a3f86', sun: '#9db4ff', si: 0.75, sky: '#8a93d8', gnd: '#4a3f63', hi: 1.15, hill: '#1f2557', n: 1, el: 48, az: 30 },
 ].map((d) => ({ ...d, zen: new THREE.Color(d.zen), hor: new THREE.Color(d.hor), sun: new THREE.Color(d.sun), sky: new THREE.Color(d.sky), gnd: new THREE.Color(d.gnd), hill: new THREE.Color(d.hill) }));
 
-export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: boolean; still?: boolean; onNight?: (n: number) => void } = {}) {
+export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: boolean; still?: boolean; onNight?: (n: number) => void; onRide?: (e: RideEvent, at: number) => void; heard?: Heard } = {}) {
   await loadFonts();
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: !!opts.still, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.still });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, alpha: !!opts.still, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.still });
   renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), fog = (scene.fog = new THREE.Fog('#fff', 60, 170)), cam = new THREE.PerspectiveCamera(30, 1, 0.5, 400), mat = paint();
   const sun = new THREE.DirectionalLight('#fff', 3), hemi = new THREE.HemisphereLight('#fff', '#aaa', 1.6);
@@ -41,7 +46,7 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 1., 1.); }',
     fragmentShader: `varying vec2 v; uniform vec3 zen, hor; uniform float uNight, base; uniform vec2 res;
       float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
-      void main(){ float t = clamp((v.y - base) / (1. - base), 0., 1.); vec3 c = mix(hor, zen, pow(t, .72));
+      void main(){ float t = clamp(abs(v.y - base) / (1. - base), 0., 1.); vec3 c = mix(hor, zen, pow(t, .72));
         vec2 g = v * res / 26., id = floor(g); float s = h(id); vec2 o = vec2(h(id + 3.), h(id + 7.)) * .7 + .15;
         c += step(.86, s) * smoothstep(.09, .0, length(fract(g) - o)) * smoothstep(.55, 1., uNight) * smoothstep(.1, .5, t) * (.4 + .6 * h(id + 9.));
         gl_FragColor = vec4(c, 1.);
@@ -76,15 +81,23 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
   const hillMat = new THREE.MeshBasicMaterial({ fog: false }), hills = jerai(hillMat); scene.add(hills); if (opts.still) hills.visible = false;
   const pools = lightPools(); scene.add(pools.mesh);
   const clouds = opts.still ? null : cloudBank(); if (clouds) scene.add(clouds.g);
-  const car = vehicle(mat, 'car'), bike = vehicle(mat, 'bike'); scene.add(car, bike);
+  const car = vehicle(mat), bike = kapcaiOf(mat, true), parked = kapcaiOf(mat, false); car.rotation.y = Math.PI; parked.position.set(-1.35, -0.14, 4.15); parked.rotation.set(-0.07, 0.42, 0); scene.add(car, bike, parked);
   const flock = birds(); scene.add(flock.mesh);
-  if (opts.still) { car.visible = bike.visible = flock.mesh.visible = false; }
+  // ---- people, weather and the ride. None of it is in the still pictures of single shops.
+  const pops = createPops(), people = createPeople(PLACES, START, END, !!opts.small, pops.pop, (w, x) => opts.heard?.(w, clamp(1 - Math.abs(x - cur.x) / 12, 0, 1) * (view.mode === 'ride' ? 0.6 : 1)));
+  const rain = createRain(!!opts.small), road = createRoad(END - START + 160, (END + START) / 2, !!opts.small), ride = createRide(mat, hillMat, hills.geometry, PLACES, START, END); ride.on = false;
+  const shades = [shadowOf(people.mesh, people.uCrowd)]; for (const m of [car, bike, parked, ...ride.parts]) { const q = shadowOf(m); m.add(q); shades.push(q); }
+  scene.add(people.mesh, shades[0], pops.mesh, rain.g, road.mesh, road.damp, ride.g, ride.gate, ride.rural);
+  if (opts.still) for (const o of [car, bike, parked, flock.mesh, people.mesh, shades[0]]) o.visible = false;
+  const unseen = [rain.g, pops.mesh, pools.mesh, ...shades]; let soaked = false, rainTo = 0, gloom = 0, gloomed = -1;
 
   // ---- view
   let W = 1, H = 1, view: View = { mode: 'hero' }, hover = -1, timeTo = 0, time = -1, seen = false, looks = { x: 0, y: 0 };
-  const cur = { x: 0, y: 0, z: 0, tx: 0, ty: 0, fov: 30, sx: 0, sy: 0 }, goal = { ...cur }; let push = 0, pushTo = 0, room = { top: 0.32, bottom: 0.9, road: 0.3 };
+  const cur = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 30, sx: 0, sy: 0 }, goal = { ...cur }; let push = 0, pushTo = 0, room = { top: 0.32, bottom: 0.9, road: 0.3 };
   function aim() {
     const a = W / H, tall = a < 0.85;
+    if (view.mode === 'ride') { Object.assign(goal, ride.camera(tall)); return; }
+    goal.tz = 0;
     if (view.mode === 'hero') {
       // Three-quarter view down the street, the empty lot nearest. The page says how much height the headline and the
       // form leave free (frame), and the lens is chosen so the street fills exactly that band.
@@ -96,7 +109,7 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
       return;
     }
     // Square on, like an architect's photograph: verticals stay vertical, the frame shifts instead of tilting.
-    const lotView = view.mode === 'lot', x = lotView ? 0 : at(view.at), w = lotView ? LOT_W : widthAt(view.at), still = view.mode === 'still';
+    const lotView = view.mode === 'lot', stop = view.mode === 'lot' ? 0 : view.at, x = lotView ? 0 : at(stop), w = lotView ? LOT_W : widthAt(stop), still = view.mode === 'still';
     const floor = still ? 0.06 : lotView ? (tall ? 0.47 : 0.27) : room.road; // where the pavement sits, from the bottom edge
     const needW = still ? w * 1.02 : tall ? w + 1.5 : w + 3, needH = still ? 12.6 : lotView ? (tall ? 18 : 14.5) : 11.4 / Math.max(0.2, 1 - floor - 62 / H), fov = 22, half = Math.tan((fov / 2) * (Math.PI / 180));
     const vis = Math.max(needH, needW / a), z = vis / 2 / half; // metres shown top to bottom, and how far back that puts us
@@ -105,58 +118,81 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
   const at = (p: number) => { const i = clamp(Math.floor(p), 0, PLACES.length - 1), f = p - i, e = f * f * f * (f * (f * 6 - 15) + 10); return i >= PLACES.length - 1 ? PLACES[i].x : lerp(PLACES[i].x, PLACES[i + 1].x, e); };
   const widthAt = (p: number) => { const i = clamp(Math.floor(p), 0, PLACES.length - 1); return lerp(PLACES[i].w, PLACES[Math.min(i + 1, PLACES.length - 1)].w, clamp(p - i, 0, 1)); };
   function place(dt: number) {
-    const l = dt < 0 ? 1e9 : view.mode === 'walk' ? 6 : 3.4; for (const k of Object.keys(cur) as (keyof typeof cur)[]) cur[k] = dt < 0 ? goal[k] : damp(cur[k], goal[k], l, dt);
+    const l = dt < 0 ? 1e9 : view.mode === 'walk' ? 6 : view.mode === 'ride' ? (ride.st.time < 1.2 ? 2.6 : 7) : 3.4; for (const k of Object.keys(cur) as (keyof typeof cur)[]) cur[k] = dt < 0 ? goal[k] : damp(cur[k], goal[k], l, dt);
     push = damp(push, pushTo, 5, Math.max(dt, 0));
-    const sway = opts.still ? 0 : view.mode === 'hero' ? 0.5 : 0.25;
-    cam.position.set(cur.x + looks.x * sway, cur.y - looks.y * sway * 0.4, lerp(cur.z, 4, push)); cam.fov = cur.fov; cam.lookAt(cur.tx, lerp(cur.ty, 2, push), 0);
+    const sway = opts.still || view.mode === 'ride' ? 0 : view.mode === 'hero' ? 0.5 : 0.25;
+    cam.position.set(cur.x + looks.x * sway, cur.y - looks.y * sway * 0.4, lerp(cur.z, 4, push)); cam.fov = cur.fov; cam.lookAt(cur.tx, lerp(cur.ty, 2, push), cur.tz);
     cam.setViewOffset(W, H, cur.sx * W, cur.sy * H * (1 - push) , W, H); cam.updateProjectionMatrix();
     lineMat.opacity = damp(lineMat.opacity, view.mode === 'walk' ? 0 : 1, 6, Math.abs(dt) * (dt < 0 ? 100 : 1));
-    skyU.base.value = clamp(0.5 + cur.sy, 0.05, 0.6);
+    const tilt = Math.atan2(cur.y - cur.ty, Math.hypot(cur.tx - cur.x, cur.tz - cur.z)); skyU.base.value = clamp(0.5 + cur.sy + (0.5 * Math.tan(tilt)) / Math.tan((cur.fov / 360) * Math.PI), 0.05, 0.85);
+    // Captions are painted on the road during the walk, so reflections stay close to the kerb there.
+    road.near.value = damp(road.near.value, view.mode === 'walk' ? 3.7 : 60, dt < 0 ? 1e9 : 5, Math.abs(dt)); road.far.value = 0.1;
   }
   function light(t: number) {
     const i = Math.max(0, DAY.findIndex((d) => d.t >= t) - 1), A = DAY[i], B = DAY[Math.min(i + 1, DAY.length - 1)], f = clamp((t - A.t) / (B.t - A.t || 1), 0, 1), m = (k: 'si' | 'hi' | 'n' | 'el' | 'az') => lerp(A[k], B[k], f);
     skyU.zen.value.lerpColors(A.zen, B.zen, f); skyU.hor.value.lerpColors(A.hor, B.hor, f); fog.color.copy(skyU.hor.value); hillMat.color.lerpColors(A.hill, B.hill, f);
     sun.color.lerpColors(A.sun, B.sun, f); sun.intensity = m('si'); hemi.color.lerpColors(A.sky, B.sky, f); hemi.groundColor.lerpColors(A.gnd, B.gnd, f); hemi.intensity = m('hi'); night.value = m('n');
-    const el = (m('el') * Math.PI) / 180, az = (m('az') * Math.PI) / 180, c = clamp(cur.x + (view.mode === 'hero' ? 14 : 0), 0, END);
+    const el = (m('el') * Math.PI) / 180, az = (m('az') * Math.PI) / 180, c = clamp(cur.x + (view.mode === 'hero' ? 14 : view.mode === 'ride' ? Math.cos(ride.p.cam) * 12 : 0), 0, END);
+    // Rain clouds take the colour out of the sky and make the shops switch their lights on early.
+    const g = gloom * (1 - 0.45 * night.value), gz = GREY.clone().multiplyScalar(1 - night.value * 0.82), gh = PALE.clone().multiplyScalar(1 - night.value * 0.72); skyU.zen.value.lerp(gz, g * 0.82); skyU.hor.value.lerp(gh, g * 0.6); fog.color.copy(skyU.hor.value); hillMat.color.lerp(gh, g * 0.45); sun.intensity *= 1 - 0.78 * g; hemi.intensity *= 1 - 0.1 * g; hemi.color.lerp(PALE, g * 0.4); night.value = Math.max(night.value, gloom * 0.6);
     sun.target.position.set(c, 2, 0); sun.position.set(c + Math.sin(az) * Math.cos(el) * 55, 2 + Math.sin(el) * 55, Math.cos(az) * Math.cos(el) * 55);
-    (pools.mesh.material as THREE.MeshBasicMaterial).opacity = night.value * 0.85; clouds?.tint(skyU.hor.value, sun.color, night.value); renderer.shadowMap.needsUpdate = true; opts.onNight?.(night.value);
+    (pools.mesh.material as THREE.MeshBasicMaterial).opacity = night.value * 0.85; clouds?.tint(skyU.hor.value, sun.color, Math.max(night.value, gloom)); renderer.shadowMap.needsUpdate = true; opts.onNight?.(night.value);
+    sunU.dir.value.copy(sun.position).sub(sun.target.position).normalize(); sunU.dark.value = 0.34 * (1 - night.value * 0.6) * (1 - gloom * 0.8);
   }
-  let last = 0, raf = 0, shadowX = 1e9;
+  let skip = false, last = 0, raf = 0, shadowX = 1e9;
+  // If this machine cannot keep up, draw fewer pixels, and the reflection every other frame, instead of stuttering.
+  let tier = 0, slow = 0, seenFrames = 0; const EASE = [1, 0.8, 0.65, 0.5];
+  function pace(ms: number) { if (ms > 200) return; slow += (ms > 25 ? 1 : -0.6); slow = Math.max(0, slow); if (++seenFrames > 60 && slow > 45 && tier < 3) { tier++; slow = 0; seenFrames = 0; resize(); } }
   function frame(now: number) {
-    raf = requestAnimationFrame(frame); const dt = Math.min((now - last) / 1000, 0.05); last = now; tick(dt, now / 1000);
+    raf = requestAnimationFrame(frame); pace(now - last); const dt = Math.min((now - last) / 1000, 0.05); last = now; tick(dt, now / 1000);
+  }
+  function world(dt: number, s: number) { // everything that lives: weather, people, traffic
+    wx.t.value = s; wx.rain.value = near(wx.rain.value, rainTo, dt * 0.55); wx.wet.value = clamp(wx.wet.value + (wx.rain.value > 0.1 ? 0.5 : soaked ? 0 : -0.02) * dt, 0, 1); gloom = damp(gloom, wx.rain.value > 0.02 || rainTo ? Math.max(rainTo, wx.rain.value * 0.7) : 0, 1.6, dt);
+    people.step(dt, s, wx.rain.value); pops.step(dt);
+    if (ride.on) ride.step(dt, s, car, (e, at) => { if (e === 'pick' || e === 'drop') pops.pop(e === 'pick' ? 'box' : 'tick', at === 8 ? 0.6 : PLACES[at].x + 0.6, 2.3, 2.4); if (e === 'done') people.open(true); opts.onRide?.(e, at); });
+    // Traffic keeps left, like the rest of the country.
+    const L = END + 70; car.position.set(END + 35 - ((s * 5.2) % L), -0.14, 11.6); bike.position.set(((s * 7 + 34) % L) - 30, -0.14, 6.6);
   }
   function tick(dt: number, s: number) {
-    place(dt);
-    const t = time < 0 ? timeTo : damp(time, timeTo, 5, dt); if (Math.abs(t - time) > 0.0004 || Math.abs(cur.x - shadowX) > 1.5) { time = t; shadowX = cur.x; light(t); }
+    flock.mesh.visible = !opts.still && gloom < 0.4 && time < 0.9;
+    if (dt > 0) world(dt, s); if (view.mode === 'ride') { timeTo = ride.day; aim(); }
+    place(dt); rain.uAt.value.set(cam.position.x + (view.mode === 'hero' ? 9 : view.mode === 'ride' ? Math.cos(ride.p.cam) * 10 : 0), 0, view.mode === 'ride' ? cam.position.z : Math.max(8, cam.position.z - 13)); rain.g.visible = wx.rain.value > 0.01;
+    const t = time < 0 ? timeTo : damp(time, timeTo, view.mode === 'ride' ? 0.5 : 5, dt); if (Math.abs(t - time) > 0.0004 || Math.abs(cur.x - shadowX) > 1.5 || Math.abs(gloom - gloomed) > 0.004) { time = t; shadowX = cur.x; gloomed = gloom; light(t); }
     shops.forEach((o, i) => { const to = i === hover ? 1 : 0; if (Math.abs(o.up - to) > 0.002) { o.up = damp(o.up, to, 10, dt); o.g.position.y = o.up * 0.22; renderer.shadowMap.needsUpdate = true; } });
     if (Math.abs(shutter.scale.y - shutterTo) > 0.004) { shutter.scale.y = damp(shutter.scale.y, shutterTo, 4.5, dt); renderer.shadowMap.needsUpdate = true; }
     if (pop < 1 && lotMesh) { pop = Math.min(1, pop + dt * 1.7); const e = 1 + Math.sin(pop * Math.PI * 2.5) * 0.045 * (1 - pop); lotMesh.scale.set(1 / Math.sqrt(e), e, 1 / Math.sqrt(e)); renderer.shadowMap.needsUpdate = true; }
-    // A car one way, a kapcai the other.
-    const L = END + 70; car.position.x = ((s * 5.2) % L) - 30; bike.position.x = END + 30 - ((s * 7 + 40) % L); car.position.z = 10.8; bike.position.z = 7.2;
+    car.visible = !opts.still && view.mode !== 'walk'; // captions are on its side of the road
     if (clouds) clouds.g.position.x = ((s * 0.25) % 40) - 10; flock.move(s, cur.x, view.mode);
-    renderer.render(scene, cam);
+    if (tier < 2 || (skip = !skip)) road.mirror(renderer, scene, cam, unseen); renderer.render(scene, cam);
   }
   function resize() {
     const r = canvas.getBoundingClientRect(); if (!r.width) return; W = r.width; H = r.height;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, opts.small ? 1.75 : 2)); renderer.setSize(W, H, false); cam.aspect = W / H; skyU.res.value.set(W, H); aim(); if (!seen) { place(-1); seen = true; }
+    renderer.setPixelRatio(Math.min(devicePixelRatio, opts.small ? 1.75 : 2) * EASE[tier]); renderer.setSize(W, H, false); cam.aspect = W / H; skyU.res.value.set(W, H); { const q = renderer.getPixelRatio(); road.size(W * q, H * q); }; aim(); if (!seen) { place(-1); seen = true; }
   }
   const ray = new THREE.Raycaster(), p2 = new THREE.Vector2(), hit = new THREE.Vector3();
-  const pick = (x: number, y: number) => { // which shop is under the pointer: -1 none, 0–7 a project, 8 the empty lot
-    p2.set((x / W) * 2 - 1, -(y / H) * 2 + 1); ray.setFromCamera(p2, cam); let best = -1, d = 1e9;
+  const seat = new THREE.Box3(new THREE.Vector3(-2.5, -0.2, 3.4), new THREE.Vector3(-0.2, 1.5, 4.9));
+  const pick = (x: number, y: number) => { // what is under the pointer: -1 nothing, 0–7 a project, 8 the empty lot, 9 the parked kapcai
+    p2.set((x / W) * 2 - 1, -(y / H) * 2 + 1); ray.setFromCamera(p2, cam); if (parked.visible && ray.ray.intersectBox(seat, hit)) return 9; let best = -1, d = 1e9;
     [...PLACES, { x: 0, w: LOT_W }].forEach((o, i) => { const b = new THREE.Box3(new THREE.Vector3(o.x - o.w / 2, 0, -6), new THREE.Vector3(o.x + o.w / 2, 9, 0.4)); if (ray.ray.intersectBox(b, hit)) { const q = hit.distanceTo(ray.ray.origin); if (q < d) { d = q; best = i; } } }); return best;
   };
   resize();
   return {
     /** How the page's text divides the screen, as fractions of its height (road is measured from the bottom). */
     setFrame(f: typeof room) { room = f; aim(); },
-    setView(v: View, t: number) { view = v; timeTo = t; aim(); }, setLot, resize, pick,
+    setView(v: View, t: number) { if (view.mode === 'ride' && v.mode !== 'ride') { ride.on = false; bike.visible = parked.visible = true; } view = v; timeTo = t; soaked &&= v.mode === 'lot'; aim(); },
+    setLot(name: string, kind: Kind) { setLot(name, kind); people.open(!!name.trim()); },
+    /** 0 dry, 1 pouring. */
+    setRain(v: number) { rainTo = v; }, get raining() { return rainTo > 0; }, get falling() { return wx.rain.value; }, /** The road is already wet when evening comes. */ soak() { wx.wet.value = Math.max(wx.wet.value, 0.9); soaked = true; },
+    /** Get on the kapcai. Read `ride` for where it is and what it carries. */
+    startRide() { ride.reset(); ride.on = true; bike.visible = parked.visible = false; view = { mode: 'ride' }; ride.step(0, wx.t.value, car, () => {}); aim(); }, ride, resize, pick,
     hover(i: number) { hover = i; }, look(x: number, y: number) { looks = { x, y }; }, enter(on = true) { pushTo = on ? 1 : 0; if (!on) push = 0; },
     start() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }, stop() { cancelAnimationFrame(raf); raf = 0; },
     /** For stills and tests: jump straight to the end state and draw once. */
-    snap(s = 6.4) { place(-1); time = -1; shutter.scale.y = shutterTo; pop = 1; tick(0, s); if (view.mode === 'still') shops.forEach((o, i) => (o.g.visible = i === Math.round((view as any).at))); tick(0, s); return renderer.info.render; },
+    run(seconds: number, from = 0) { for (let t = 0; t < seconds; t += 1 / 30) world(1 / 30, from + t); },
+    snap(s = 6.4) { if (view.mode === 'ride') { timeTo = ride.day; aim(); } place(-1); time = -1; shutter.scale.y = shutterTo; pop = 1; tick(0, s); if (view.mode === 'still') shops.forEach((o, i) => (o.g.visible = i === Math.round((view as any).at))); tick(0, s); return renderer.info.render; },
     /** Where the pavement edge lands on screen, in pixels from the top (used by the layout test). */
     screenY(z: number) { return (1 - new THREE.Vector3(cam.position.x, 0, z).project(cam).y) * 0.5 * H; },
-    dispose() { cancelAnimationFrame(raf); renderer.dispose(); },
+    dispose() { cancelAnimationFrame(raf); road.dispose(); renderer.dispose(); },
   };
 }
 export type Street = Awaited<ReturnType<typeof createStreet>>;
@@ -233,19 +269,17 @@ function cloudBank() {
   const white = new THREE.Color('#fff');
   return { g, tint(h: THREE.Color, s: THREE.Color, n: number) { m.color.copy(white).lerp(s, 0.35).lerp(h, n * 0.75); low.color.copy(h).lerp(white, 0.35 * (1 - n)); } };
 }
-function vehicle(mat: THREE.Material, kind: 'car' | 'bike') {
+function vehicle(mat: THREE.Material) {
   const k = new Kit(), wheel = (x: number, z: number, r = 0.32) => { k.cyl(r, r, 0.2, x, r, z, '#1d2024', { rx: Math.PI / 2, seg: 20 }); k.cyl(r * 0.55, r * 0.55, 0.21, x, r, z, '#c8cdd1', { rx: Math.PI / 2, seg: 14 }); };
-  if (kind === 'car') { // a small hatchback, the kind every street here has
+  // a small hatchback, the kind every street here has
     const body = new THREE.Shape(); body.moveTo(-1.85, 0.32); body.lineTo(1.8, 0.32); body.quadraticCurveTo(1.98, 0.34, 1.95, 0.72); body.quadraticCurveTo(1.9, 0.95, 1.55, 1); body.lineTo(1.05, 1.08); body.lineTo(-1.72, 1.12); body.quadraticCurveTo(-1.95, 1, -1.92, 0.6); body.closePath();
     const top = new THREE.Shape(); top.moveTo(-1.7, 1.08); top.lineTo(1.1, 1.05); top.quadraticCurveTo(0.6, 1.55, 0.25, 1.62); top.lineTo(-1.15, 1.62); top.quadraticCurveTo(-1.55, 1.58, -1.7, 1.08); const c = '#f2b705';
     k.cut(body, 1.6, 0, 0, -0.8, c); k.cut(top, 1.36, 0, 0, -0.68, '#22333d'); k.cut(shape([[-1.2, 1.58], [0.3, 1.58], [0.2, 1.68], [-1.1, 1.68]]), 1.4, 0, 0, -0.7, c); for (const x of [-0.45, -1.62]) k.box(0.09, 0.56, 1.4, x, 1.06, 0, c);
     for (const x of [-1.2, 1.2]) for (const z of [-0.8, 0.6]) wheel(x, z); for (const z of [-0.55, 0.55]) { k.box(0.06, 0.14, 0.32, 1.93, 0.68, z, '#fff', { glow: '#fff3c9', gi: 1.6 }); k.box(0.06, 0.18, 0.24, -1.92, 0.72, z, '#e3262e', { glow: '#ff2a2a', gi: 1.3 }); }
-  } else k.at(0, 0, 0, () => {
-    wheel(-0.62, -0.1, 0.29); wheel(0.62, -0.1, 0.29); k.tube([[-0.62, 0.3, 0], [-0.2, 0.42, 0], [0.2, 0.42, 0], [0.42, 0.9, 0]], 0.09, '#d3151f'); k.box(0.72, 0.14, 0.24, -0.35, 0.68, 0, '#1d2024'); k.tube([[0.62, 0.3, 0], [0.4, 0.98, 0]], 0.045, '#c8cdd1'); k.box(0.07, 0.05, 0.6, 0.38, 0.98, 0, '#1d2024'); k.box(0.14, 0.16, 0.18, 0.5, 0.82, 0, '#fff', { glow: '#fff3c9', gi: 1.6 });
-    k.box(0.36, 0.34, 0.4, -0.72, 0.8, 0, '#19b27b'); // delivery box
-    k.at(-0.18, 0.8, 0, () => { k.box(0.28, 0.6, 0.38, 0, 0, 0, '#3aa0ff', { rz: -0.14 }); k.ball(0.19, 0.12, 0.78, 0, '#ffd23f'); k.box(0.12, 0.1, 0.24, 0.28, 0.7, 0, '#22333d'); for (const z of [-0.2, 0.2]) { k.tube([[0.08, 0.5, z], [0.32, 0.36, z], [0.55, 0.24, z]], 0.055, '#3aa0ff'); k.tube([[0, 0.05, z * 0.8], [0.36, 0, z * 0.9], [0.32, -0.42, z * 0.9]], 0.075, '#2a3658'); } });
-  }, Math.PI);
-  return k.mesh(mat);
+  const m = k.mesh(mat); m.castShadow = false; return m;
+}
+function kapcaiOf(mat: THREE.Material, rider: boolean) {
+  const k = new Kit(), f = new Kit(); kapcai(k, f, { rider }); const a = k.mesh(mat), b = f.mesh(mat), ga = mergeGeometries([a.geometry, b.geometry.translate(0.44, 0, 0)]), m = new THREE.Mesh(ga, mat); m.receiveShadow = true; return m;
 }
 /** Swiftlets on the wire. They leave when you set off down the street. */
 function birds() {

@@ -9,6 +9,8 @@ const C = new THREE.Color(), G = new THREE.Color();
 export class Kit {
   private geos: THREE.BufferGeometry[] = [];
   private m = new THREE.Matrix4();
+  /** Extra data written to every point: which person it belongs to, which limb, and whether it can be re-tinted. */
+  tag: [number, number, number] | null = null;
   at(x: number, y: number, z: number, fn: () => void, ry = 0, s = 1) {
     const keep = this.m.clone();
     this.m.multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)));
@@ -25,6 +27,7 @@ export class Kit {
       const f = o.foot ? 1 - o.foot * (1 - (pos.getY(i) - lo) / (hi - lo || 1)) : 1;
       col.set([C.r * f, C.g * f, C.b * f], i * 3); glow.set([G.r * gi, G.g * gi, G.b * gi], i * 3);
     }
+    if (this.tag) { const t = new Float32Array(n * 3); for (let i = 0; i < n; i++) t.set(this.tag, i * 3); g.setAttribute('tag', new THREE.BufferAttribute(t, 3)); }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.BufferAttribute(glow, 3));
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)), new THREE.Vector3(1, 1, 1)));
     g.applyMatrix4(this.m); this.geos.push(g); return this;
@@ -52,13 +55,15 @@ export class Kit {
 
 /** Shared by every material: how dark it is outside, 0 (day) to 1 (night). */
 export const night = { value: 0 };
-export function paint(opts: THREE.MeshLambertMaterialParameters = {}) {
+export function paint(opts: THREE.MeshLambertMaterialParameters = {}, more?: (s: THREE.WebGLProgramParametersWithUniforms) => void) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, ...opts });
   mat.onBeforeCompile = (s) => {
     s.uniforms.uNight = night;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 glow; varying vec3 vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlow; uniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * (0.3 + 0.7 * uNight);');
+    more?.(s);
   };
+  if (more) mat.customProgramCacheKey = () => more.toString().length + 'x';
   return mat;
 }
 export const shape = (pts: [number, number][]) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return s; };

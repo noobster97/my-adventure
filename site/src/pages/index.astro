@@ -58,8 +58,29 @@ const kinds = [['shop', 'Shop'], ['cafe', 'Café'], ['clinic', 'Clinic'], ['salo
       </div>
       <nav class="dir" aria-label="Shops on this street">{projects.map(({ data }, i) => <a href={`#shop-${i}`} style={`--c:${data.colour}`}><span>{data.title}</span></a>)}</nav>
       <span class="point" hidden></span>
+      <div class="fun" role="group" aria-label="Play with the street">
+        <button type="button" class="btn sun" id="ride-on">Ride the kapcai</button>
+        <button type="button" class="btn ink" id="rain" aria-pressed="false">Make it rain</button>
+        <button type="button" class="btn ink" data-sound aria-pressed="false">Sound</button>
+      </div>
     </div>
   </section>
+
+  <!-- The ride: five deliveries that between them stop at every shop. -->
+  <section class="ride" id="ride" aria-labelledby="ride-what" hidden>
+    <div class="slip">
+      <p class="no"><span id="ride-no"></span><span id="ride-clock"></span></p>
+      <h2 id="ride-what" tabindex="-1"></h2>
+      <ol><li id="ride-from"></li><li id="ride-to"></li></ol>
+    </div>
+    <p class="way" id="ride-way" aria-hidden="true"></p>
+    <p class="sr" id="ride-say" role="status"></p>
+    <article class="card" id="ride-card" hidden></article>
+    <div class="tools"><button type="button" class="btn ink" data-sound aria-pressed="false">Sound</button><button type="button" class="btn white" id="ride-off">Get off</button></div>
+    <p class="how">Arrow keys or WASD to ride, space for the horn</p>
+    <div class="pads"><div><button type="button" class="pad" data-key="left" aria-label="Steer left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button><button type="button" class="pad" data-key="right" aria-label="Steer right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button></div><div><button type="button" class="pad" data-key="horn" aria-label="Horn">Hon</button><button type="button" class="pad gas" data-key="gas">Go</button></div></div>
+  </section>
+  <script type="application/json" id="ride-shops" set:html={JSON.stringify(projects.map(({ data }) => ({ name: data.title, trade: data.trade, text: data.summary, c: data.colour })))}></script>
 
   <Hall />
   <Prices />

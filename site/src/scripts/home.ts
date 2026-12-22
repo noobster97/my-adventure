@@ -4,6 +4,8 @@
 import { $, $$ } from './env';
 import type { Street } from '../scene/street';
 import type { Kind } from '../scene/shops';
+import * as sound from './sound';
+import { startRide, stopRide, onRide, riding } from './rider';
 
 const root = document.documentElement, params = new URLSearchParams(location.search);
 const canvas = $<HTMLCanvasElement>('#street'), walk = $('#work'), contact = $('#contact'), stops = $$('.stop'), tabs = $$('.dir a');
@@ -38,17 +40,29 @@ function onScroll() {
     stops.forEach((s, n) => { s.classList.toggle('on', n === i); s.inert = n !== i; }); $('.hero').inert = i >= 0;
     tabs.forEach((t, n) => (n === i ? t.setAttribute('aria-current', 'true') : t.removeAttribute('aria-current')));
   }
-  if (!street) return;
+  if (!street || riding()) return; weather(p, false);
   // The canvas sits still behind the page. It stops drawing while the middle sections cover it.
   const endOfWalk = walk.getBoundingClientRect().bottom, contactTop = contact.getBoundingClientRect().top, hidden = endOfWalk <= 0 && contactTop >= innerHeight;
   if (hidden !== covered) { covered = hidden; hidden ? street.stop() : document.hidden || street.start(); }
   if (endOfWalk > 0) street.setView(p < 0.5 ? { mode: 'hero' } : { mode: 'walk', at: Math.max(0, p - 1) }, Math.min(0.88, (p / stops.length) * 0.88));
-  else street.setView({ mode: 'lot' }, 1);
+  else { street.setView({ mode: 'lot' }, 1); weather(p, true); }
 }
+// ---------------------------------------------------------------- weather
+// The afternoon storm comes in around the wedding hall, as it does here, and leaves the road wet for the evening. The
+// button overrules it until the visitor walks on far enough for the forecast to change.
+const rainBtn = $('#rain'); let forecast = false, asked: boolean | null = null;
+function weather(p: number, evening: boolean) {
+  const due = !evening && p > 5.6 && p < 8.4; if (due !== forecast) { forecast = due; asked = null; }
+  const on = asked ?? forecast; if (street!.raining !== on) street!.setRain(on ? 1 : 0); if (evening) street!.soak(); if ((rainBtn.getAttribute('aria-pressed') === 'true') !== on) { rainBtn.setAttribute('aria-pressed', String(on)); rainBtn.textContent = on ? 'Stop the rain' : 'Make it rain'; }
+}
+rainBtn.addEventListener('click', () => { asked = !(asked ?? forecast); weather(progress(), false); });
+$$('[data-sound]').forEach((b) => b.addEventListener('click', () => { const on = sound.toggle(); $$('[data-sound]').forEach((x) => { x.setAttribute('aria-pressed', String(on)); x.textContent = on ? 'Sound on' : 'Sound'; }); }));
 // Tell the camera which part of the screen the words leave free, so the street is framed around them at any size.
 function measure() {
   if (!street) return; const h = innerHeight;
   const stacked = getComputedStyle($('.hero')).gridTemplateColumns.split(' ').length === 1, dir = $('.dir').offsetHeight;
+  // The play buttons sit under the opening words, above the roofs.
+  $('.stage').style.setProperty('--fun', `${stacked ? $('.hero h1').offsetTop + $('.hero h1').offsetHeight + 8 : $('.hero .lead').offsetTop + $('.hero .lead').offsetHeight + 14}px`);
   street.setFrame({
     top: ($('.hero h1').offsetTop + $('.hero h1').offsetHeight) / h + 0.03,
     bottom: stacked ? $('.hero .lead').offsetTop / h - 0.05 : 0.91,
@@ -60,33 +74,36 @@ const goTo = (i: number) => { const r = walk.getBoundingClientRect(), room = r.h
 tabs.forEach((t, i) => t.addEventListener('click', (e) => { if (root.classList.contains('live')) { e.preventDefault(); goTo(i); } }));
 $$('[data-walk]').forEach((a) => a.addEventListener('click', (e) => { if (root.classList.contains('live')) { e.preventDefault(); goTo(Number(a.dataset.walk)); } }));
 addEventListener('keydown', (e) => {
-  if (!root.classList.contains('live') || (e.target as Element).closest('input, select, textarea') || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+  if (riding() || !root.classList.contains('live') || (e.target as Element).closest('input, select, textarea') || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
   if (walk.getBoundingClientRect().bottom < innerHeight * 0.6) return;
   goTo(Math.max(-1, Math.min(stops.length - 1, now + (e.key === 'ArrowRight' ? 1 : -1))));
 });
 
 // ---------------------------------------------------------------- the 3D street
-function fallback() { root.classList.remove('live', 'ready'); street?.dispose(); street = null; stops.forEach((s) => (s.inert = false)); $('.hero').inert = false; }
+function fallback() { stopRide(); root.classList.remove('live', 'ready'); street?.dispose(); street = null; stops.forEach((s) => (s.inert = false)); $('.hero').inert = false; }
 async function boot() {
   const { createStreet } = await import('../scene/street');
-  street = await createStreet(canvas, { small }); (window as any).street = street;
+  street = await createStreet(canvas, { small, onRide, heard: (what, near) => near > 0.02 && sound.play[what](near) }); (window as any).street = street;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fallback(); });
-  openLot(); measure(); onScroll(); street.start(); root.classList.add('ready');
+  openLot(); street.run(2, performance.now() / 1000); measure(); onScroll(); street.start(); root.classList.add('ready');
   new ResizeObserver(() => { street?.resize(); measure(); onScroll(); }).observe(canvas);
   document.addEventListener('visibilitychange', () => (document.hidden || covered ? street?.stop() : street?.start()));
+  setInterval(() => { if (street && !covered && !document.hidden) sound.mix(street.falling, riding() ? street.ride.st.speed : null); }, 120); document.addEventListener('visibilitychange', () => (document.hidden ? sound.hush() : sound.unhush()));
+  const go = () => startRide(street!, { named: () => lot.name, name(n) { lot.name = n; openLot(); }, left() { onScroll(); measure(); $('#ride-on').focus({ preventScroll: true }); } });
+  $('#ride-on').addEventListener('click', go);
   // Pointing at a shop lifts it; tapping it walks in.
   const stage = $('.stage'), hint = $('.point'); let over = -1, down = { x: 0, y: 0 };
-  const under = (e: PointerEvent) => ((e.target as Element).closest('a, button, input, select, label, .paper') ? -1 : street!.pick(e.clientX, e.clientY));
+  const under = (e: PointerEvent) => ((e.target as Element).closest('a, button, input, select, label, .paper, .fun') ? -1 : street!.pick(e.clientX, e.clientY));
   stage.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return; street!.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
-    const i = under(e); if (i !== over) { over = i; street!.hover(i); stage.style.cursor = i >= 0 ? 'pointer' : ''; hint.hidden = i < 0; hint.textContent = i === stops.length ? 'This one could be yours' : i >= 0 ? `Step inside ${$('h2', stops[i]).textContent}` : ''; }
+    const i = under(e); if (i !== over) { over = i; street!.hover(i === 9 ? -1 : i); stage.style.cursor = i >= 0 ? 'pointer' : ''; hint.hidden = i < 0; hint.textContent = i === 9 ? 'Get on and ride' : i === stops.length ? 'This one could be yours' : i >= 0 ? `Step inside ${$('h2', stops[i]).textContent}` : ''; }
     hint.style.translate = `${Math.min(e.clientX + 16, innerWidth - 240)}px ${e.clientY + 18}px`;
   });
   stage.addEventListener('pointerleave', () => { over = -1; street?.hover(-1); hint.hidden = true; });
   stage.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY }));
   stage.addEventListener('click', (e) => {
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return; const i = under(e as PointerEvent); if (i < 0) return;
-    if (i === stops.length) return nameBox.focus(); if (i === now) enter($<HTMLAnchorElement>('.in', stops[i]).href); else goTo(i);
+    if (i === 9) return go(); if (i === stops.length) return nameBox.focus(); if (i === now) enter($<HTMLAnchorElement>('.in', stops[i]).href); else goTo(i);
   });
   $$<HTMLAnchorElement>('.stop .in').forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); enter(a.href); }));
 }

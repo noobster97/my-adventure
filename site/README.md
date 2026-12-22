@@ -45,6 +45,10 @@ The visitor lands with their sign already painted, and it is lit up at the conta
 | Part | Where |
 | --- | --- |
 | Street: modelling kit, shops, signs, light and camera | `src/scene/` |
+| The people and what each of them does | `src/scene/people.ts` |
+| Rain, wet road, shadows and pop-up signs | `src/scene/weather.ts` |
+| The kapcai ride: jobs, handling, far side of the road | `src/scene/ride.ts` (3D), `src/scripts/rider.ts` (buttons and cards) |
+| Sound, all made in code | `src/scripts/sound.ts` |
 | Scrolling, empty lot, menu | `src/scripts/home.ts` |
 | Double-booking demo: a real PostgreSQL in the browser ([PGlite](https://pglite.dev)), downloaded only when someone starts it | `src/scripts/hall.ts` |
 

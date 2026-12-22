@@ -70,6 +70,16 @@ await Promise.all([
     check((await pg.textContent('.stop.on h2')) === 'Design Web Visualizer', 'scrolling reaches the third shop'); check(await pg.evaluate(() => document.querySelectorAll('.stop:not([inert])').length === 1), 'only the shop in view can be focused');
     await pg.click('.stop.on .in'); await pg.waitForURL('**/work/design-web-visualizer/'); check(true, 'Step inside opens its page');
   })(),
+  (async () => { // the weather and the ride
+    const pg = await open(); await ready(pg); await pg.evaluate(() => street.stop());
+    await pg.click('#rain'); check((await pg.getAttribute('#rain', 'aria-pressed')) === 'true' && (await pg.evaluate(() => { street.run(4); return street.falling; })) === 1, 'the rain button makes it rain');
+    await pg.evaluate(() => street.setRain(0)); await pg.click('#ride-on'); await pg.waitForSelector('#ride:not([hidden])'); await pg.waitForFunction(() => document.querySelector('#ride-what').textContent === 'Four teh tarik'); await pg.keyboard.down('ArrowUp');
+    const moved = await pg.evaluate(() => { const a = street.ride.p.x; street.run(2); return street.ride.p.x - a; }); await pg.keyboard.up('ArrowUp'); check(moved > 6, 'the up key rides forward');
+    // An autopilot follows the gates, so all five deliveries are really possible.
+    const done = await pg.evaluate(() => { const r = street.ride; for (let t = 0; t < 90 && !r.st.done; t += 1 / 30) { const p = r.p; let d = Math.atan2(5.4 - p.z, r.gate.position.x - p.x) - p.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; r.keys.gas = p.v < (Math.abs(d) > 0.6 ? 4 : 9) ? 1 : 0; r.keys.steer = Math.max(-1, Math.min(1, d * 2)); street.run(1 / 30, t); } return r.st.done; }); check(done, 'all five orders can be delivered');
+    await pg.fill('#ride-card input', 'Kopi Pak Man'); await pg.click('#ride-card form button'); check((await pg.textContent('#ride-card h3')) === 'The key is yours, Kopi Pak Man.', 'the last parcel opens the visitor’s shop'); await pg.keyboard.press('Escape');
+    check(await pg.evaluate(() => document.querySelector('#ride').hidden && !document.documentElement.classList.contains('riding') && document.activeElement.id === 'ride-on' && document.querySelector('#lot-name').value === 'Kopi Pak Man'), 'Escape gets off, and the shop keeps its name');
+  })(),
   (async () => { // reduced motion: pictures, no 3D
     const pg = await open('', { reducedMotion: 'reduce' }); check(await pg.evaluate(() => !document.documentElement.classList.contains('live')), 'reduced motion gets the picture version'); check((await pg.locator('.stop .in:visible').count()) === 8, 'all eight shops are listed without 3D');
   })(),
