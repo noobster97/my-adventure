@@ -76,6 +76,7 @@ await Promise.all([
   (async () => { // the hall, in a real database
     const pg = await open('?flat'); await pg.click('#ledger .free >> nth=1'); await pg.waitForSelector('#ledger .fresh', { timeout: 30000 }); const log = await pg.innerText('#log'); check(/INSERT 0 1/.test(log) && /ERROR 23505/.test(log), 'one booking wins and the database refuses the other'); check((await pg.locator('#ledger .taken').count()) === 4, 'exactly one new booking');
     await pg.fill('#sql-in', 'drop table bookings'); await pg.click('#sql button'); await pg.waitForTimeout(500); check((await pg.locator('#ledger .taken').count()) === 3, 'dropping the table resets the demo');
+    await pg.fill('#sql-in', 'select 1 as ok'); await pg.click('#sql button'); await pg.waitForFunction(() => /1 rows/.test(document.querySelector('#log').textContent) && !/Starting/.test(document.querySelector('#verdict').textContent), null, { timeout: 25000 }); check(true, 'own SQL first: the starting message goes away');
   })(),
   (async () => { // the bill
     const pg = await open('?flat'); const total = () => pg.textContent('#total'); check((await total()) === 'RM 1,800', 'the bill starts with the business website');

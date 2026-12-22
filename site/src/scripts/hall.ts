@@ -28,6 +28,7 @@ function draw(fresh?: string) {
 function line(text: string, cls = '') { const p = document.createElement('p'); p.className = cls; p.textContent = text; log.append(p); log.scrollTop = log.scrollHeight; return p; }
 
 let db: Promise<PGlite> | null = null;
+const NO_DB = 'The database could not start in this browser. The rule that matters is the one line of SQL shown here.';
 function start() {
   return (db ??= (async () => {
     const t = performance.now(), wait = line('-- downloading and starting Postgres…', 'c'); verdict.textContent = 'Starting Postgres in your browser. The first time takes a few seconds.';
@@ -51,7 +52,7 @@ async function race(day: string, session: string, taken: boolean) {
     for (const r of results) line(`${r.couple}: ${r.msg} (${r.ms.toFixed(1)} ms)`, r.ok ? 'ok' : 'no');
     const won = results.find((r) => r.ok), lost = results.find((r) => !r.ok); await refresh(won && day + session);
     verdict.textContent = won ? `${won.couple} got it. ${lost!.couple} were told it’s taken.` : `Still taken. ${lost!.couple} were turned away by the database itself.`;
-  } catch (e) { console.error(e); line('-- could not start the database here', 'no'); verdict.textContent = 'The database could not start in this browser. The rule that matters is the one line of SQL shown here.'; }
+  } catch (e) { console.error(e); line('-- could not start the database here', 'no'); verdict.textContent = NO_DB; }
   finally { busy = false; table.classList.remove('busy'); }
 }
 sql.addEventListener('submit', async (e) => {
@@ -62,7 +63,8 @@ sql.addEventListener('submit', async (e) => {
       if (out?.fields.length) { out.rows.slice(0, 12).forEach((r: any) => line(out.fields.map((f) => (r[f.name] instanceof Date ? r[f.name].toISOString().slice(0, 10) : String(r[f.name]))).join('  |  '), 'r')); line(`${out.rows.length} rows (${ms} ms)`, 'ok'); }
       else line(`${out?.affectedRows ?? 0} rows changed (${ms} ms)`, 'ok');
     } catch (err: any) { line(`ERROR ${err.code ?? ''}: ${err.message}`, 'no'); }
+    verdict.textContent = 'That ran on the real database in this tab. The calendar shows what is in the table now.';
     try { await refresh(); } catch { line('-- you dropped the table. Fair. Starting again.', 'c'); db = null; rows = seed; draw(); }
-  } catch { line('-- could not start the database here', 'no'); } finally { busy = false; }
+  } catch { line('-- could not start the database here', 'no'); verdict.textContent = NO_DB; } finally { busy = false; }
 });
 draw();
