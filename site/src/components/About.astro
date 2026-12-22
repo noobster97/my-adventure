@@ -1,0 +1,27 @@
+---
+import { getCollection } from 'astro:content';
+import { sentence } from '../lib';
+import { site } from '../data/site';
+const path = (await getCollection('experience')).map((r) => r.data).sort((a, b) => Number(b.from) - Number(a.from));
+---
+<section class="about" id="about" aria-labelledby="about-h">
+  <div class="gantry">
+    <div class="intro">
+      <h2 id="about-h">On this road since 2019.</h2>
+      <p>I started with Android apps, moved through government IT and back-end APIs, and now I build whole systems: the screens, the logic, the database and the payments.</p>
+      <p class="row"><a class="btn white" href="#contact" data-wa="Hi Syafiq, could you send me your resume?">Ask for my résumé</a><a class="btn line" href={site.linkedin} rel="noopener" target="_blank">LinkedIn</a><a class="btn line" href={site.github} rel="noopener" target="_blank">GitHub</a></p>
+    </div>
+    <ol>
+      {path.map((r, i) => (
+        <li><span class="yr">{r.from}</span><div><h3>{r.role}</h3><p class="org">{r.org}{r.to === 'now' ? ', now' : r.to !== r.from ? `, until ${r.to}` : ''}</p></div><p class="did">{sentence(r.did)}</p></li>
+      ))}
+    </ol>
+    <dl class="kit">
+      <div><dt>Web</dt><dd>Laravel, PHP, React, TypeScript, Next.js, Tailwind, MySQL</dd></div>
+      <div><dt>Mobile</dt><dd>Flutter, React Native</dd></div>
+      <div><dt>Payments</dt><dd>ToyyibPay, Billplz, Stripe, CHIP</dd></div>
+      <div><dt>AI</dt><dd>Gemini API, Claude Code, Codex</dd></div>
+    </dl>
+    <div class="diamond"><p>Open to <span class="nb">full-time</span> roles</p></div>
+  </div>
+</section>

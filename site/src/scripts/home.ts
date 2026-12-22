@@ -1,226 +1,98 @@
-// Directs the one-page film: turns the scroll position (film events) into what the instrument does and when the
-// Work page is laid on its screen, and opens project sheets.
-import type { FilmDetail } from './film';
-import { go, at, scrollToPx, pause, filmOn, T as HANDOVER } from './film';
+// Connects the page to the street: scrolling walks it, tapping a shop opens its page, and naming the empty lot puts
+// the visitor's own business on it. Without WebGL (or with reduced motion) none of this runs and the page is a plain
+// list of shops with pictures.
+import { $, $$ } from './env';
+import type { Street } from '../scene/street';
+import type { Kind } from '../scene/shops';
 
-const fig = document.querySelector<HTMLElement>('.stage3d')!;
-const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const smooth = (x: number) => { const k = clamp(x); return k * k * (3 - 2 * k); };
+const root = document.documentElement, params = new URLSearchParams(location.search);
+const canvas = $<HTMLCanvasElement>('#street'), walk = $('#work'), contact = $('#contact'), stops = $$('.stop'), tabs = $$('.dir a');
+const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+let street: Street | null = null, now = -2, covered = false;
 
-// ---- Camera keyframes (see stage.ts for what each value means). Wide screens put the instrument on the right of the
-// words; tall screens put it above or below them.
-type Cam = { az: number; el: number; look: number[]; size: number; fit: number; sx: number; sy: number; lock: number; zf: number; zf0: number };
-const wide = () => innerWidth / innerHeight > 1.1;
-const ZF0 = () => (wide() ? 0.42 : 0.88); // how much of the view the screen fills when the camera sits back from it
-const K = {
-  hero: (): Cam => (wide() ? { az: 14, el: 30, look: [0, 0, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.04, lock: 0, zf: 0, zf0: ZF0() } : { az: 14, el: 34, look: [0, 0, 0], size: 7, fit: 1.06, sx: 0, sy: 0.24, lock: 0, zf: 0, zf0: ZF0() }),
-  build: (): Cam => (wide() ? { az: 26, el: 22, look: [0, 1.6, 0], size: 7, fit: 0.5, sx: 0.2, sy: 0.02, lock: 0, zf: 0, zf0: ZF0() } : { az: 24, el: 24, look: [0, 1.6, 0], size: 7, fit: 0.86, sx: 0, sy: -0.24, lock: 0, zf: 0, zf0: ZF0() }),
-  about: (): Cam => (wide() ? { az: 4, el: 48, look: [0, 0, 0], size: 7, fit: 0.48, sx: 0.21, sy: 0.04, lock: 0, zf: 0, zf0: ZF0() } : { az: 4, el: 50, look: [0, 0, 0], size: 7, fit: 0.9, sx: 0, sy: -0.26, lock: 0, zf: 0, zf0: ZF0() }),
-};
-// Square above the screen; z 0 = sitting back (the screen fills ZF0 of the view), 1 = inside the screen, its page fills the view.
-const onScreen = (base: Cam, z: number): Cam => ({ ...base, lock: 1, zf: z, zf0: ZF0() });
-const mix = (a: Cam, b: Cam, k: number): Cam => {
-  const o = { ...a } as Cam;
-  for (const key of ['az', 'el', 'size', 'fit', 'sx', 'sy', 'lock', 'zf', 'zf0'] as const) o[key] = a[key] + (b[key] - a[key]) * k;
-  o.look = a.look.map((v, i) => v + (b.look[i] - v) * k); return o;
-};
-// How I build: the camera visits each part of the instrument in the order a request travels (screen, logic board,
-// memory chips), then the jacks where outside services plug in, then the case, while everything else dims.
-// Where each part sits comes from the 3D itself (data-targets); before it is live, rough positions stand in.
-const STEP_IDS = ['ui', 'backend', 'data', 'plugs', 'hosting'];
-const NL = STEP_IDS.length, E = 1 + NL; // build scene: intro 0..1, steps 1..E, then onto the screen and a pause there (E..E+2)
-const ROUGH: Record<string, { c: number[]; s: number }> = { idea: { c: [0.1, 0.42, 0.6], s: 1 }, ui: { c: [-1.6, 2.5, -0.3], s: 2.3 }, backend: { c: [0, 1.4, 0], s: 5.9 }, data: { c: [2.4, 1.5, 0.6], s: 1 }, plugs: { c: [0.1, 2.5, -0.6], s: 1 }, hosting: { c: [0, 0.15, 0], s: 6.2 } };
-let targets: Record<string, { c: number[]; s: number }> | null = null;
-const layerCam = (id: string): Cam => {
-  const t = (targets ?? ROUGH)[id] ?? ROUGH[id];
-  const size = id === 'hosting' ? 7 : id === 'backend' ? 6.4 : id === 'data' ? 3.6 : Math.max(2.8, t.s * 1.6);
-  // The board and the memory sit under everything else: look down on them from higher so the dimmed parts above stay out of the way.
-  const el = id === 'hosting' ? 24 : id === 'data' || id === 'backend' ? 58 : 34;
-  return { ...K.build(), el, look: t.c, size, fit: wide() ? 0.46 : 0.84, sx: wide() ? 0.24 : 0 };
-};
-// A position that holds for most of each step and moves only near its end: n + eased glide.
-const hold = (x: number, from = 0.55) => { const n = Math.floor(x); return n + smooth((x - n - from) / (1 - from)); };
-const seg = (x: number, a: number, b: number) => smooth((x - a) / (b - a));
-
-// Only send the instrument what changed.
-const last: Record<string, string> = {};
-function send(type: string, detail: unknown) {
-  const key = JSON.stringify(detail); if (last[type] === key) return; last[type] = key;
-  fig.dispatchEvent(new CustomEvent(type, { detail }));
+// ---------------------------------------------------------------- your shop
+const form = $<HTMLFormElement>('#lot-form'), nameBox = $<HTMLInputElement>('#lot-name'), kindBox = $<HTMLSelectElement>('#lot-kind'), said = $('#lot-said'), share = $<HTMLButtonElement>('#lot-share');
+const lot = { name: (params.get('shop') || '').trim().slice(0, 26), kind: (params.get('type') || 'shop') as Kind };
+if (![...kindBox.options].some((o) => o.value === lot.kind)) lot.kind = 'shop';
+function openLot() {
+  street?.setLot(lot.name, lot.kind); nameBox.value = lot.name; kindBox.value = lot.kind;
+  const open = !!lot.name; root.classList.toggle('has-shop', open);
+  said.textContent = open ? `${lot.name} is on the street.` : ''; share.hidden = !open;
+  $('label[for=lot-name]').textContent = open ? 'Open for business. Change the sign any time.' : 'The first lot is empty. What’s your business called?';
+  $('#contact-h').textContent = open ? `${lot.name} has the sign. Let’s build the rest.` : 'The first lot is still empty.';
+  $<HTMLInputElement>('#cf-shop').value = open ? `${lot.name} (${kindBox.selectedOptions[0].text})` : '';
+  const url = new URL(location.href); url.searchParams.delete('shop'); url.searchParams.delete('type'); if (open) { url.searchParams.set('shop', lot.name); url.searchParams.set('type', lot.kind); }
+  history.replaceState(history.state, '', url);
 }
+form.addEventListener('submit', (e) => { e.preventDefault(); lot.name = nameBox.value.trim(); lot.kind = kindBox.value as Kind; openLot(); if (!lot.name) nameBox.focus(); });
+kindBox.addEventListener('change', () => { if (lot.name) form.requestSubmit(); });
+share.addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); share.textContent = 'Link copied'; } catch { share.textContent = 'Copy it from the address bar'; } setTimeout(() => (share.textContent = 'Copy a link to it'), 2400); });
 
-
-// ---- Pages on the screen. Work lives on the instrument's screen: the camera zooms into the
-// screen until its page fills the view, and pulls back out to change page. Each page is drawn by the browser and laid
-// exactly onto the screen with a CSS matrix3d (the corners come from the 3D view every frame), so the page and the
-// screen are one surface: nothing fades and nothing is laid over anything.
-type Page = { z: number; s: number; on: boolean };
-const PAGES = ['work'] as const; // only Work lives on the screen: projects are apps and sites, opened there
-const pageEl = Object.fromEntries(PAGES.map((id) => [id, document.getElementById(id)!])) as Record<string, HTMLElement>;
-const state: Record<string, Page> = { work: { z: 0, s: 1, on: false } };
-let quad: number[][] | null = null, quadZ = -1;
-// With no live 3D (still images), the page grows from the middle of the view instead.
-const pageFrac = () => { const asp = innerWidth / innerHeight; const hh = 0.4, hw = Math.min(hh * asp, 0.99); return (2 * hw) / 2.04; }; // page width / screen width
-const fakeQuad = (z: number) => {
-  const f0 = ZF0() * pageFrac(), f = f0 * Math.pow(1 / f0, z), W = innerWidth, H = innerHeight, w = W * f, h = H * f, x = (W - w) / 2, y = (H - h) / 2;
-  return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
-};
-function homography(q: number[][], W: number, H: number) {
-  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
-  const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
-  const den = dx1 * dy2 - dx2 * dy1 || 1e-9;
-  const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
-  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
-  return `matrix3d(${a / W},${d / W},0,${g / W},${b / H},${e / H},0,${h / H},0,0,1,0,${x0},${y0},0,1)`;
-}
-let full = false, pastPx = 0; // a page fills the view exactly: the 3D underneath can rest
-function placePages() {
-  const W = innerWidth, H = innerHeight, live = fig.dataset.scene === 'live';
-  full = false; let fullDark = false;
-  for (const id of PAGES) {
-    const p = state[id], el = pageEl[id];
-    if (!p.on || Math.abs(p.s) >= 0.999) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; continue; }
-    const q = live && quad ? quad : fakeQuad(p.z);
-    const exact = p.z >= 0.999 && q.every(([x, y], i) => Math.abs(x - [0, W, W, 0][i]) < 2 && Math.abs(y - [0, 0, H, H][i]) < 2);
-    el.style.opacity = '1';
-    el.style.transform = exact ? 'none' : homography(q, W, H);
-    // The page sits inside the glass, so it never needs cutting; only a page sliding on or off is cut to its window.
-    el.style.clipPath = exact ? 'none' : 'inset(0px)';
-    el.style.setProperty('--sx', `${(p.s * W).toFixed(1)}px`);
-    el.style.pointerEvents = exact && p.s === 0 && p.z >= 0.999 ? '' : 'none';
-    if (exact && p.s === 0) full = true;
-    if (p.z > 0.85 && Math.abs(p.s) < 0.5 && el.dataset.tone === 'dark') fullDark = true;
+// ---------------------------------------------------------------- scrolling
+const progress = () => { const r = walk.getBoundingClientRect(), room = r.height - innerHeight; return Math.min(1, Math.max(0, -r.top / room)) * (stops.length + 0.5); };
+function onScroll() {
+  if (!root.classList.contains('live')) return;
+  const p = progress(), i = p < 0.5 ? -1 : Math.min(stops.length - 1, Math.round(p - 1));
+  if (i !== now) {
+    now = i; walk.classList.toggle('walking', i >= 0);
+    stops.forEach((s, n) => { s.classList.toggle('on', n === i); s.inert = n !== i; }); $('.hero').inert = i >= 0;
+    tabs.forEach((t, n) => (n === i ? t.setAttribute('aria-current', 'true') : t.removeAttribute('aria-current')));
   }
-  send('visible', !full);
-  // Light header text only while a dark page fills the view (and is still under the header once the page scrolls on).
-  document.documentElement.dataset.tone = fullDark && pastPx < innerHeight * 0.9 ? 'dark' : 'light';
+  if (!street) return;
+  // The canvas sits still behind the page. It stops drawing while the middle sections cover it.
+  const endOfWalk = walk.getBoundingClientRect().bottom, contactTop = contact.getBoundingClientRect().top, hidden = endOfWalk <= 0 && contactTop >= innerHeight;
+  if (hidden !== covered) { covered = hidden; hidden ? street.stop() : document.hidden || street.start(); }
+  if (endOfWalk > 0) street.setView(p < 0.5 ? { mode: 'hero' } : { mode: 'walk', at: Math.max(0, p - 1) }, Math.min(0.88, (p / stops.length) * 0.88));
+  else street.setView({ mode: 'lot' }, 1);
 }
-fig.addEventListener('quad', (e) => { quad = (e as CustomEvent).detail; placePages(); });
-
-function direct({ u: raw, t, past, at: here }: FilmDetail) {
-  // The moves below are written for a hand-over one screen long; film.ts uses a shorter one, so the part of each
-  // scene before it starts (its hand-over, negative) is stretched back to -1..0. Inside a scene nothing changes.
-  const u = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v < 0 ? v / HANDOVER : v])) as Record<string, number>;
-  // How I build plays its steps over fewer screens: back to one unit per step for the moves below.
-  const SB = Number(document.getElementById('build')?.dataset.scale || 1);
-  const b = u.build >= 0 ? u.build / SB : u.build, w = u.work;
-  pastPx = past;
-  for (const id of PAGES) state[id] = { z: 0, s: 1, on: false };
-  // Instrument: comes apart through "how I build", goes back together, then the camera settles square above the screen.
-  const explode = smooth((b + 0.6) / 1.1) * (1 - smooth((b - (E - 0.3)) / 0.45));
-  const q = clamp(hold(clamp(b - 1, 0, NL - 1), 0.6), 0, NL - 1), qi = Math.min(NL - 2, Math.floor(q)), qf = q - qi;
-  const layer = b >= 0.85 && b < E - 0.3 ? STEP_IDS[Math.round(q)] : '';
-  let cam: Cam;
-  // Hero → how I build (layer by layer) → onto the screen → into Work. After Work the page scrolls on as usual.
-  if (b < 0.4) cam = mix(K.hero(), K.build(), smooth((b + 0.8) / 1.2));
-  else if (b < 1) cam = mix(K.build(), layerCam('ui'), seg(b, 0.4, 1));
-  else if (b < E - 0.4) cam = mix(layerCam(STEP_IDS[qi]), layerCam(STEP_IDS[qi + 1]), qf);
-  else if (b < E + 0.05) cam = mix(layerCam('hosting'), K.build(), seg(b, E - 0.4, E + 0.05));
-  else if (b < E + 0.75) cam = mix(K.build(), onScreen(K.build(), 0), seg(b, E + 0.05, E + 0.75));
-  // A pause on the screen: it shows its live "waiting for an idea" animation while the camera eases a little closer.
-  else cam = onScreen(K.build(), 0.22 * seg(b, E + 0.75, E + 1.6));
-  // Then Work slides onto the screen like a phone changing page, and the camera zooms in until it is the view.
-  if (b > E + 1.6) { const z = 0.22 + 0.78 * seg(w, -1, 0); state.work = { z, s: 1 - seg(b, E + 1.6, E + 1.95), on: true }; if (w > -1) cam = onScreen(K.build(), z); }
-  if (lensDive) cam = lensCam(); // the lens was pressed: the camera dives into it before the simple view opens
-  send('camera', cam);
-  // The key of the section you are in stays lit; the level bars show how far through the site you are; the ball
-  // pulses on the opening screen.
-  const KEY: Record<string, number> = { build: 0, work: 1, top: 2, services: 3, about: 4, contact: 5 };
-  send('key-on', KEY[here] ?? -1);
-  send('progress', +clamp(t / (window as any).__filmTotal || 0).toFixed(3));
-  send('hint', b < -0.4);
-  document.getElementById('build')!.style.setProperty('--veil', (seg(b, 0.3, 0.9) * (1 - seg(b, E + 0.5, E + 0.75))) /* stays behind the words until "N projects…" has gone */.toFixed(3));
-  send('explode', explode);
-  send('part', '');
-  send('layer', layer); // How I build: the part being explained
-  // Cables plug into the jacks on the Integrations step.
-  const tour = seg(b, NL - 1.02, NL - 0.55) * (1 - seg(b, E - 0.35, E - 0.05));
-  send('plugs', { pay: +tour.toFixed(3), ai: +tour.toFixed(3), alert: +tour.toFixed(3) });
-  placePages();
-  const onGlass = PAGES.some((id) => state[id].on && Math.abs(state[id].s) < 1);
-  send('screen', onGlass ? { head: '', lines: [] } : { scope: true });
-  // Stills (before the 3D is live, or instead of it).
-  fig.style.setProperty('--ex', explode.toFixed(3));
-  fig.style.setProperty('--dv', seg(b, E + 0.05, E + 0.75).toFixed(3));
-  fig.dataset.at = b > -0.4 ? 'build' : 'hero';
-
+// Tell the camera which part of the screen the words leave free, so the street is framed around them at any size.
+function measure() {
+  if (!street) return; const h = innerHeight;
+  const stacked = getComputedStyle($('.hero')).gridTemplateColumns.split(' ').length === 1, dir = $('.dir').offsetHeight;
+  street.setFrame({
+    top: ($('.hero h1').offsetTop + $('.hero h1').offsetHeight) / h + 0.03,
+    bottom: stacked ? $('.hero .lead').offsetTop / h - 0.05 : 0.91,
+    road: (Math.max(...stops.map((s) => s.offsetHeight)) + (dir ? dir + 14 : 0) + 46) / h,
+  });
 }
-let latest: FilmDetail | null = null;
-if (filmOn) addEventListener('film', (e) => { latest = (e as CustomEvent<FilmDetail>).detail; direct(latest); });
-// The 3D arrives after first paint: give it the current state as soon as it is live.
-new MutationObserver(() => { if (fig.dataset.targets && !targets) targets = JSON.parse(fig.dataset.targets); if (fig.dataset.scene === 'live' && latest) { for (const k in last) delete last[k]; direct(latest); } }).observe(fig, { attributes: true, attributeFilter: ['data-scene', 'data-targets'] });
-
-
-// ---- Sheets: project details and the package list grow out of what was clicked.
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let open: HTMLDialogElement | null = null;
-async function show(d: HTMLDialogElement, from?: Element | null) {
-  if (open === d) return;
-  if (open) { open.close(); open = null; }
-  pause(true); d.showModal(); d.scrollTop = 0; open = d;
-  if (reduce || !from) return;
-  const r = from.getBoundingClientRect(); if (!r.width) return;
-  d.animate([
-    { clipPath: `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 14px)`, opacity: 0.6 },
-    { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 },
-  ], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' });
-  d.querySelector('.sheet-in')?.animate([{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 120, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
-}
-function hide(push = true) {
-  if (!open) return; const d = open; open = null;
-  const done = () => { d.close(); pause(false); };
-  if (reduce) done(); else d.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 220, easing: 'ease-in' }).onfinish = done;
-  if (push && location.hash.startsWith('#work/')) history.pushState(null, '', '#work');
-}
-document.querySelectorAll<HTMLDialogElement>('dialog.sheet').forEach((d) => {
-  d.addEventListener('cancel', (e) => { e.preventDefault(); hide(); });
-  d.addEventListener('click', (e) => { if (e.target === d) hide(); });
-  d.querySelectorAll('[data-close]').forEach((c) => c.addEventListener('click', (e) => {
-    const href = (c as HTMLAnchorElement).getAttribute('href'); hide(); if (href?.startsWith('#') && href.length > 1) { e.preventDefault(); setTimeout(() => go(href.slice(1)), 240); }
-  }));
+addEventListener('scroll', onScroll, { passive: true });
+const goTo = (i: number) => { const r = walk.getBoundingClientRect(), room = r.height - innerHeight; scrollTo({ top: scrollY + r.top + (room * (i + 1)) / (stops.length + 0.5), behavior: 'smooth' }); };
+tabs.forEach((t, i) => t.addEventListener('click', (e) => { if (root.classList.contains('live')) { e.preventDefault(); goTo(i); } }));
+$$('[data-walk]').forEach((a) => a.addEventListener('click', (e) => { if (root.classList.contains('live')) { e.preventDefault(); goTo(Number(a.dataset.walk)); } }));
+addEventListener('keydown', (e) => {
+  if (!root.classList.contains('live') || (e.target as Element).closest('input, select, textarea') || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+  if (walk.getBoundingClientRect().bottom < innerHeight * 0.6) return;
+  goTo(Math.max(-1, Math.min(stops.length - 1, now + (e.key === 'ArrowRight' ? 1 : -1))));
 });
-function openProject(slug: string, from?: Element | null, push = true) {
-  const d = document.querySelector<HTMLDialogElement>(`#sheet-${CSS.escape(slug)}`); if (!d) return;
-  // Bring Work on screen behind the sheet, so closing it lands there.
-  if (filmOn && from == null) go('work', true);
-  show(d, from);
-  if (push) history.pushState(null, '', `#work/${slug}`);
-}
-document.addEventListener('click', (e) => {
-  const o = (e.target as Element).closest<HTMLElement>('[data-open]');
-  if (o) { e.preventDefault(); e.stopPropagation(); openProject(o.dataset.open!, o.querySelector('.mshot') || o); return; }
-  const s = (e.target as Element).closest<HTMLElement>('[data-sheet]');
-  if (s) show(document.querySelector<HTMLDialogElement>(`#sheet-${s.dataset.sheet}`)!, s);
-}, true);
-addEventListener('popstate', () => { const m = location.hash.match(/^#work\/(.+)$/); if (m) openProject(m[1], null, false); else hide(false); });
-const m0 = location.hash.match(/^#work\/(.+)$/);
-if (m0) requestAnimationFrame(() => { go('work', true); openProject(m0[1], null, false); });
 
-// ---- The instrument's controls (stage.ts tells us what was pressed). Each shows on the instrument first, then the
-// page follows with one continuous move, never a jump.
-let lensDive = false;
-const lensCam = (): Cam => { const t = (targets ?? ROUGH).lens ?? { c: [2.4, 0.42, 0.6], s: 1 }; return { ...K.about(), az: 10, el: 62, look: t.c, size: 0.5, fit: 0.9, sx: 0, sy: 0 }; };
-const startProject = () => go('contact', false, () => document.querySelector<HTMLTextAreaElement>('#cf-msg')?.focus({ preventScroll: true }));
-const openAt = (slug: string) => {
-  // Glide to Work, then the project's view grows open out of its card.
-  go('work', false, () => openProject(slug, document.querySelector(`#work [data-open="${slug}"] .mshot`), true));
-};
-addEventListener('instrument', (e) => {
-  const d = (e as CustomEvent).detail as { type: string; to?: string; slug?: string; i?: number; on?: boolean };
-  if (d.type === 'go' && d.to) {
-    go(d.to.replace(/^.*#/, ''));
-  } else if (d.type === 'idea') setTimeout(startProject, 900); // after the ball sinks and the board lights up
-  else if (d.type === 'project' && d.slug != null) openAt(d.slug);
-  else if (d.type === 'ports') scrollToPx(at('build', 4.4 * Number(document.getElementById('build')?.dataset.scale || 1)));
-  else if (d.type === 'simple') {
-    lensDive = true; if (latest) direct(latest);
-    const u = new URL(location.href); u.searchParams.set('film', 'off'); setTimeout(() => location.assign(u.href), 950);
-  } else if (d.type === 'sound') document.querySelectorAll<HTMLButtonElement>('[data-sound]').forEach((b) => { b.setAttribute('aria-pressed', String(!!d.on)); b.textContent = d.on ? 'Sound on' : 'Sound off'; });
-});
-// The hero's "Start a project" does what the ball does: the ball sinks, the board lights up, then on to Contact.
-document.querySelectorAll<HTMLAnchorElement>('[data-start]').forEach((a) => a.addEventListener('click', (e) => {
-  if (!filmOn) return; e.preventDefault(); e.stopPropagation();
-  if (fig.dataset.scene === 'live') { fig.dispatchEvent(new Event('idea')); setTimeout(startProject, 900); } else startProject();
-}, true));
-// Ordinary buttons for the same things (keyboard, screen readers, anyone who would rather not use the 3D).
-document.querySelectorAll<HTMLButtonElement>('[data-sound]').forEach((b) => b.addEventListener('click', () => fig.dispatchEvent(new CustomEvent('sound', { detail: b.getAttribute('aria-pressed') !== 'true' }))));
+// ---------------------------------------------------------------- the 3D street
+function fallback() { root.classList.remove('live', 'ready'); street?.dispose(); street = null; stops.forEach((s) => (s.inert = false)); $('.hero').inert = false; }
+async function boot() {
+  const { createStreet } = await import('../scene/street');
+  street = await createStreet(canvas, { small }); (window as any).street = street;
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fallback(); });
+  openLot(); measure(); onScroll(); street.start(); root.classList.add('ready');
+  new ResizeObserver(() => { street?.resize(); measure(); onScroll(); }).observe(canvas);
+  document.addEventListener('visibilitychange', () => (document.hidden || covered ? street?.stop() : street?.start()));
+  // Pointing at a shop lifts it; tapping it walks in.
+  const stage = $('.stage'), hint = $('.point'); let over = -1, down = { x: 0, y: 0 };
+  const under = (e: PointerEvent) => ((e.target as Element).closest('a, button, input, select, label, .paper') ? -1 : street!.pick(e.clientX, e.clientY));
+  stage.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return; street!.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+    const i = under(e); if (i !== over) { over = i; street!.hover(i); stage.style.cursor = i >= 0 ? 'pointer' : ''; hint.hidden = i < 0; hint.textContent = i === stops.length ? 'This one could be yours' : i >= 0 ? `Step inside ${$('h2', stops[i]).textContent}` : ''; }
+    hint.style.translate = `${Math.min(e.clientX + 16, innerWidth - 240)}px ${e.clientY + 18}px`;
+  });
+  stage.addEventListener('pointerleave', () => { over = -1; street?.hover(-1); hint.hidden = true; });
+  stage.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY }));
+  stage.addEventListener('click', (e) => {
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return; const i = under(e as PointerEvent); if (i < 0) return;
+    if (i === stops.length) return nameBox.focus(); if (i === now) enter($<HTMLAnchorElement>('.in', stops[i]).href); else goTo(i);
+  });
+  $$<HTMLAnchorElement>('.stop .in').forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); enter(a.href); }));
+}
+let going = false;
+function enter(href: string) { if (going) return; going = true; street?.enter(); setTimeout(() => (location.href = href), 420); }
+addEventListener('pageshow', (e) => { if (e.persisted) { going = false; street?.enter(false); } });
+
+openLot(); onScroll();
+if (root.classList.contains('live')) boot().catch((e) => { console.error(e); fallback(); });

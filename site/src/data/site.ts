@@ -2,7 +2,7 @@
 export const site = {
   name: 'Muhammad Syafiq',
   shortName: 'Syafiq',
-  role: 'Freelance software engineer',
+  role: 'Full-stack developer',
   location: 'Sungai Petani, Kedah, Malaysia',
   languages: 'Bahasa Melayu · English',
   // Shown as a small live badge on the first screen. Change the text whenever availability changes.
@@ -12,7 +12,7 @@ export const site = {
   // Umami (cookie-free visitor stats), the same website ID as the previous site.
   analyticsId: '3af10241-b1de-4099-b86d-7e510ea34f25',
   description:
-    'Muhammad Syafiq is a freelance software engineer in Kedah, Malaysia. Websites, business systems, payment integrations and AI-assisted tools, with clear prices in RM.',
+    'Muhammad Syafiq is a full-stack developer in Kedah, Malaysia. Walk down a street of shops, each one a system he built, and see clear prices in RM.',
 };
 
 // The phone number and email address never appear as text in the pages, so scrapers that read HTML cannot collect

@@ -1,0 +1,61 @@
+---
+// The menu board and the bill. Everything comes from data/rate-card.json.
+import { rateCard as card } from '../data/rates';
+import { rm, sentence } from '../lib';
+const until = new Date(card.meta.validUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+---
+<section class="menu" id="prices" aria-labelledby="menu-h">
+  <div class="wrap">
+    <div class="intro"><h2 id="menu-h">The menu.</h2><p>Real prices, in ringgit. Tick what you need and the bill adds itself up.</p></div>
+    <form class="board" id="order">
+      {card.categories.map((c) => (
+        <fieldset><legend>{c.name}</legend>
+          {c.packages.map((p) => { const each = /page|hour/.test(p.suffix); return (
+            <label class="item"><input type="checkbox" name={c.id} value={p.id} data-name={p.name} data-price={p.price} data-suffix={p.suffix} data-from={p.prefix ? '1' : ''} data-one="1" checked={p.id === 'web-business'} />
+              <span class="n"><b>{p.name}</b><small>{sentence(p.features)}. {/^\d/.test(p.timeline) ? `${p.timeline.replace(' - ', ' to ')}.` : ''}</small></span>
+              <span class="p">{p.prefix && <small>from </small>}{rm(p.price)}{p.suffix && <small>{p.suffix}</small>}</span></label>); })}
+        </fieldset>
+      ))}
+      <fieldset class="add"><legend>Add-ons</legend>
+        {card.addons.map((a) => (
+          <label class="item"><input type="checkbox" value={a.id} data-name={a.name} data-price={a.price} data-suffix={a.unit} data-from="" />
+            <span class="n"><b>{a.name}</b></span><span class="p">{rm(a.price)}{a.unit && <small>{a.unit}</small>}</span></label>
+        ))}
+      </fieldset>
+    </form>
+    <div class="paper-wrap"><div class="paper" aria-labelledby="bill-h">
+      <h3 id="bill-h">Bill</h3><p class="mid">Muhammad Syafiq<br />Sungai Petani, Kedah</p>
+      <ul id="lines"></ul>
+      <dl><div class="tot"><dt>Total</dt><dd id="total" aria-live="polite">RM 0</dd></div><div><dt>Half to start</dt><dd id="half"></dd></div><div id="mon-row" hidden><dt>Then monthly</dt><dd id="mon"></dd></div></dl>
+      <p class="fine" id="bill-note"></p>
+      <a class="btn red" id="send" href="#contact" data-wa="">Send this on WhatsApp</a>
+      <p class="fine">{card.meta.notes[0]} Valid until {until}.</p>
+    </div></div>
+    <ul class="terms">{['Free chat first, then a fixed quote', 'Instalments above RM 5,000', '30 days of free fixes after launch', 'You own everything'].map((t) => <li>{t}</li>)}</ul>
+  </div>
+</section>
+<script>
+  import { waLink } from '../scripts/contact';
+  import { $, $$, RM } from '../scripts/env';
+  const form = $<HTMLFormElement>('#order'), send = $<HTMLAnchorElement>('#send'), qty: Record<string, number> = {};
+  const boxes = $$<HTMLInputElement>('input', form);
+  function bill() {
+    const ul = $('#lines'), said: string[] = []; ul.textContent = ''; let once = 0, month = 0, from = false;
+    for (const b of boxes.filter((x) => x.checked)) {
+      const suf = b.dataset.suffix || '', monthly = /month/.test(suf), many = /page|hour/.test(suf), min = /hour/.test(suf) ? 2 : 1, n = many ? (qty[b.value] ??= min) : 1, sum = Number(b.dataset.price) * n;
+      monthly ? (month += sum) : (once += sum); from ||= !!b.dataset.from;
+      const li = document.createElement('li'), name = document.createElement('span'), price = document.createElement('span'); name.textContent = b.dataset.name!; price.textContent = RM(sum) + (monthly ? '/mo' : '');
+      if (many) { const s = document.createElement('span'); s.className = 'qty'; for (const d of [-1, 1]) { const k = document.createElement('button'); k.type = 'button'; k.textContent = d < 0 ? '−' : '+'; k.ariaLabel = `${d < 0 ? 'Fewer' : 'More'}: ${b.dataset.name}`; k.disabled = d < 0 && n <= min; k.onclick = () => { qty[b.value] = Math.max(min, n + d); bill(); }; s.append(k); if (d < 0) s.append(String(n)); } name.append(' ', s); }
+      li.append(name, price); ul.append(li); said.push(`• ${b.dataset.name}${n > 1 ? ` x ${n}` : ''}: ${b.dataset.from ? 'from ' : ''}${RM(sum)}${monthly ? '/month' : ''}`);
+    }
+    if (!said.length) { const li = document.createElement('li'); li.textContent = 'Nothing ticked yet.'; ul.append(li); }
+    $('#total').textContent = (from ? 'from ' : '') + RM(once); $('#half').textContent = RM(once / 2); $('#mon-row').hidden = !month; $('#mon').textContent = RM(month) + '/mo';
+    $('#bill-note').textContent = from ? '“From” is a starting price. You get a fixed quote after a free chat.' : 'You get a fixed quote after a free chat.';
+    const shop = $<HTMLInputElement>('#cf-shop').value;
+    send.dataset.wa = said.length ? ['Hi Syafiq, I made this order on your site:', ...said, `Total: ${from ? 'from ' : ''}${RM(once)}`, month ? `Monthly: ${RM(month)}` : '', shop ? `For: ${shop}` : ''].filter(Boolean).join('\n') : 'Hi Syafiq, I have a question about your prices.';
+    if (send.href.includes('wa.me')) send.href = waLink(send.dataset.wa);
+  }
+  // One package per category; ticking another swaps it. Ticking it again clears it.
+  form.addEventListener('change', (e) => { const b = e.target as HTMLInputElement; if (b.checked && b.dataset.one) boxes.forEach((x) => { if (x !== b && x.name === b.name) x.checked = false; }); bill(); });
+  form.addEventListener('submit', (e) => e.preventDefault()); send.addEventListener('pointerenter', bill); bill();
+</script>

@@ -2,9 +2,6 @@ import { defineCollection } from 'astro:content';
 import { glob, file } from 'astro/loaders';
 import { z } from 'astro/zod';
 
-// Capability ids, shared by parts, projects and experiments ("01"–"06").
-const partId = z.enum(['01', '02', '03', '04', '05', '06']);
-
 // A claim may only appear on the site once Syafiq has confirmed it (verified: true).
 // Unverified claims stay in the content files, are not rendered, and are listed by `npm run check:content`.
 const claim = z.object({ text: z.string(), verified: z.boolean().default(false), source: z.string().optional() });
@@ -20,7 +17,10 @@ const projects = defineCollection({
       summary: z.string(),            // one sentence, from the current site
       status: z.enum(['live', 'delivered', 'internal']),
       stack: z.array(z.string()),
-      parts: z.array(partId),
+      trade: z.string(),              // the line under the name on the street
+      colour: z.string(),             // the shop's wall colour, used on its page
+      does: z.array(z.string()),      // what it does, only things seen working
+      video: z.string().optional(),   // a file in public/video/
       links: z.object({ live: z.url().optional(), repo: z.url().optional() }).default({}),
       confidential: z.boolean().default(false),
       // Filled in with Syafiq; any section left empty is simply not shown.
@@ -34,16 +34,6 @@ const projects = defineCollection({
     }),
 });
 
-const parts = defineCollection({
-  loader: file('./src/content/parts.yaml'),
-  schema: z.object({
-    name: z.string(),
-    control: z.string(),
-    summary: z.string().optional(), // left empty until Syafiq writes it; nothing is shown
-    tools: z.array(z.string()),
-  }),
-});
-
 const experience = defineCollection({
   loader: file('./src/content/experience.yaml'),
   schema: z.object({
@@ -53,10 +43,10 @@ const experience = defineCollection({
     role: z.string(),
     org: z.string(),
     did: z.array(z.string()),
-    // The parts of the instrument (and of a system) this role worked on; About lights them up.
+    // Which layers of a system this role worked on.
     covers: z.array(z.enum(['ui', 'backend', 'data', 'plugs', 'hosting'])).default([]),
   }),
 });
 
 
-export const collections = { projects, parts, experience };
+export const collections = { projects, experience };

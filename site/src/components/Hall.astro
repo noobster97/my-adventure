@@ -1,0 +1,21 @@
+---
+// The booking rule behind the hall system, running for real: Postgres compiled to WebAssembly, started on first use.
+---
+<section class="hall" id="proof" aria-labelledby="hall-h">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="hall-h">Try to <span class="nb">double-book</span> this hall.</h2>
+      <p>Two couples want the same date, and both press Book at the same moment. Pick any free session. A real Postgres database starts inside your browser and decides who gets it.</p>
+    </div>
+    <div class="ledger">
+      <table id="ledger"><caption class="sr">Hall sessions over the next three weekends</caption><thead></thead><tbody></tbody></table>
+      <noscript><p>This demo needs JavaScript.</p></noscript>
+      <p class="verdict" id="verdict" role="status">Three sessions are already taken. Try one of those too.</p>
+    </div>
+    <div class="term">
+      <div class="log" id="log" tabindex="0" role="log" aria-label="Database log"><p class="c">-- the rule lives in the database, so no bug in the app can skip it</p><p>create table bookings (</p><p>  couple text not null,</p><p>  day date not null,</p><p>  session text check (session in ('siang', 'malam')),</p><p class="k">  constraint one_couple_per_session unique (day, session)</p><p>);</p></div>
+      <form id="sql"><label for="sql-in">Write your own SQL and try to break it</label><div class="row"><input id="sql-in" spellcheck="false" autocapitalize="off" autocomplete="off" value="select * from bookings order by day" /><button class="btn">Run</button></div></form>
+    </div>
+  </div>
+</section>
+<script>import '../scripts/hall';</script>

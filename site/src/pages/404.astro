@@ -1,13 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import Intro from '../components/Intro.astro';
 import { url } from '../lib';
 ---
-<Base title="Not found">
-  <Intro eyebrow="404 · no module in this slot">
-    <Fragment slot="title">This page isn't here.</Fragment>
-    <Fragment slot="lead">The link may be old. Everything is still one click away.</Fragment>
-    <div class="links"><a class="primary" href={url()}>Home</a><a href={url('#work')}>Work</a><a href={url('#services')}>Services</a><a href={url('#contact')}>Contact</a></div>
-  </Intro>
-  <div style="height:48px"></div>
-</Base>
+<Base title="Not found"><section class="lost"><div class="gantry"><h1>No shop at this address.</h1><p>The link may be old. The rest of the street is still here.</p><p class="row"><a class="btn white" href={url()}>Back to the street</a><a class="btn line" href={url('#contact')}>Contact</a></p></div></section></Base>

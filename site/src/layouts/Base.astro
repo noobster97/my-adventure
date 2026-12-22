@@ -1,15 +1,13 @@
 ---
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
+import '@fontsource-variable/overpass';
+import '@fontsource-variable/overpass-mono';
 import '../styles/global.css';
-import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
 import { site, hidden } from '../data/site';
 import { url } from '../lib';
-interface Props { title?: string; description?: string; current?: string; jsonld?: object; film?: boolean }
-const { title, description = site.description, current, jsonld, film = false } = Astro.props;
-const fullTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.role}`;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+interface Props { title?: string; description?: string; jsonld?: object; street?: boolean; image?: string }
+const { title, description = site.description, jsonld, street = false, image = 'og.png' } = Astro.props;
+const fullTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.role}, Kedah`;
+const canonical = new URL(Astro.url.pathname, Astro.site), home = street ? '' : url();
 const person = {
   '@context': 'https://schema.org', '@type': 'Person', name: site.name, jobTitle: site.role,
   address: { '@type': 'PostalAddress', addressLocality: 'Sungai Petani', addressRegion: 'Kedah', addressCountry: 'MY' },
@@ -25,23 +23,31 @@ const person = {
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
-    <meta name="theme-color" content="#dde6ee" />
+    <meta name="theme-color" content="#2e9fe0" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL(url('og.png'), Astro.site)} />
+    <meta property="og:image" content={new URL(url(image), Astro.site)} />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="sitemap" href={url('sitemap-index.xml')} />
     <meta name="analytics-id" content={site.analyticsId} />
     <meta name="contact" content={`${hidden.phone},${hidden.email}`} />
     <script type="application/ld+json" set:html={JSON.stringify(jsonld ?? person)} />
+    {street && <script is:inline>
+      // The 3D street runs where it can run well; everyone else gets the same shops as a page of pictures.
+      try { var c = document.createElement('canvas'); if (c.getContext('webgl2') && !matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData) && !/[?&]flat/.test(location.search)) document.documentElement.classList.add('live'); } catch (e) {}
+      // Links from the previous versions of the site keep working.
+      var old = { '#/work': '#work', '#projects': '#work', '#/rates': '#prices', '#rates': '#prices', '#services': '#prices', '#/about': '#about', '#experience': '#about', '#/contact': '#contact', '#build': '#work' }[location.hash]; if (old) history.replaceState(null, '', old);
+    </script>}
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <Header />
-    <main id="main" class:list={[film ? 'film' : 'page']}><slot /></main>
-    {!film && <Footer />}
-    <script>import '../scripts/motion'; import '../scripts/stats'; import '../scripts/contact';</script>
+    <header class="top">
+      <a class="plate" href={street ? '#top' : url()}><span class="wide">{site.name}</span><span class="narrow">{site.shortName}</span></a>
+      <nav class="plate" aria-label="Main"><a href={`${home}#work`} data-walk={street ? 0 : undefined}>Work</a><a href={`${home}#prices`}>Prices</a><a href={`${home}#about`}>About</a><a href={`${home}#contact`}>Contact</a></nav>
+    </header>
+    <main id="main"><slot /></main>
+    <script>import '../scripts/stats'; import '../scripts/contact';</script>
   </body>
 </html>
