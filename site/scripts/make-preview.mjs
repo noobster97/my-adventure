@@ -17,7 +17,7 @@ for (const f of files) {
     s = s.replace(/srcset="([^"]+)"/g, (_m, set) => `srcset="${set.split(',').map((x) => { const [u, w] = x.trim().split(/\s+/); return `${u.startsWith('/') ? rel(f, toFile(u)) : u} ${w ?? ''}`.trim(); }).join(', ')}"`);
     s = s.replace(/data-base="\/"/g, `data-base="${posix.dirname(relative(ROOT, f)) === '.' ? './' : '../'.repeat(relative(ROOT, f).split('/').length - 1)}" data-links="file"`);
     s = s.replace(/import\("\/assets\//g, `import("${rel(f, 'assets/')}/`).replace(/from"\/assets\//g, `from"${rel(f, 'assets/')}/`);
-    s = s.replace('</title>', '</title><meta name="claude:search" content="A private preview of a developer portfolio website. Each project is a shop on a 3D street that goes from morning to night as you scroll, with a menu of prices, a live database demo and a contact form.">');
+    s = s.replace('</title>', '</title><meta name="claude:search" content="A private preview of a developer portfolio website. Each project is a shop on a 3D street that goes from morning to night as you scroll, with a menu of prices and a contact form.">');
     await writeFile(f, s);
   } else if (/\.(css|js)$/.test(f)) {
     let s = await readFile(f, 'utf8');

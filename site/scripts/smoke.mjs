@@ -60,7 +60,7 @@ const ready = (pg) => pg.waitForFunction(() => document.documentElement.classLis
 await Promise.all([
   (async () => { // old addresses
     const pg = await open('404.html');
-    for (const [from, to] of [['core/', '#work'], ['work/', '#work'], ['services/', '#prices'], ['path/', '#about'], ['contact/', '#contact'], ['lab/', '#proof'], ['#/rates', '#prices']]) { await pg.goto('about:blank'); await pg.goto(origin + BASE + from); await pg.waitForURL((u) => u.hash === to, { timeout: 8000 }).catch(() => {}); check(new URL(pg.url()).hash === to, `${from} goes to ${to}`); }
+    for (const [from, to] of [['core/', '#work'], ['work/', '#work'], ['services/', '#prices'], ['path/', '#about'], ['contact/', '#contact'], ['lab/', '#work'], ['#/rates', '#prices']]) { await pg.goto('about:blank'); await pg.goto(origin + BASE + from); await pg.waitForURL((u) => u.hash === to, { timeout: 8000 }).catch(() => {}); check(new URL(pg.url()).hash === to, `${from} goes to ${to}`); }
   })(),
   (async () => { // the street
     const pg = await open('?shop=Klinik%20Aisyah&type=clinic'); await ready(pg);
@@ -82,11 +82,6 @@ await Promise.all([
   })(),
   (async () => { // reduced motion: pictures, no 3D
     const pg = await open('', { reducedMotion: 'reduce' }); check(await pg.evaluate(() => !document.documentElement.classList.contains('live')), 'reduced motion gets the picture version'); check((await pg.locator('.stop .in:visible').count()) === 8, 'all eight shops are listed without 3D');
-  })(),
-  (async () => { // the hall, in a real database
-    const pg = await open('?flat'); await pg.click('#ledger .free >> nth=1'); await pg.waitForSelector('#ledger .fresh', { timeout: 30000 }); const log = await pg.innerText('#log'); check(/INSERT 0 1/.test(log) && /ERROR 23505/.test(log), 'one booking wins and the database refuses the other'); check((await pg.locator('#ledger .taken').count()) === 4, 'exactly one new booking');
-    await pg.fill('#sql-in', 'drop table bookings'); await pg.click('#sql button'); await pg.waitForTimeout(500); check((await pg.locator('#ledger .taken').count()) === 3, 'dropping the table resets the demo');
-    await pg.fill('#sql-in', 'select 1 as ok'); await pg.click('#sql button'); await pg.waitForFunction(() => /1 rows/.test(document.querySelector('#log').textContent) && !/Starting/.test(document.querySelector('#verdict').textContent), null, { timeout: 25000 }); check(true, 'own SQL first: the starting message goes away');
   })(),
   (async () => { // the bill
     const pg = await open('?flat'); const total = () => pg.textContent('#total'); check((await total()) === 'RM 1,800', 'the bill starts with the business website');

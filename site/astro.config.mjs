@@ -15,7 +15,6 @@ export default defineConfig({
   // Old addresses are only redirects now; the sitemap lists the real pages.
   integrations: [sitemap({ filter: (p) => !/\/(core|services|path|contact|work|lab(\/payment)?)\/$/.test(p) })],
   vite: {
-    optimizeDeps: { exclude: ['@electric-sql/pglite'] }, // it finds its own .wasm next to itself
     // The 3D scene is a lazy chunk (≈147 KB gzipped), loaded only on capable devices after first paint.
     build: { chunkSizeWarningLimit: 900 },
     // The rate card lives at the repository root (data/rate-card.json) so prices have one source of truth.

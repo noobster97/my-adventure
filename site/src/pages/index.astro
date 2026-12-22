@@ -1,10 +1,9 @@
 ---
-// One page: a street you walk down (src/scene, src/scripts/home.ts), then a working booking demo, prices, about and
+// One page: a street you walk down (src/scene, src/scripts/home.ts), then prices, about and
 // contact. The street is drawn on one canvas that stays behind the page and shows again under Contact, at night.
 import { getCollection } from 'astro:content';
 import { Image, getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import Hall from '../components/Hall.astro';
 import Prices from '../components/Prices.astro';
 import About from '../components/About.astro';
 import Contact from '../components/Contact.astro';
@@ -82,7 +81,6 @@ const kinds = [['shop', 'Shop'], ['cafe', 'Café'], ['clinic', 'Clinic'], ['salo
   </section>
   <script type="application/json" id="ride-shops" set:html={JSON.stringify(projects.map(({ data }) => ({ name: data.title, trade: data.trade, text: data.summary, c: data.colour })))}></script>
 
-  <Hall />
   <Prices />
   <About />
   <Contact />

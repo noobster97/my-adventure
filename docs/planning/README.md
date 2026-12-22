@@ -51,7 +51,8 @@ visitor’s own site), Bunyi (projects as gamelan notes), Wayang (shadow play), 
 counter), Batik (live dye). The eighth is the street already built in `site/`. Serve the folder with any static server to open them.
 **Decided (22 Dec 2026): the street.** Syafiq chose the finished street site over all eight openings and asked for it to be
 more interesting. Added: people who use each shop's system, a monsoon with a reflecting road and umbrellas, customers who come
-when a visitor names the empty lot, optional sound, and a kapcai ride with five deliveries. The studies stay here for reference.
+when a visitor names the empty lot, optional sound, and a kapcai ride with five deliveries. The studies stay here for reference. The SQL double-booking demo was
+removed the same day: clients do not read code.
 
 Earlier status: Syafiq likes **Bunyi** best so far. Tap a bar and its project appears as a coloured sand painting. Syafiq sends song links and
 the developer makes the melody (`midi-to-notes.cjs` helps with MIDI files); visitors cannot add songs. The Remix button plays an original beat

@@ -45,7 +45,6 @@ const shots = d.video ? d.media.slice(0, -1) : d.media;
       {d.video && <video src={url(`video/${d.video}`)} width="1280" height={d.video === 'maispend.mp4' ? 610 : 720} muted loop playsinline controls preload="metadata" aria-label={`${d.title} in use`}></video>}
       {shots.map((m) => <Image src={m.src} alt={m.alt} widths={[640, 1100, 1600]} sizes="(max-width: 1240px) 92vw, 1160px" loading="lazy" />)}
     </section>}
-    {id === 'hall-booking' && <p class="try"><a class="btn ink" href={url('#proof')}>Try to double-book the hall</a></p>}
     <nav class="doors" aria-label="Neighbouring shops">
       {[prev, next].map((p, i) => <a href={url(`work/${p.id}/`)} style={`--c:${p.data.colour}`}><Image src={face(p.id)} alt="" width={360} loading="lazy" /><span><small>{i ? 'Next door' : 'Other side'}</small>{p.data.title}</span></a>)}
     </nav>
