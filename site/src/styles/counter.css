@@ -35,4 +35,5 @@
 }
 @media (max-width: 520px) { .deal p span { display: block; } .deal .btn.line { display: none; } .till header { gap: 14px; } .tot b { font-size: 21px; } }
 @media (max-height: 560px) and (max-width: 1099px) { .counter[open] { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 0.8fr) minmax(0, 1fr) auto; grid-template-areas: 'say dev out' 'gap dev .' 'tabs dev .' 'deal dev .'; } .tabs button { font-size: 15px; white-space: nowrap; padding-inline: 4px; } .bubble { font-size: 15px; } .deal { flex-direction: column; align-items: stretch; } .deal p { display: none; } .tabs { width: 100%; } }
+@media (min-width: 1100px) { .rail { grid-template-columns: repeat(3, minmax(0, 1fr)); } .counter .do { padding-inline: 6px; } }
 @media (max-height: 700px) and (min-width: 1100px) { .tix { min-height: 164px; } .items li { min-height: 52px; } .big { font-size: 48px; } }
