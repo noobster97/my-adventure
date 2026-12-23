@@ -90,11 +90,15 @@ function model(k: Kit, who: number, o: Look) {
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, c = i % 2 ? o.brolly! : '#fff8ea', P = (t: number, r: number, y: number) => [0.17 + Math.cos(t) * r, y, 0.2 + Math.sin(t) * r]; const A = P(a, R * 0.62, 2.05), B = P(b, R * 0.62, 2.05), C2 = P(a, R, 1.84), D = P(b, R, 1.84), M = P((a + b) / 2, R * 0.9, 1.89); k.tris([0.17, 2.17, 0.2, ...B, ...A, ...A, ...B, ...M, ...A, ...M, ...C2, ...B, ...D, ...M], o.brolly === '#111' ? '#22262c' : c); }
   });
 }
-/** The shopkeeper is the one person seen from across a counter, so this one is modelled for close-ups. */
+/** The visitor's shopkeeper stands nearest the camera, so this one is modelled more finely than the crowd. */
 function shopkeeper(k: Kit, who: number) {
   const skin = '#b87a4b', hair = '#1b1716', shirt = '#f4f1ea', on = (l: Limb, fn: () => void, dye = 0) => { k.tag = [who, LIMB.indexOf(l), dye]; fn(); };
   const side: [number, number][] = [[0.15, 0.5], [0.165, 0.62], [0.162, 0.86], [0.17, 1.06], [0.182, 1.22], [0.178, 1.32], [0.15, 1.385], [0.1, 1.42], [0.062, 1.44]];
   const wrap = (from: number, to: number, out: number, a = Math.PI) => { const g = new THREE.LatheGeometry(new THREE.SplineCurve(side.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(240).filter((_, i) => i % 3 === 0).filter((v) => v.y >= from && v.y <= to).map((v) => new THREE.Vector2(v.x + out, v.y)), 48, -a, a * 2); return g.scale(1.16, 1, 0.84); };
+  for (const [d, a, b] of [[1, 'thighL', 'shinL'], [-1, 'thighR', 'shinR']] as [number, Limb, Limb][]) {
+    on(a, () => k.cyl(0.092, 0.076, 0.46, d * 0.088, 0.4, 0, '#2b3037', { seg: 20 }));
+    on(b, () => { k.cyl(0.074, 0.064, 0.4, d * 0.088, 0.06, 0, '#2b3037', { seg: 20 }); k.add(new THREE.CapsuleGeometry(0.052, 0.13, 6, 14), d * 0.088, 0.05, 0.045, '#f4efe6', { rx: Math.PI / 2 }); });
+  }
   on('body', () => {
     k.add(wrap(0.5, 1.5, 0), 0, 0, 0, shirt); k.cyl(0.056, 0.062, 0.12, 0, 1.4, 0, skin, { seg: 28 });
     for (const d of [-1, 1]) k.add(new THREE.CapsuleGeometry(0.017, 0.075, 6, 14), d * 0.038, 1.415, 0.058, '#ffffff', { rz: d * -0.95, rx: -0.5 }); // collar
@@ -194,9 +198,9 @@ export function createPeople(places: Shop[], from: number, to: number, small: bo
   // ---- the empty lot: two cats own it until somebody moves in, then the customers come.
   { const c = add('#e8903a', -1.55, 1.15, 0.5), d = add('#3a3a40', 0.1, 0.8, -0.3, { s: 0.85 }); let t = 0; minds.push((dt, s) => { c.ph = s * 3; d.ph = s * 2.4 + 2; const shy = rain.on > 0.3; c.z = near(c.z, shy ? -0.7 : 1.15, dt * 2.4); c.y = c.z < 0.35 ? 0.27 : 0; d.z = near(d.z, shy ? -0.9 : 0.8, dt * 2.4); d.y = d.z < 0.35 ? 0.27 : 0; t += dt; }); }
   let opened = false, cheer = 0, wave = 0;
-  // Whoever runs the new shop, in its colours. Waves when somebody walks in.
-  const keeper = add(null, 0, -4.05, 0, { dye: 1, s: 0, y: 0.29 });
-  minds.push((dt, s) => { keeper.s = ease(keeper.s, opened ? 1.02 : 0, 7, dt); wave = Math.max(0, wave - dt); hold(keeper, wave > 0 ? 2.75 : 0.35, wave > 0 ? 0.45 + Math.sin(s * 11) * 0.4 : 0.9, dt, 0.35, 0.9); keeper.lean = 0.03 + Math.sin(s * 1.3) * 0.015; keeper.head = Math.sin(s * 0.55) * 0.14; });
+  // Whoever runs the new shop, in its colours, out front to meet people.
+  const keeper = add(null, -0.85, 1.95, -0.2, { dye: 1, s: 0 });
+  minds.push((dt, s) => { keeper.s = ease(keeper.s, opened ? 1.05 : 0, 7, dt); wave = Math.max(0, wave - dt); hold(keeper, wave > 0 ? 2.75 : 0.08, wave > 0 ? 0.45 + Math.sin(s * 11) * 0.4 : 0.2, dt, 0.08, 0.2); keeper.lean = 0.03 + Math.sin(s * 1.3) * 0.015; keeper.head = Math.sin(s * 0.55) * 0.14; });
   const queue: Look[] = [{ top: '#ff7a59', bottom: '#2b3037', head: 'long', skin: 3, hold: 'phone', brolly: '#ffd23f' }, { wear: 'melayu', top: '#2f9e8f', bottom: '#2f9e8f', head: 'songkok', skin: 1, brolly: '#1481ba' }, { wear: 'kurung', top: '#8b5fd0', bottom: '#7a4fc0', head: 'tudung', cloth: '#efe4ff', skin: 2, brolly: '#e5386d' }, { top: '#ffd23f', bottom: '#3a5fa0', skin: 0, brolly: '#2a9d5c' }, { wear: 'sari', top: '#0e9f6e', bottom: '#12b981', head: 'bun', cloth: '#ff9f1c', skin: 0, brolly: '#5b3fd6' }];
   const line: Body[] = [];
   queue.slice(0, small ? 4 : 5).forEach((o, i) => { const z = 1.9 + (i % 3) * 0.28, b = add(o, -9 + i * 4.6, z, i % 2 ? 1.57 : -1.57); line.push(b); let dir = i % 2 ? 1 : -1; const v = 0.95 + r() * 0.35;

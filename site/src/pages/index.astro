@@ -4,7 +4,7 @@
 import { getCollection } from 'astro:content';
 import { Image, getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import Counter from '../components/Counter.astro';
+import Quote from '../components/Quote.astro';
 import Prices from '../components/Prices.astro';
 import About from '../components/About.astro';
 import Contact from '../components/Contact.astro';
@@ -29,7 +29,7 @@ const kinds = [['shop', 'Shop'], ['cafe', 'Café'], ['clinic', 'Clinic'], ['salo
       <div class="hero">
         <div class="say">
           <h1 id="hero-h">Every shop on this street is a system I built.</h1>
-          <p class="cta"><a class="btn sun" href="#shop-0" data-walk="0">See my work</a><a class="btn ink" href="#contact">Contact me</a></p>
+          <p class="cta"><a class="btn sun" href="#shop-0" data-walk="0">See my work</a><a class="btn ink" href="#prices" data-quote="">Get a quote</a></p>
         </div>
         <p class="lead">I’m Muhammad Syafiq, a full-stack developer in Kedah, Malaysia. I build websites, business systems and apps, and I’m open to <span class="nb">full-time</span> roles.</p>
         <form class="lot" id="lot-form">
@@ -39,7 +39,7 @@ const kinds = [['shop', 'Shop'], ['cafe', 'Café'], ['clinic', 'Clinic'], ['salo
             <select id="lot-kind" name="type" aria-label="Kind of business">{kinds.map(([v, t]) => <option value={v}>{t}</option>)}</select>
             <button class="btn sun">Open shop</button>
           </div>
-          <p class="after"><button type="button" class="btn sun" data-inside hidden>Go inside</button><span id="lot-said" role="status"></span> <button type="button" class="link" id="lot-share" hidden>Copy a link to it</button></p>
+          <p class="after"><a class="btn sun" id="lot-quote" href="#prices" data-quote="" hidden>Get a quote</a><span id="lot-said" role="status"></span> <button type="button" class="link" id="lot-share" hidden>Copy a link to it</button></p>
         </form>
       </div>
       <div class="stops">
@@ -85,7 +85,7 @@ const kinds = [['shop', 'Shop'], ['cafe', 'Café'], ['clinic', 'Clinic'], ['salo
   </section>
   <script type="application/json" id="ride-shops" set:html={JSON.stringify(projects.map(({ data }) => ({ name: data.title, trade: data.trade, text: data.summary, c: data.colour })))}></script>
 
-  <Counter />
+  <Quote />
   <Prices />
   <About />
   <Contact />

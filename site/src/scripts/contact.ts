@@ -17,3 +17,11 @@ function arm(a: HTMLAnchorElement) {
   for (const ev of ['pointerenter', 'focus', 'touchstart', 'click']) a.addEventListener(ev, fill, { passive: true });
 }
 document.querySelectorAll<HTMLAnchorElement>('a[data-wa], a[data-mail]').forEach(arm);
+
+/** Sends a message to Syafiq's inbox through Web3Forms (web3forms.com, free). The key is public by design: it only lets
+ *  a page send to the inbox it was made for, and the address itself never sits in the page. Throws when it fails. */
+export async function post(fields: Record<string, unknown>) {
+  const body = new FormData(); for (const [k, v] of Object.entries({ access_key: '26cf004a-98de-4a99-b887-11672323cb71', from_name: 'Portfolio website', ...fields })) body.append(k, String(v ?? ''));
+  const r = await fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { Accept: 'application/json' }, body, signal: AbortSignal.timeout(20000) }), out = await r.json().catch(() => ({}));
+  if (!r.ok || out.success !== true) throw new Error(out.message || String(r.status));
+}

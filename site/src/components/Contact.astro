@@ -5,7 +5,7 @@ import { site } from '../data/site';
   <div class="panel">
     <h2 id="contact-h">The first lot is still empty.</h2>
     <p>Tell me what you need, or what role you’re hiring for. I reply within a day, in Malay or English.</p>
-    <p class="row"><a class="btn sun" href="#contact-form" data-wa="Hi Syafiq, I would like to talk about a project.">WhatsApp me</a><a class="btn line" href="#contact-form" data-mail="Hello Syafiq">Email me</a><button type="button" class="btn line" data-inside hidden>Go inside your shop</button></p>
+    <p class="row"><a class="btn sun" href="#contact-form" data-wa="Hi Syafiq, I would like to talk about a project.">WhatsApp me</a><a class="btn line" href="#contact-form" data-mail="Hello Syafiq">Email me</a><a class="btn line" href="#prices" data-quote="">Get a quote</a></p>
     <form id="contact-form">
       <fieldset><legend class="sr">What is this about?</legend>{['A project', 'A job', 'Your résumé'].map((k, i) => <label><input type="radio" name="kind" value={k} checked={!i} /><span>{k}</span></label>)}</fieldset>
       <div class="two"><label>Your name<input id="cf-name" name="name" autocomplete="name" required /></label><label>Your email<input id="cf-email" name="email" type="email" autocomplete="email" required /></label></div>
@@ -17,20 +17,14 @@ import { site } from '../data/site';
   <footer><span>© {new Date().getFullYear()} {site.name}</span><a href={site.linkedin} rel="noopener">LinkedIn</a><a href={site.github} rel="noopener">GitHub</a><a href="#top">Back to the top of the street</a></footer>
 </section>
 <script>
-  // The form sends to Syafiq's email through Web3Forms (web3forms.com, free). The access key is public by design: it
-  // only lets the form send to the inbox it was made for, and the address itself never sits in the page.
   import { $ } from '../scripts/env';
-  const KEY = '26cf004a-98de-4a99-b887-11672323cb71';
+  import { post } from '../scripts/contact';
   const form = $<HTMLFormElement>('#contact-form'), status = $('.status', form), button = $<HTMLButtonElement>('button[type="submit"]', form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); const f = new FormData(form); if (f.get('_gotcha')) return;
     status.textContent = 'Sending…'; button.disabled = true;
-    try {
-      const body = new FormData(); for (const [k, v] of Object.entries({ access_key: KEY, subject: `Website: ${f.get('kind')} · ${f.get('name')}`, from_name: 'Portfolio website', name: f.get('name'), email: f.get('email'), kind: f.get('kind'), shop: f.get('shop'), message: f.get('message') })) body.append(k, String(v ?? ''));
-      const r = await fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { Accept: 'application/json' }, body, signal: AbortSignal.timeout(20000) }), out = await r.json().catch(() => ({}));
-      if (!r.ok || out.success !== true) throw new Error(out.message || String(r.status));
-      form.reset(); status.textContent = 'Sent. I’ll reply within a day.';
-    } catch { status.textContent = 'It didn’t send. Please try again, or use WhatsApp or email above.'; }
+    try { await post({ subject: `Website: ${f.get('kind')} · ${f.get('name')}`, name: f.get('name'), email: f.get('email'), kind: f.get('kind'), shop: f.get('shop'), message: f.get('message') }); form.reset(); status.textContent = 'Sent. I’ll reply within a day.'; }
+    catch { status.textContent = 'It didn’t send. Please try again, or use WhatsApp or email above.'; }
     finally { button.disabled = false; }
   });
 </script>

@@ -21,8 +21,30 @@ function gable(kind: Gable, w: number, top: number): [number, number][] {
   return [[a, top + 0.35], [-a, top + 0.35]];
 }
 
-function house(k: Kit, H: House) {
-  const { w, wall, trim, shutter } = H, up = H.h ?? 3.5, top = GROUND + up, a = w / 2;
+/** One row of shuttered windows, cut into `front`, starting at y0. */
+function windows(k: Kit, H: House, front: THREE.Shape, y0: number) {
+  const { w, trim, shutter } = H, ww = Math.min(0.86, (w - 1.2) / H.bays - 0.62), gap = (w - 0.9) / H.bays, y1 = y0 + 1.35;
+  for (let i = 0; i < H.bays; i++) {
+    const x = (i - (H.bays - 1) / 2) * gap, r = ww / 2, hole = new THREE.Path();
+    hole.moveTo(x - r, y0); hole.lineTo(x + r, y0); hole.lineTo(x + r, y1);
+    if (H.win === 'arch') hole.absarc(x, y1, r, 0, Math.PI, false); else hole.lineTo(x - r, y1);
+    hole.lineTo(x - r, y0); front.holes.push(hole);
+    k.box(ww, 2, 0.05, x, y0, -0.34, '#2d4350', { glow: i % 2 === 0 ? '#ffc978' : '#7a5a34', gi: 1 });
+    k.box(0.05, 1.35, 0.08, x, y0, -0.3, trim); k.box(ww, 0.05, 0.08, x, y0 + 0.85, -0.3, trim);
+    k.box(ww + 0.34, 0.1, 0.3, x, y0 - 0.1, 0.04, trim);
+    if (H.win === 'arch') k.torus(r + 0.07, 0.055, x, y1, 0.02, trim, { arc: Math.PI }); else k.box(ww + 0.3, 0.12, 0.2, x, y1 + 0.02, 0.06, trim);
+    // Louvred shutters, folded open.
+    for (const d of [-1, 1]) k.at(x + d * (r + 0.03), y0, 0.03, () => {
+      const sw = Math.min(r * 0.95, 0.4);
+      k.box(sw, 1.35, 0.045, (d * sw) / 2, 0, 0, shutter);
+      for (let l = 0; l < 9; l++) k.box(sw - 0.09, 0.055, 0.05, (d * sw) / 2, 0.1 + l * 0.135, 0.03, shutter, { rx: 0.5 });
+    }, d * -0.42);
+  }
+}
+
+function house(k: Kit, H: House, part: 'all' | 'base' | 'crown' = 'all') {
+  const { w, wall, trim } = H, up = H.h ?? 3.5, top = GROUND + up, a = w / 2;
+  if (part === 'crown') return crown(k, H, top);
   // Floor, tiles, side walls, back room.
   k.box(w, 0.24, 9, 0, 0, -4, '#b9b0a2', { foot: 0.25 });
   const n = Math.round(w / 0.6), s = w / n;
@@ -47,40 +69,34 @@ function house(k: Kit, H: House) {
   }
   k.box(w, 0.42, 0.36, 0, GROUND - 0.42, -0.2, trim);
   // Upstairs front, cut from one sheet with the gable and the window openings.
-  const front = shape([[-a, GROUND], [a, GROUND], ...gable(H.gable, w, top)]);
-  const ww = Math.min(0.86, (w - 1.2) / H.bays - 0.62), gap = (w - 0.9) / H.bays, y0 = GROUND + 1.28, y1 = y0 + 1.35;
-  for (let i = 0; i < H.bays; i++) {
-    const x = (i - (H.bays - 1) / 2) * gap, r = ww / 2, hole = new THREE.Path();
-    hole.moveTo(x - r, y0); hole.lineTo(x + r, y0); hole.lineTo(x + r, y1);
-    if (H.win === 'arch') hole.absarc(x, y1, r, 0, Math.PI, false); else hole.lineTo(x - r, y1);
-    hole.lineTo(x - r, y0); front.holes.push(hole);
-    k.box(ww, 2, 0.05, x, y0, -0.34, '#2d4350', { glow: i % 2 === 0 ? '#ffc978' : '#7a5a34', gi: 1 });
-    k.box(0.05, 1.35, 0.08, x, y0, -0.3, trim); k.box(ww, 0.05, 0.08, x, y0 + 0.85, -0.3, trim);
-    k.box(ww + 0.34, 0.1, 0.3, x, y0 - 0.1, 0.04, trim);
-    if (H.win === 'arch') k.torus(r + 0.07, 0.055, x, y1, 0.02, trim, { arc: Math.PI }); else k.box(ww + 0.3, 0.12, 0.2, x, y1 + 0.02, 0.06, trim);
-    // Louvred shutters, folded open.
-    for (const d of [-1, 1]) k.at(x + d * (r + 0.03), y0, 0.03, () => {
-      const sw = Math.min(r * 0.95, 0.4);
-      k.box(sw, 1.35, 0.045, (d * sw) / 2, 0, 0, shutter);
-      for (let l = 0; l < 9; l++) k.box(sw - 0.09, 0.055, 0.05, (d * sw) / 2, 0.1 + l * 0.135, 0.03, shutter, { rx: 0.5 });
-    }, d * -0.42);
-  }
+  const front = shape([[-a, GROUND], [a, GROUND], ...(part === 'base' ? ([[a, top], [-a, top]] as [number, number][]) : gable(H.gable, w, top))]);
+  windows(k, H, front, GROUND + 1.28);
   k.cut(front, 0.28, 0, 0, -0.28, wall);
-  // A plaster edge that follows the gable, and a medallion where nothing else sits.
-  const rim = gable(H.gable, w, top), top2 = Math.max(...rim.map((p) => p[1])) - top;
-  k.cut(shape([[-a, top - 0.2], [a, top - 0.2], ...rim.map(([x, y]) => [x * (1 + 0.13 / a), y + 0.13] as [number, number])]), 0.4, 0, 0, -0.42, trim);
-  if (H.gable === 'curve' || H.gable === 'dutch') { k.torus(top2 * 0.27, 0.05, 0, top + top2 * 0.46, 0.02, trim); for (const d of [-1, 1]) k.torus(top2 * 0.34, 0.045, d * top2 * 0.74, top + top2 * 0.5, 0.01, trim, { arc: Math.PI * 0.8, rz: d > 0 ? -2.6 : 3.2 }); }
-  if (H.gable === 'step') for (const d of [-1, 0, 1]) k.box(0.34, 0.34, 0.06, d * w * 0.13, top + 0.28, 0.02, trim, { rz: 0 });
-  if (H.gable === 'tri') k.cyl(0.2, 0.2, 0.08, 0, top + 0.5, -0.02, trim, { rx: Math.PI / 2, seg: 20 });
+  if (part === 'all') rim(k, H, top);
   // Cornices and pilasters.
   k.box(w + 0.1, 0.16, 0.44, 0, top - 0.32, 0.02, trim); k.box(w + 0.2, 0.09, 0.56, 0, top - 0.16, 0.04, trim);
   for (const x of [-a + 0.17, a - 0.17]) k.box(0.24, up - 0.35, 0.12, x, GROUND, 0.05, trim);
   if (H.rail) for (let i = 0; i < 13; i++) k.cyl(0.035, 0.05, 0.42, -a + 0.7 + (i * (w - 1.4)) / 12, GROUND + 0.02, 0.35, H.rail, { seg: 6 });
+  if (part === 'all') roof(k, H, top);
+  if (H.awning) awning(k, w - 0.7, GROUND - 0.5, H.awning);
+}
+function rim(k: Kit, H: House, top: number) {
+  const { w, trim } = H, a = w / 2;
+  // A plaster edge that follows the gable, and a medallion where nothing else sits.
+  const edge = gable(H.gable, w, top), top2 = Math.max(...edge.map((p) => p[1])) - top;
+  k.cut(shape([[-a, top - 0.2], [a, top - 0.2], ...edge.map(([x, y]) => [x * (1 + 0.13 / a), y + 0.13] as [number, number])]), 0.4, 0, 0, -0.42, trim);
+  if (H.gable === 'curve' || H.gable === 'dutch') { k.torus(top2 * 0.27, 0.05, 0, top + top2 * 0.46, 0.02, trim); for (const d of [-1, 1]) k.torus(top2 * 0.34, 0.045, d * top2 * 0.74, top + top2 * 0.5, 0.01, trim, { arc: Math.PI * 0.8, rz: d > 0 ? -2.6 : 3.2 }); }
+  if (H.gable === 'step') for (const d of [-1, 0, 1]) k.box(0.34, 0.34, 0.06, d * w * 0.13, top + 0.28, 0.02, trim, { rz: 0 });
+  if (H.gable === 'tri') k.cyl(0.2, 0.2, 0.08, 0, top + 0.5, -0.02, trim, { rx: Math.PI / 2, seg: 20 });
+}
+function roof(k: Kit, H: House, top: number) {
+  const { w } = H, a = w / 2;
   // Terracotta roof behind the gable.
   for (const d of [-1, 1]) k.box(w, 0.14, 4.4, 0, top + 0.55, -4.2 + d * 2, '#b4532f', { rx: d * 0.36 });
   for (let i = 0; i < Math.round(w / 0.42); i++) k.box(0.1, 0.1, 4.4, -a + 0.2 + i * 0.42, top + 0.66, -2.2, '#9c4526', { rx: 0.36 });
-  if (H.awning) awning(k, w - 0.7, GROUND - 0.5, H.awning);
 }
+/** The gable and roof on their own, so floors can be slipped in under them. */
+function crown(k: Kit, H: House, top: number) { k.cut(shape(gable(H.gable, H.w, top)), 0.28, 0, 0, -0.28, H.wall); rim(k, H, top); roof(k, H, top); }
 function awning(k: Kit, w: number, y: number, [c1, c2]: [string, string]) {
   const n = Math.round(w / 0.42), s = w / n;
   for (let i = 0; i < n; i++) {
@@ -229,9 +245,19 @@ export const SHOPS: ShopDef[] = [
 ];
 
 /** The empty lot. It is freshly painted and waiting; `kind` decides what gets moved in. */
+const BARE = { wall: '#f1ece1', trim: '#ffffff', accent: '#c9c2b4', ink: '#8b8474' };
+const lotHouse = (kind: Kind | null): House => { const L = kind ? LOOK[kind] : BARE; return { w: W, wall: L.wall, trim: L.trim, shutter: L.accent, tile: ['#ffffff', L.accent], inside: '#fff0d2', gable: 'curve', win: 'arch', bays: 3, ...(kind ? { awning: [L.accent, L.trim] as [string, string] } : {}) }; };
+export const LOT_TOP = GROUND + 3.5, FLOOR = 2.9;
+export function buildCrown(k: Kit, kind: Kind | null) { house(k, lotHouse(kind), 'crown'); if (kind === 'clinic') { k.box(1.5, 0.46, 0.4, 0, 8.5, -0.2, '#0e9f6e', { glow: '#19d694', gi: 1 }); k.box(0.46, 1.5, 0.4, 0, 7.98, -0.2, '#0e9f6e', { glow: '#19d694', gi: 1 }); } }
+/** One more storey for the visitor's shop: a business system moves in upstairs. */
+export function buildFloor(k: Kit, kind: Kind) {
+  const H = lotHouse(kind), a = W / 2, front = shape([[-a, 0], [a, 0], [a, FLOOR], [-a, FLOOR]]); windows(k, H, front, 0.6); k.cut(front, 0.28, 0, 0, -0.28, H.wall);
+  for (const x of [-a + 0.11, a - 0.11]) k.box(0.22, FLOOR, 8, x, 0, -4.3, H.wall); k.box(W, FLOOR, 0.2, 0, 0, -8.2, H.wall);
+  k.box(W + 0.1, 0.14, 0.42, 0, FLOOR - 0.3, 0.02, H.trim); k.box(W + 0.2, 0.09, 0.54, 0, FLOOR - 0.15, 0.04, H.trim); for (const x of [-a + 0.17, a - 0.17]) k.box(0.24, FLOOR - 0.3, 0.12, x, 0, 0.05, H.trim);
+}
 export function buildLot(k: Kit, kind: Kind | null) {
-  const L = kind ? LOOK[kind] : { wall: '#f1ece1', trim: '#ffffff', accent: '#c9c2b4', ink: '#8b8474' };
-  house(k, { w: W, wall: L.wall, trim: L.trim, shutter: L.accent, tile: ['#ffffff', L.accent], inside: '#fff0d2', gable: 'curve', win: 'arch', bays: 3, ...(kind ? { awning: [L.accent, L.trim] as [string, string] } : {}) });
+  const L = kind ? LOOK[kind] : BARE;
+  house(k, lotHouse(kind), 'base');
   if (!kind) { // just painted: ladder, paint tins, a sheet on the ground
     k.box(2, 0.02, 1.2, 1.2, 0.02, 1, '#e7e2d6'); k.cyl(0.2, 0.2, 0.4, 0.8, 0.03, 0.9, '#d5dadd'); k.cyl(0.2, 0.2, 0.4, 1.4, 0.03, 1.2, '#d5dadd'); k.cyl(0.17, 0.17, 0.02, 1.4, 0.43, 1.2, '#ffd166');
     return;
@@ -240,7 +266,7 @@ export function buildLot(k: Kit, kind: Kind | null) {
   // Shelves behind the counter, stocked in the shop's own colours.
   for (const y of [1.55, 2.15]) for (const d of [-1, 1]) { k.box(1.5, 0.06, 0.34, d * 1.5, y, -5.36, L.trim, { glow: L.trim, gi: 0.5 }); for (let i = 0; i < 6; i++) { const c = [L.accent, L.wall, '#ffffff', '#ffd23f'][(i * 3 + (d > 0 ? 1 : 0) + (y > 2 ? 2 : 0)) % 4], x = d * 1.5 - 0.6 + i * 0.24, h = 0.2 + ((i * 7 + (y > 2 ? 3 : 0)) % 4) * 0.045; i % 3 ? k.box(0.17, h, 0.17, x, y + 0.06, -5.34, c, { glow: c, gi: 0.55 }) : k.cyl(0.08, 0.08, h, x, y + 0.06, -5.34, c, { glow: c, gi: 0.55 }); } }
   if (kind === 'cafe') { table(k, -1.3, -1.1); k.at(1.5, 0, 0.9, () => table(k, 0, 0), 0.4); }
-  if (kind === 'clinic') { k.box(1.5, 0.46, 0.4, 0, 8.5, -0.2, '#0e9f6e', { glow: '#19d694', gi: 1 }); k.box(0.46, 1.5, 0.4, 0, 7.98, -0.2, '#0e9f6e', { glow: '#19d694', gi: 1 }); for (let i = 0; i < 4; i++) chair(k, -1.7 + i * 0.55, -1.7, 0, '#0e9f6e'); }
+  if (kind === 'clinic') { for (let i = 0; i < 4; i++) chair(k, -1.7 + i * 0.55, -1.7, 0, '#0e9f6e'); }
   if (kind === 'salon') for (const x of [-1.9, 1.9]) k.at(x, 1.1, 0.2, () => { for (let i = 0; i < 10; i++) k.cyl(0.13, 0.13, 0.12, 0, i * 0.12, 0, ['#e5386d', '#ffffff', '#3aa0ff'][i % 3], { glow: ['#e5386d', '#ffffff', '#3aa0ff'][i % 3], gi: 0.8 }); k.ball(0.17, 0, 1.3, 0, '#e9edf0'); });
   if (kind === 'workshop') { for (let i = 0; i < 4; i++) k.torus(0.32, 0.13, -1.7, 0.15 + i * 0.25, 0.9, '#23272b', { rx: Math.PI / 2 }); k.torus(0.32, 0.13, -0.95, 0.44, 0.75, '#23272b', { rx: -0.2 }); k.box(1, 0.9, 0.5, 1.7, 0.02, 0.7, '#e3262e'); for (let i = 0; i < 4; i++) k.box(0.86, 0.03, 0.02, 1.7, 0.2 + i * 0.2, 0.96, '#f5f7f8'); }
   if (kind === 'shop') for (let i = 0; i < 4; i++) { const c = ['#f48c06', '#e5383b', '#7bb12d', '#ffd23f'][i], x = -1.9 + i * 0.8 + (i > 1 ? 0.7 : 0); k.box(0.7, 0.4, 0.5, x, 0.03, 0.85, '#b88a52'); for (let j = 0; j < 8; j++) k.ball(0.11, x - 0.22 + (j % 4) * 0.15, 0.47 + (j % 3) * 0.03, 0.74 + Math.floor(j / 4) * 0.2, c, { d: 1 }); }

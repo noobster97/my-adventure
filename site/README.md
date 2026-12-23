@@ -50,7 +50,9 @@ The visitor lands with their sign already painted, and it is lit up at the conta
 | The kapcai ride: jobs, handling, far side of the road | `src/scene/ride.ts` (3D), `src/scripts/rider.ts` (buttons and cards) |
 | Sound, all made in code | `src/scripts/sound.ts` |
 | Scrolling, empty lot, menu | `src/scripts/home.ts` |
-| Inside the visitor's shop: a customer's phone and the owner's counter screen that talk to each other. Trades, items and sample customers are in `src/data/trades.ts` | `src/components/Counter.astro`, `src/scripts/counter.ts` |
+| The quote: five questions that build the visitor's shop, the price, and the kapcai that takes it to the inbox (Web3Forms). Prices come from `data/rate-card.json` | `src/components/Quote.astro`, `src/scripts/quote.ts` |
+| What the visitor has ordered, shared by the price list and the quote | `src/scripts/order.ts` |
+| What goes up on the shop for each thing ordered, and the house at the end of the road | `src/scene/parts.ts` |
 | Shared movement: rolling numbers, sliding lists, thrown tickets. All stand still under reduced motion | `src/scripts/motion.ts` |
 
 Visitors with reduced motion, data saver or no WebGL 2 get drawn pictures of the same shops. Add `?flat` to any link to see that

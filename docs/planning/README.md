@@ -54,6 +54,9 @@ more interesting. Added: people who use each shop's system, a monsoon with a ref
 when a visitor names the empty lot, optional sound, and a kapcai ride with five deliveries. The studies stay here for reference. The SQL double-booking demo was
 removed the same day: clients do not read code.
 
+**Decided (23 Dec 2026): the quote.** A demo system inside the visitor's shop was built and removed: Syafiq felt it did not show
+the real service. In its place, five questions build the visitor's shop, the price adds up, and a kapcai carries the quote to Syafiq's inbox.
+
 Earlier status: Syafiq likes **Bunyi** best so far. Tap a bar and its project appears as a coloured sand painting. Syafiq sends song links and
 the developer makes the melody (`midi-to-notes.cjs` helps with MIDI files); visitors cannot add songs. The Remix button plays an original beat
 made in code (kompang, gong, bass, kick) under any song. Songs on the public site must be

@@ -4,13 +4,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, night, paint, rng, shape } from './kit';
 import { makeSign, makeBlade, loadFonts, type Sign, type SignSpec } from './signs';
-import { SHOPS, LOT_W, buildLot } from './shops';
+import { SHOPS, LOT_W, LOT_TOP, FLOOR, buildLot, buildCrown, buildFloor } from './shops';
+import { PARTS, buildHome, buildBox } from './parts';
 import { KINDS, LOOK, type Kind } from '../data/trades';
 import { createPeople, type Heard } from './people';
 import { createRain, createRoad, createPops, shadowOf, sunU, wx } from './weather';
 import { createRide, kapcai, type RideEvent } from './ride';
 
-export type View = { mode: 'hero' } | { mode: 'walk'; at: number } | { mode: 'lot' } | { mode: 'still'; at: number } | { mode: 'ride' } | { mode: 'inside'; x: number; top: number; bottom: number };
+export type View = { mode: 'hero' } | { mode: 'walk'; at: number } | { mode: 'lot' } | { mode: 'still'; at: number } | { mode: 'ride' } | Quote | { mode: 'courier' };
+/** The visitor's shop, framed in the part of the screen the questions leave free (fractions of it). */
+export interface Quote { mode: 'quote'; x: number; w: number; top: number; bottom: number; yaw: number; near?: boolean }
 const LANE = 4.4; // the side lane after the fourth shop
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const damp = (a: number, b: number, l: number, dt: number) => lerp(a, b, 1 - Math.exp(-l * dt)), near = (a: number, b: number, by: number) => (Math.abs(b - a) < by ? b : a + Math.sign(b - a) * by);
@@ -18,9 +21,10 @@ const GREY = new THREE.Color('#5d7488'), PALE = new THREE.Color('#c3d0d6');
 
 // Where everything stands. x = 0 is the middle of the empty lot.
 export const PLACES = (() => { let x = LOT_W / 2; return SHOPS.map((s, i) => { if (i === 4) x += LANE; const at = x + s.w / 2; x += s.w; return { id: s.id, x: at, w: s.w }; }); })();
+export const HOME = () => END + 14.5;
 const END = PLACES.at(-1)!.x + PLACES.at(-1)!.w / 2, START = -LOT_W / 2;
 
-const LAMPS = [START - 17, START - 6, PLACES[0].x + PLACES[0].w / 2, PLACES[2].x + PLACES[2].w / 2, PLACES[4].x - PLACES[4].w / 2 - 0.5, PLACES[5].x + PLACES[5].w / 2, PLACES[7].x + PLACES[7].w / 2 + 0.6, END + 12];
+const LAMPS = [START - 17, START - 6, PLACES[0].x + PLACES[0].w / 2, PLACES[2].x + PLACES[2].w / 2, PLACES[4].x - PLACES[4].w / 2 - 0.5, PLACES[5].x + PLACES[5].w / 2, PLACES[7].x + PLACES[7].w / 2 + 0.6, END + 6.6];
 
 // The day, as five moments. Everything between them is blended.
 const DAY = [
@@ -66,17 +70,35 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
   const lot = new THREE.Group(); scene.add(lot);
   const blank: SignSpec = { text: 'Your business', sub: 'THIS LOT IS FREE', font: 'Overpass Variable', weight: 900, bg: '#fffdf8', fg: '#b9b0a0', edge: '#d8d0c0' };
   const lotSign: Sign = makeSign(4.9, 0.98, blank); lotSign.mesh.position.set(0, 4.05, 0.24); lot.add(lotSign.mesh);
-  let lotMesh: THREE.Mesh | null = null, lotKind: Kind | null | undefined, pop = 1;
+  let lotKind: Kind | null | undefined, pop = 1;
+  const tower = new THREE.Group(), crown = new THREE.Group(), storeys = [0, 1, 2].map(() => new THREE.Group()); lot.add(tower); tower.add(crown, ...storeys);
+  const fill = (g: THREE.Object3D, make: (k: Kit) => THREE.Object3D[] | void) => { g.children.filter((c) => (c as THREE.Mesh).isMesh).forEach((c) => { (c as THREE.Mesh).geometry.dispose(); g.remove(c); }); const k = new Kit(), more = make(k); g.add(k.mesh(mat), ...(more || [])); };
+  // What the visitor has ordered so far. Everything arrives on a spring: s is where it is, v how fast it is moving.
+  interface Spring { g: THREE.Object3D; s: number; v: number; id: string; roof: boolean; n: number }
+  const base = new THREE.Group(), floors: Spring[] = storeys.map((g, i) => ({ g, s: 0, v: 0, id: `floor-${i}`, roof: true, n: 1 })), parts = new Map<string, Spring>(); tower.add(base); let order: string[] = [], pages = 1, want = 0, landed: (id: string) => void = () => {};
+  const spring = (p: Spring, to: number, dt: number) => { if (p.s === to && !p.v) return false; const was = p.s; p.v += ((to - p.s) * 130 - p.v * 12) * dt; p.s += p.v * dt; if (Math.abs(p.s - to) < 0.002 && Math.abs(p.v) < 0.02) { p.s = to; p.v = 0; } if (to && was < 1 && p.s >= 1) landed(p.id); return true; };
+  const showing = () => view.mode === 'quote' || view.mode === 'lot' || view.mode === 'courier';
+  function build(dt: number) {
+    let moved = false; const tall = showing(); let up = 0; for (const f of floors) { moved = spring(f, tall && floors.indexOf(f) < want ? 1 : 0, dt) || moved; const h = Math.max(0.001, f.s); f.g.visible = f.s > 0.01; f.g.scale.set(1 + (h - 1) * -0.05, h, 1); f.g.position.y = LOT_TOP + up; up += Math.max(0, f.s) * FLOOR; }
+    crown.position.y = up;
+    for (const [id, p] of parts) { const on = order.includes(id) && (tall || !p.roof); moved = spring(p, on ? 1 : 0, dt) || moved; const h = Math.max(0.001, p.s), P = PARTS[id]; p.g.visible = p.s > 0.01; p.g.scale.set(2 - h > 0.2 && p.s > 0.5 ? 2 - h : h, h, 2 - h > 0.2 && p.s > 0.5 ? 2 - h : h); p.g.position.set(P.x, P.y + (p.roof ? LOT_TOP + up : 0), P.z); }
+    if (moved) renderer.shadowMap.needsUpdate = true;
+  }
+  const height = () => LOT_TOP + 1.3 + want * FLOOR + (order.some((o) => o.startsWith('web')) ? (order.includes('web-landing') ? 2.6 : 3.4) : 0);
+  function setOrder(ids: string[], n = 1) {
+    order = ids; want = ['sys-starter', 'sys-business', 'sys-saas'].findIndex((i) => ids.includes(i)) + 1; const a = LOOK[lotKind || 'shop'].accent;
+    for (const id of ids) { const P = PARTS[id]; if (!P) continue; let p = parts.get(id); if (p && p.n === n) continue; if (!p) { p = { g: new THREE.Group(), s: 0, v: 0, id, roof: !!P.roof, n }; parts.set(id, p); tower.add(p.g); } else if (id !== 'addon-page') continue; p.n = n; fill(p.g, (k) => P.make(k, a, n)); if (p.s === 1) p.s = 0.82; }
+    pages = n; aim();
+  }
   const shutter = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.5, 0.08).translate(0, -1.25, 0), new THREE.MeshLambertMaterial({ map: stripes() })); shutter.position.set(0, 2.75, -2.42); shutter.receiveShadow = true; lot.add(shutter);
   let shutterTo = 1, lotText = '', seen = false;
   function setLot(name: string, kind: Kind) {
     const text = name.trim().slice(0, 26), k: Kind | null = text ? kind : null;
-    if (k !== lotKind) { if (lotMesh) { lot.remove(lotMesh); lotMesh.geometry.dispose(); } const kit = new Kit(); buildLot(kit, k); lotMesh = kit.mesh(mat); lot.add(lotMesh); if (lotKind !== undefined) pop = 0; lotKind = k; }
+    if (k !== lotKind) { fill(base, (q) => buildLot(q, k)); fill(crown, (q) => buildCrown(q, k)); storeys.forEach((g) => fill(g, (q) => buildFloor(q, k ?? 'shop'))); for (const [id, p] of parts) fill(p.g, (q) => PARTS[id].make(q, LOOK[k ?? 'shop'].accent, pages)); if (lotKind !== undefined) pop = 0; lotKind = k; }
     const painted = !!k && text !== lotText && !opts.still && seen; lotText = text;
     lotSign.set(k ? { text, sub: KINDS[k], font: 'Overpass Variable', weight: 900, bg: LOOK[k].accent, fg: LOOK[k].ink, subFg: LOOK[k].wall } : blank, painted);
     shutterTo = k ? 0.03 : 1; renderer.shadowMap.needsUpdate = true;
   }
-  setLot('', 'shop');
 
   // ---- everything around them
   const lineMat = paint({ transparent: true }), land = [ground(mat), far(mat), markings(lineMat)]; scene.add(...land); if (opts.still) land.forEach((m) => (m.visible = false));
@@ -91,18 +113,43 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
   const shades = [shadowOf(people.mesh, people.uCrowd)]; for (const m of [car, bike, parked, ...ride.parts]) { const q = shadowOf(m); m.add(q); shades.push(q); }
   scene.add(people.mesh, shades[0], pops.mesh, rain.g, road.mesh, road.damp, ride.g, ride.gate, ride.rural);
   if (opts.still) for (const o of [car, bike, parked, flock.mesh, people.mesh, shades[0]]) o.visible = false;
+  // ---- the courier: collects the visitor's quote, rides it past every shop, and stops at Syafiq's letterbox
+  const home = new THREE.Group(), flag = new THREE.Group(); { const k = new Kit(), name = buildHome(k); home.add(k.mesh(mat), name); const b = new Kit(), f = new Kit(); buildBox(b, f); const box = b.mesh(mat), arm = f.mesh(mat); box.position.set(-4.3, 0, 3.3); flag.position.set(-4.02, 1.2, 3.3); flag.add(arm); home.add(box, flag); } home.position.set(HOME(), 0, -1.4); home.visible = !opts.still; scene.add(home);
+  const courier = (() => {
+    const FROM = -1.5, TO = HOME() - 6.3, RIDE = 8.5; let phase: 'off' | 'come' | 'wait' | 'go' | 'there' = 'off', t = 0, past = -1, tell: (e: 'here' | 'past' | 'there', i: number) => void = () => {}, up = 0; const p = bike.position;
+    const ease = (u: number) => { const a = 0.16, m = 1 / (1 - a); return u < a ? (m * u * u) / (2 * a) : u > 1 - a ? 1 - (m * (1 - u) * (1 - u)) / (2 * a) : m * (u - a / 2); };
+    return { get on() { return phase !== 'off'; }, get near() { return phase === 'go' ? past : -1; }, get speed() { return phase === 'come' ? 6 * (1 - t / 1.9) : phase === 'go' ? 9 * Math.min(1, t, (RIDE - t) * 0.7) : 0; }, get day() { return phase === 'go' ? 0.12 + 0.72 * clamp(t / RIDE, 0, 1) : phase === 'there' ? 0.84 : 0.12; },
+      /** Fetch the courier. `fn` hears when they are at the shop, which shops they pass, and when they arrive. */
+      call(fn: typeof tell) { tell = fn; phase = 'come'; t = 0; past = -1; up = 0; flag.rotation.x = 1.5; p.set(-19, -0.14, 5.3); }, go() { phase = 'go'; t = 0; }, end() { phase = 'off'; past = -1; bike.rotation.set(0, 0, 0); flag.rotation.x = 1.5; }, skip() { if (phase === 'come' || phase === 'wait') phase = 'go'; t = RIDE; },
+      step(dt: number, s: number) {
+        if (phase === 'off') return false; t += dt;
+        if (phase === 'come') { const u = clamp(t / 1.9, 0, 1); p.x = lerp(-19, FROM, 1 - (1 - u) * (1 - u)); if (u === 1) { phase = 'wait'; tell('here', -1); } }
+        else if (phase === 'go') { const u = clamp(t / RIDE, 0, 1); p.x = lerp(FROM, TO, ease(u)); const i = PLACES.findIndex((q) => Math.abs(q.x - p.x) < q.w / 2); if (i >= 0 && i !== past) { past = i; tell('past', i); } if (u === 1) { phase = 'there'; t = 0; tell('there', -1); } }
+        else if (phase === 'there') { up = Math.min(1, up + dt * 1.4); flag.rotation.x = 1.5 * (1 - up) ** 2 * Math.cos(up * 9); }
+        const v = this.speed; p.z = 5.3; p.y = -0.14 + (v > 0.5 ? Math.abs(Math.sin(s * 27)) * 0.014 : 0); bike.rotation.z = phase === 'go' && t < 0.7 ? Math.sin((t / 0.7) * Math.PI) * 0.16 : 0; return true;
+      },
+      camera(tall: boolean) {
+        if (phase === 'there') return tall ? { x: HOME() - 4, y: 3, z: 27, tx: HOME() - 2.1, ty: 2.6, tz: 0, fov: 44, sx: 0, sy: 0.17 } : { x: HOME() - 7.5, y: 2.8, z: 21, tx: HOME() - 2, ty: 2.7, tz: 0, fov: 31, sx: 0.2, sy: 0 };
+        const p = { x: phase === 'come' ? FROM : bike.position.x };
+        return tall ? { x: p.x - 1.5, y: 2.2, z: 20, tx: p.x + 0.6, ty: 3.3, tz: 0, fov: 38, sx: 0, sy: 0 } : { x: p.x - 4.4, y: 2.1, z: 17.5, tx: p.x + 2.2, ty: 3.5, tz: 0, fov: 34, sx: 0, sy: 0 };
+      } };
+  })();
+  const settle = () => { for (let i = 0; i < 90; i++) build(1 / 30); };
   const unseen = [rain.g, pops.mesh, pools.mesh, ...shades]; let soaked = false, rainTo = 0, gloom = 0, gloomed = -1;
 
   // ---- view
   let W = 1, H = 1, view: View = { mode: 'hero' }, hover = -1, timeTo = 0, time = -1, looks = { x: 0, y: 0 };
   const cur = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 30, sx: 0, sy: 0 }, goal = { ...cur }; let push = 0, pushTo = 0, room = { top: 0.32, bottom: 0.9, road: 0.3 };
+  setLot('', 'shop');
   function aim() {
     const a = W / H, tall = a < 0.85;
     if (view.mode === 'ride') { Object.assign(goal, ride.camera(tall)); return; }
-    if (view.mode === 'inside') { // at the counter; the page's phone and screen stand either side of the shopkeeper
-      const v = view, D = 3.1, t = clamp(0.82 / (2 * D * Math.max(0.05, v.bottom - v.top)), 0.3, 0.8); // head to counter top is 0.82 m
-      Object.assign(goal, { x: 0, y: 1.72, z: -0.95, tx: 0, ty: 1.5, tz: -4.05, fov: (Math.atan(t) * 360) / Math.PI, sx: 0.5 - v.x, sy: 0.5 - 0.6 / (2 * D * t) - v.top }); return;
+    if (view.mode === 'quote') { // stand back just far enough for the shop and everything ordered so far
+      const v = view, wide = order.some((o) => o.startsWith('care')) ? 12.6 : order.some((o) => o.startsWith('mob')) ? 10.4 : 7.6, left = wide > 12 ? -2.9 : wide > 10 ? -1.75 : 0, h = v.near ? 5.6 : height() + 0.8;
+      const fov = 24, span = Math.max(h / Math.max(0.1, v.bottom - v.top), wide / (v.w * a)), D = span / 2 / Math.tan((fov / 2) * (Math.PI / 180)), y = h / 2 - 0.3;
+      Object.assign(goal, { x: left + Math.sin(v.yaw) * D, y: y + D * 0.035, z: Math.cos(v.yaw) * D, tx: left, ty: y, tz: 0, fov, sx: 0.5 - v.x, sy: 0.5 - (v.top + v.bottom) / 2 }); return;
     }
+    if (view.mode === 'courier') { Object.assign(goal, courier.camera(tall)); return; }
     goal.tz = 0;
     if (view.mode === 'hero') {
       // Three-quarter view down the street, the empty lot nearest. The page says how much height the headline and the
@@ -124,24 +171,24 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
   const at = (p: number) => { const i = clamp(Math.floor(p), 0, PLACES.length - 1), f = p - i, e = f * f * f * (f * (f * 6 - 15) + 10); return i >= PLACES.length - 1 ? PLACES[i].x : lerp(PLACES[i].x, PLACES[i + 1].x, e); };
   const widthAt = (p: number) => { const i = clamp(Math.floor(p), 0, PLACES.length - 1); return lerp(PLACES[i].w, PLACES[Math.min(i + 1, PLACES.length - 1)].w, clamp(p - i, 0, 1)); };
   function place(dt: number) {
-    const l = dt < 0 ? 1e9 : view.mode === 'walk' ? 6 : view.mode === 'ride' ? (ride.st.time < 1.2 ? 2.6 : 7) : view.mode === 'inside' ? 2.7 : 3.4; for (const k of Object.keys(cur) as (keyof typeof cur)[]) cur[k] = dt < 0 ? goal[k] : damp(cur[k], goal[k], l, dt);
+    const l = dt < 0 ? 1e9 : view.mode === 'walk' ? 6 : view.mode === 'ride' ? (ride.st.time < 1.2 ? 2.6 : 7) : view.mode === 'courier' ? 4.2 : view.mode === 'quote' ? 3 : 3.4; for (const k of Object.keys(cur) as (keyof typeof cur)[]) cur[k] = dt < 0 ? goal[k] : damp(cur[k], goal[k], l, dt);
     push = damp(push, pushTo, 5, Math.max(dt, 0));
-    const sway = opts.still || view.mode === 'ride' ? 0 : view.mode === 'hero' ? 0.5 : view.mode === 'inside' ? 0.07 : 0.25;
+    const sway = opts.still || view.mode === 'ride' ? 0 : view.mode === 'hero' ? 0.5 : view.mode === 'quote' ? 0.8 : 0.25;
     cam.position.set(cur.x + looks.x * sway, cur.y - looks.y * sway * 0.4, lerp(cur.z, 4, push)); cam.fov = cur.fov; cam.lookAt(cur.tx, lerp(cur.ty, 2, push), cur.tz);
     cam.setViewOffset(W, H, cur.sx * W, cur.sy * H * (1 - push) , W, H); cam.updateProjectionMatrix();
     lineMat.opacity = damp(lineMat.opacity, view.mode === 'walk' ? 0 : 1, 6, Math.abs(dt) * (dt < 0 ? 100 : 1));
+    const back = view.mode === 'quote' ? Math.max(0, Math.hypot(cur.x, cur.z) - 40) : 0; fog.near = 60 + back; fog.far = 170 + back * 1.6;
     const tilt = Math.atan2(cur.y - cur.ty, Math.hypot(cur.tx - cur.x, cur.tz - cur.z)); skyU.base.value = clamp(0.5 + cur.sy + (0.5 * Math.tan(tilt)) / Math.tan((cur.fov / 360) * Math.PI), 0.05, 0.85);
     // Captions are painted on the road during the walk, so reflections stay close to the kerb there.
     road.near.value = damp(road.near.value, view.mode === 'walk' ? 3.7 : 60, dt < 0 ? 1e9 : 5, Math.abs(dt)); road.far.value = 0.1;
   }
-  let indoors = 0;
   function light(t: number) {
     const i = Math.max(0, DAY.findIndex((d) => d.t >= t) - 1), A = DAY[i], B = DAY[Math.min(i + 1, DAY.length - 1)], f = clamp((t - A.t) / (B.t - A.t || 1), 0, 1), m = (k: 'si' | 'hi' | 'n' | 'el' | 'az') => lerp(A[k], B[k], f);
     skyU.zen.value.lerpColors(A.zen, B.zen, f); skyU.hor.value.lerpColors(A.hor, B.hor, f); fog.color.copy(skyU.hor.value); hillMat.color.lerpColors(A.hill, B.hill, f);
     sun.color.lerpColors(A.sun, B.sun, f); sun.intensity = m('si'); hemi.color.lerpColors(A.sky, B.sky, f); hemi.groundColor.lerpColors(A.gnd, B.gnd, f); hemi.intensity = m('hi'); night.value = m('n');
     const el = (m('el') * Math.PI) / 180, az = (m('az') * Math.PI) / 180, c = clamp(cur.x + (view.mode === 'hero' ? 14 : view.mode === 'ride' ? Math.cos(ride.p.cam) * 12 : 0), 0, END);
     // Rain clouds take the colour out of the sky and make the shops switch their lights on early.
-    const g = gloom * (1 - 0.45 * night.value), gz = GREY.clone().multiplyScalar(1 - night.value * 0.82), gh = PALE.clone().multiplyScalar(1 - night.value * 0.72); skyU.zen.value.lerp(gz, g * 0.82); skyU.hor.value.lerp(gh, g * 0.6); fog.color.copy(skyU.hor.value); hillMat.color.lerp(gh, g * 0.45); sun.intensity *= 1 - 0.78 * g; hemi.intensity *= 1 - 0.1 * g; hemi.color.lerp(PALE, g * 0.4); night.value = Math.max(night.value, gloom * 0.6); hemi.intensity *= 1 + indoors * 0.75;
+    const g = gloom * (1 - 0.45 * night.value), gz = GREY.clone().multiplyScalar(1 - night.value * 0.82), gh = PALE.clone().multiplyScalar(1 - night.value * 0.72); skyU.zen.value.lerp(gz, g * 0.82); skyU.hor.value.lerp(gh, g * 0.6); fog.color.copy(skyU.hor.value); hillMat.color.lerp(gh, g * 0.45); sun.intensity *= 1 - 0.78 * g; hemi.intensity *= 1 - 0.1 * g; hemi.color.lerp(PALE, g * 0.4); night.value = Math.max(night.value, gloom * 0.6);
     sun.target.position.set(c, 2, 0); sun.position.set(c + Math.sin(az) * Math.cos(el) * 55, 2 + Math.sin(el) * 55, Math.cos(az) * Math.cos(el) * 55);
     (pools.mesh.material as THREE.MeshBasicMaterial).opacity = night.value * 0.85; clouds?.tint(skyU.hor.value, sun.color, Math.max(night.value, gloom)); renderer.shadowMap.needsUpdate = true; opts.onNight?.(night.value);
     sunU.dir.value.copy(sun.position).sub(sun.target.position).normalize(); sunU.dark.value = 0.34 * (1 - night.value * 0.6) * (1 - gloom * 0.8);
@@ -158,18 +205,20 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
     people.step(dt, s, wx.rain.value); pops.step(dt);
     if (ride.on) ride.step(dt, s, car, (e, at) => { if (e === 'pick' || e === 'drop') pops.pop(e === 'pick' ? 'box' : 'tick', at === 8 ? 0.6 : PLACES[at].x + 0.6, 2.3, 2.4); if (e === 'done') people.open(true); opts.onRide?.(e, at); });
     // Traffic keeps left, like the rest of the country.
-    const L = END + 70; car.position.set(END + 35 - ((s * 5.2) % L), -0.14, 11.6); bike.position.set(((s * 7 + 34) % L) - 30, -0.14, 6.6);
+    const L = END + 70; car.position.set(END + 35 - ((s * 5.2) % L), -0.14, 11.6); if (!courier.step(dt, s)) bike.position.set(((s * 7 + 34) % L) - 30, -0.14, 6.6);
   }
   function tick(dt: number, s: number) {
     flock.mesh.visible = !opts.still && gloom < 0.4 && time < 0.9;
     if (dt > 0) world(dt, s); if (view.mode === 'ride') { timeTo = ride.day; aim(); }
-    const was = indoors; indoors = damp(indoors, view.mode === 'inside' ? 1 : 0, 3, Math.max(dt, 0)); if (Math.abs(was - indoors) > 0.002) shadowX = 1e9;
+    if (view.mode === 'courier') { timeTo = courier.day; aim(); }
     place(dt); rain.uAt.value.set(cam.position.x + (view.mode === 'hero' ? 9 : view.mode === 'ride' ? Math.cos(ride.p.cam) * 10 : 0), 0, view.mode === 'ride' ? cam.position.z : Math.max(8, cam.position.z - 13)); rain.g.visible = wx.rain.value > 0.01;
     const t = time < 0 ? timeTo : damp(time, timeTo, view.mode === 'ride' ? 0.5 : 5, dt); if (Math.abs(t - time) > 0.0004 || Math.abs(cur.x - shadowX) > 1.5 || Math.abs(gloom - gloomed) > 0.004) { time = t; shadowX = cur.x; gloomed = gloom; light(t); }
-    shops.forEach((o, i) => { const to = i === hover ? 1 : 0; if (Math.abs(o.up - to) > 0.002) { o.up = damp(o.up, to, 10, dt); o.g.position.y = o.up * 0.22; renderer.shadowMap.needsUpdate = true; } });
+    shops.forEach((o, i) => { const to = i === hover || i === courier.near ? 1 : 0; if (Math.abs(o.up - to) > 0.002) { o.up = damp(o.up, to, 10, dt); o.g.position.y = o.up * 0.22; renderer.shadowMap.needsUpdate = true; } });
     lotSign.tick(dt);
     if (Math.abs(shutter.scale.y - shutterTo) > 0.004) { shutter.scale.y = damp(shutter.scale.y, shutterTo, 4.5, dt); renderer.shadowMap.needsUpdate = true; }
-    if (pop < 1 && lotMesh) { pop = Math.min(1, pop + dt * 1.7); const e = 1 + Math.sin(pop * Math.PI * 2.5) * 0.045 * (1 - pop); lotMesh.scale.set(1 / Math.sqrt(e), e, 1 / Math.sqrt(e)); renderer.shadowMap.needsUpdate = true; }
+    build(dt);
+    if (pop < 1) { pop = Math.min(1, pop + dt * 1.7); const e = 1 + Math.sin(pop * Math.PI * 2.5) * 0.045 * (1 - pop); tower.scale.set(1 / Math.sqrt(e), e, 1 / Math.sqrt(e)); renderer.shadowMap.needsUpdate = true; }
+    parked.visible = !opts.still && view.mode !== 'quote' && view.mode !== 'ride' && !courier.on;
     car.visible = !opts.still && view.mode !== 'walk'; // captions are on its side of the road
     if (clouds) clouds.g.position.x = ((s * 0.25) % 40) - 10; flock.move(s, cur.x, view.mode);
     if (tier < 2 || (skip = !skip)) road.mirror(renderer, scene, cam, unseen); renderer.render(scene, cam);
@@ -185,11 +234,14 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
     [...PLACES, { x: 0, w: LOT_W }].forEach((o, i) => { const b = new THREE.Box3(new THREE.Vector3(o.x - o.w / 2, 0, -6), new THREE.Vector3(o.x + o.w / 2, 9, 0.4)); if (ray.ray.intersectBox(b, hit)) { const q = hit.distanceTo(ray.ray.origin); if (q < d) { d = q; best = i; } } }); return best;
   };
   resize();
-  return {
+  return { height,
     /** How the page's text divides the screen, as fractions of its height (road is measured from the bottom). */
     setFrame(f: typeof room) { room = f; aim(); },
-    setView(v: View, t: number) { if (view.mode === 'ride' && v.mode !== 'ride') { ride.on = false; bike.visible = parked.visible = true; } view = v; timeTo = t; soaked &&= v.mode === 'lot'; aim(); },
+    setView(v: View, t: number) { if (view.mode === 'ride' && v.mode !== 'ride') { ride.on = false; bike.visible = parked.visible = true; } if (v.mode !== 'courier' && courier.on) courier.end(); view = v; timeTo = t; soaked &&= v.mode === 'lot'; aim(); },
     setLot(name: string, kind: Kind) { setLot(name, kind); people.open(!!name.trim()); people.dress(LOOK[kind].accent); }, greet: people.greet,
+    /** Put what has been ordered on the visitor's shop. `onLand` hears each thing arrive. */
+    setOrder, onLand(fn: (id: string) => void) { landed = (id) => { fn(id); const P = PARTS[id]; if (P && showing()) pops.pop('tick', P.x + 0.5, P.y + (P.roof ? LOT_TOP + want * FLOOR + 3 : 2.2), P.z + 1); }; },
+    courier, /** Where something is on screen: the courier's box or the letterbox. */ spot(what: 'box' | 'letter') { const v = what === 'box' ? new THREE.Vector3(bike.position.x - 0.8, 1.1, bike.position.z) : new THREE.Vector3(HOME() - 4.3, 1.3, 1.9); v.project(cam); return { x: (v.x * 0.5 + 0.5) * W, y: (0.5 - v.y * 0.5) * H }; },
     /** 0 dry, 1 pouring. */
     setRain(v: number) { rainTo = v; }, get raining() { return rainTo > 0; }, get falling() { return wx.rain.value; }, /** The road is already wet when evening comes. */ soak() { wx.wet.value = Math.max(wx.wet.value, 0.9); soaked = true; },
     /** Get on the kapcai. Read `ride` for where it is and what it carries. */
@@ -198,7 +250,7 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
     start() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }, stop() { cancelAnimationFrame(raf); raf = 0; },
     /** For stills and tests: jump straight to the end state and draw once. */
     run(seconds: number, from = 0) { for (let t = 0; t < seconds; t += 1 / 30) world(1 / 30, from + t); },
-    snap(s = 6.4) { indoors = view.mode === 'inside' ? 1 : 0; if (view.mode === 'ride') { timeTo = ride.day; aim(); } place(-1); time = -1; shutter.scale.y = shutterTo; pop = 1; lotSign.finish(); tick(0, s); if (view.mode === 'still') shops.forEach((o, i) => (o.g.visible = i === Math.round((view as any).at))); tick(0, s); return renderer.info.render; },
+    snap(s = 6.4) { if (view.mode === 'courier') { timeTo = courier.day; aim(); } settle(); if (view.mode === 'ride') { timeTo = ride.day; aim(); } place(-1); time = -1; shutter.scale.y = shutterTo; pop = 1; lotSign.finish(); tick(0, s); if (view.mode === 'still') shops.forEach((o, i) => (o.g.visible = i === Math.round((view as any).at))); tick(0, s); return renderer.info.render; },
     /** Where the pavement edge lands on screen, in pixels from the top (used by the layout test). */
     screenY(z: number) { return (1 - new THREE.Vector3(cam.position.x, 0, z).project(cam).y) * 0.5 * H; },
     dispose() { cancelAnimationFrame(raf); road.dispose(); renderer.dispose(); },

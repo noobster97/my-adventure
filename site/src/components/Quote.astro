@@ -1,0 +1,76 @@
+---
+// Build your shop, see the price, send it. One question at a time; each answer goes up on the visitor's shop in the
+// street behind. The quote then leaves by kapcai. The logic is in src/scripts/quote.ts, prices in data/rate-card.json.
+import { rateCard as card } from '../data/rates';
+import { KINDS } from '../data/trades';
+import { rm, sentence } from '../lib';
+import '../styles/quote.css';
+const ASK: Record<string, [string, string]> = {
+  websites: ['Do people need to find you online?', 'A website goes up on your roof.'],
+  systems: ['Is paperwork slowing you down?', 'A system adds floors to your shop.'],
+  mobile: ['Should it be an app too?', 'Your app stands out front.'],
+  care: ['Who looks after it once it’s live?', 'Care gives you a guard at the gate.'],
+};
+const time = (t: string) => (/^\d/.test(t) ? `${t.replace(' - ', ' to ')}` : '');
+const until = new Date(card.meta.validUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const groups = card.categories.filter((c) => ASK[c.id]), order = [...groups.filter((c) => c.id !== 'care'), null, ...groups.filter((c) => c.id === 'care')];
+---
+<dialog class="quote" id="quote" aria-labelledby="q-shop">
+  <button type="button" class="btn white" id="q-close">Close</button>
+  <form class="desk" id="q-form" novalidate>
+    <div class="way-there" aria-hidden="true"><i></i><svg viewBox="0 0 44 30"><g fill="none" stroke="#fff" stroke-width="3"><circle cx="9" cy="23" r="5.5" /><circle cx="35" cy="23" r="5.5" /></g><path d="M9 23 13 15h11l5 5 3-11h-4" fill="none" stroke="#e3262e" stroke-width="4.4" stroke-linejoin="round" /><path d="M2 5h12v9H2z" fill="#17a35a" /><path d="M15 13h10" stroke="#111" stroke-width="4" /><circle cx="22" cy="4" r="3.8" fill="#ffd21f" /><path d="M21 8v6" stroke="#17a35a" stroke-width="6" /></svg></div>
+    <p class="sr" id="q-say" role="status"></p>
+    <div class="ask">
+      <section data-step="shop">
+        <h2 id="q-shop" tabindex="-1">What’s your business called?</h2>
+        <input id="q-name" maxlength="26" autocomplete="organization" placeholder="Kopi Pak Man" aria-labelledby="q-shop" />
+        <fieldset class="kinds"><legend>What kind is it?</legend>{Object.keys(KINDS).map((k) => <label><input type="radio" name="q-kind" value={k} /><span>{k === 'cafe' ? 'Café' : k[0].toUpperCase() + k.slice(1)}</span></label>)}</fieldset>
+      </section>
+      {order.map((c) => c ? (
+        <section data-step={c.id} hidden>
+          <h2 tabindex="-1">{ASK[c.id][0]}</h2><p class="up">{ASK[c.id][1]}</p>
+          <div class="opts" role="group" aria-label={c.name}>{c.packages.map((p) => (
+            <label class="opt"><input type="checkbox" data-pick={p.id} /><span class="n"><b>{p.name}</b><small>{sentence(p.features)}</small></span><span class="p"><b>{p.prefix && <small>from </small>}{rm(p.price)}{p.suffix && <small>{p.suffix}</small>}</b><small>{time(p.timeline)}</small></span></label>))}</div>
+        </section>
+      ) : (
+        <section data-step="add" hidden>
+          <h2 tabindex="-1">Any extras?</h2><p>Take as many as you like, or none.</p>
+          <div class="opts" role="group" aria-label="Extras">{card.addons.map((a) => (
+            <label class="opt"><input type="checkbox" data-pick={a.id} /><span class="n"><b>{a.name}</b></span><span class="p"><b>{rm(a.price)}{a.unit && <small>{a.unit}</small>}</b></span></label>))}</div>
+        </section>
+      ))}
+      <section data-step="paper" hidden>
+        <div class="sheet-q">
+          <h2 tabindex="-1">Your quote</h2>
+          <p class="for"><span id="q-for"></span><span id="q-date"></span></p>
+          <ul id="q-lines"></ul>
+          <dl><div class="tot"><dt>Total</dt><dd id="q-total"></dd></div><div><dt>Half to start</dt><dd id="q-half"></dd></div><div id="q-mon-row" hidden><dt>Then monthly</dt><dd id="q-mon"></dd></div></dl>
+          <p class="fine">This is an estimate. You get a fixed price after a free chat. {card.meta.notes[0].replace(/^Prices are starting points\.\s*/, '')} Valid until {until}.</p>
+        </div>
+      </section>
+      <section data-step="reply" hidden>
+        <h2 tabindex="-1">Where should I reply?</h2><p>The courier is ready. This goes straight to my inbox.</p>
+        <div class="reply">
+          <label>Your name<input id="q-who" autocomplete="name" required /></label>
+          <label>WhatsApp number or email<input id="q-reach" required /></label>
+          <label>Anything I should know? (optional)<textarea id="q-note" rows="2"></textarea></label>
+          <input class="hp" id="q-trap" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <p class="oops" id="q-oops" role="alert"></p>
+          <p>Or <a href="#contact" id="q-wa" data-wa="">send it on WhatsApp yourself</a>.</p>
+        </div>
+      </section>
+    </div>
+    <div class="till"><p><small id="q-sum-label">Your total</small><b id="q-sum" aria-live="polite">RM 0</b></p><button type="button" class="btn ghost" id="q-back">Back</button><button type="submit" class="btn sun" id="q-next">Next</button></div>
+  </form>
+
+  <div class="trip" id="q-trip" hidden>
+    <p class="sign" id="q-way" role="status"></p>
+    <button type="button" class="btn white" id="q-skip">Skip the ride</button>
+    <div class="env" aria-hidden="true" hidden><div class="turn"><i class="back"></i><i class="flap"></i><div class="letter"><b>Quote</b><span></span><i></i><i></i></div><i class="pocket"></i><div class="front"><p class="by">From<b></b></p><p>To<b>Syafiq</b>Sungai Petani, Kedah</p><svg class="stamp" viewBox="0 0 60 70"><path d="M0 0h60v70H0z" fill="#fff" /><path d="M5 5h50v60H5z" fill="#0b7a4b" /><path d="M5 50q14-18 26-8t24-6v29H5z" fill="#ffd21f" /><circle cx="40" cy="20" r="8" fill="#ff7a59" /></svg></div></div></div>
+    <article class="card end" id="q-done" hidden>
+      <h2 tabindex="-1"></h2><p></p>
+      <ol>{card.meta.process.map((s) => <li><b>{s.title}.</b> {s.text}</li>)}</ol>
+      <div class="row"></div>
+    </article>
+  </div>
+</dialog>
