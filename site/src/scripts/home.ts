@@ -3,9 +3,10 @@
 // list of shops with pictures.
 import { $, $$ } from './env';
 import type { Street } from '../scene/street';
-import type { Kind } from '../scene/shops';
+import type { Kind } from '../data/trades';
 import * as sound from './sound';
 import { startRide, stopRide, onRide, riding } from './rider';
+import { enterShop, inside, gap } from './counter';
 
 const root = document.documentElement, params = new URLSearchParams(location.search);
 const canvas = $<HTMLCanvasElement>('#street'), walk = $('#work'), contact = $('#contact'), stops = $$('.stop'), tabs = $$('.dir a');
@@ -19,13 +20,18 @@ if (![...kindBox.options].some((o) => o.value === lot.kind)) lot.kind = 'shop';
 function openLot() {
   street?.setLot(lot.name, lot.kind); nameBox.value = lot.name; kindBox.value = lot.kind;
   const open = !!lot.name; root.classList.toggle('has-shop', open);
-  said.textContent = open ? `${lot.name} is on the street.` : ''; share.hidden = !open;
+  said.textContent = open ? `${lot.name} is on the street.` : ''; share.hidden = !open; $$('[data-inside]').forEach((b) => (b.hidden = !open)); $('.lot .row .btn').textContent = open ? 'Change' : 'Open shop'; measure();
   $('label[for=lot-name]').textContent = open ? 'Open for business. Change the sign any time.' : 'The first lot is empty. What’s your business called?';
   $('#contact-h').textContent = open ? `${lot.name} has the sign. Let’s build the rest.` : 'The first lot is still empty.';
   $<HTMLInputElement>('#cf-shop').value = open ? `${lot.name} (${kindBox.selectedOptions[0].text})` : '';
   const url = new URL(location.href); url.searchParams.delete('shop'); url.searchParams.delete('type'); if (open) { url.searchParams.set('shop', lot.name); url.searchParams.set('type', lot.kind); }
   history.replaceState(history.state, '', url);
 }
+function goInside() {
+  const look = () => street?.setView({ mode: 'inside', ...gap() }, 0.2);
+  enterShop(lot.name, lot.kind, { opened() { look(); if (street) { street.start(); setTimeout(() => street?.greet(), 900); } }, greet: (glad) => street?.greet(glad), closed() { onScroll(); measure(); } });
+}
+$$('[data-inside]').forEach((b) => b.addEventListener('click', goInside)); addEventListener('resize', () => inside() && street?.setView({ mode: 'inside', ...gap() }, 0.2));
 form.addEventListener('submit', (e) => { e.preventDefault(); lot.name = nameBox.value.trim(); lot.kind = kindBox.value as Kind; openLot(); if (!lot.name) nameBox.focus(); });
 kindBox.addEventListener('change', () => { if (lot.name) form.requestSubmit(); });
 share.addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href.split('#')[0]); share.textContent = 'Link copied'; } catch { share.textContent = 'Copy it from the address bar'; } setTimeout(() => (share.textContent = 'Copy a link to it'), 2400); });
@@ -40,7 +46,7 @@ function onScroll() {
     stops.forEach((s, n) => { s.classList.toggle('on', n === i); s.inert = n !== i; }); $('.hero').inert = i >= 0;
     tabs.forEach((t, n) => (n === i ? t.setAttribute('aria-current', 'true') : t.removeAttribute('aria-current')));
   }
-  if (!street || riding()) return; weather(p, false);
+  if (!street || riding() || inside()) return; weather(p, false);
   // The canvas sits still behind the page. It stops drawing while the middle sections cover it.
   const endOfWalk = walk.getBoundingClientRect().bottom, contactTop = contact.getBoundingClientRect().top, hidden = endOfWalk <= 0 && contactTop >= innerHeight;
   if (hidden !== covered) { covered = hidden; hidden ? street.stop() : document.hidden || street.start(); }
@@ -59,7 +65,7 @@ rainBtn.addEventListener('click', () => { asked = !(asked ?? forecast); weather(
 $$('[data-sound]').forEach((b) => b.addEventListener('click', () => { const on = sound.toggle(); $$('[data-sound]').forEach((x) => { x.setAttribute('aria-pressed', String(on)); x.textContent = on ? 'Sound on' : 'Sound'; }); }));
 // Tell the camera which part of the screen the words leave free, so the street is framed around them at any size.
 function measure() {
-  if (!street) return; const h = innerHeight;
+  if (!street || inside()) return; const h = innerHeight;
   const stacked = getComputedStyle($('.hero')).gridTemplateColumns.split(' ').length === 1, dir = $('.dir').offsetHeight;
   // On wide screens the play buttons sit under the introduction; on phones they wait until the walk starts.
   const lead = $('.hero .lead'), cta = $('.hero .cta');
@@ -75,7 +81,7 @@ const goTo = (i: number) => { const r = walk.getBoundingClientRect(), room = r.h
 tabs.forEach((t, i) => t.addEventListener('click', (e) => { if (root.classList.contains('live')) { e.preventDefault(); goTo(i); } }));
 $$('[data-walk]').forEach((a) => a.addEventListener('click', (e) => { if (root.classList.contains('live')) { e.preventDefault(); goTo(Number(a.dataset.walk)); } }));
 addEventListener('keydown', (e) => {
-  if (riding() || !root.classList.contains('live') || (e.target as Element).closest('input, select, textarea') || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+  if (riding() || inside() || !root.classList.contains('live') || (e.target as Element).closest('input, select, textarea') || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
   if (walk.getBoundingClientRect().bottom < innerHeight * 0.6) return;
   goTo(Math.max(-1, Math.min(stops.length - 1, now + (e.key === 'ArrowRight' ? 1 : -1))));
 });
@@ -90,21 +96,21 @@ async function boot() {
   new ResizeObserver(() => { street?.resize(); measure(); onScroll(); }).observe(canvas);
   document.addEventListener('visibilitychange', () => (document.hidden || covered ? street?.stop() : street?.start()));
   setInterval(() => { if (street && !covered && !document.hidden) sound.mix(street.falling, riding() ? street.ride.st.speed : null); }, 120); document.addEventListener('visibilitychange', () => (document.hidden ? sound.hush() : sound.unhush()));
-  const go = () => startRide(street!, { named: () => lot.name, name(n) { lot.name = n; openLot(); }, left() { onScroll(); measure(); $('#ride-on').focus({ preventScroll: true }); } });
+  const go = () => startRide(street!, { named: () => lot.name, name(n) { lot.name = n; openLot(); }, left() { onScroll(); measure(); $('#ride-on').focus({ preventScroll: true }); }, inside: goInside });
   $('#ride-on').addEventListener('click', go);
   // Pointing at a shop lifts it; tapping it walks in.
   const stage = $('.stage'), hint = $('.point'); let over = -1, down = { x: 0, y: 0 };
   const under = (e: PointerEvent) => ((e.target as Element).closest('a, button, input, select, label, .paper, .fun') ? -1 : street!.pick(e.clientX, e.clientY));
   stage.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return; street!.look((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
-    const i = under(e); if (i !== over) { over = i; street!.hover(i === 9 ? -1 : i); stage.style.cursor = i >= 0 ? 'pointer' : ''; hint.hidden = i < 0; hint.textContent = i === 9 ? 'Get on and ride' : i === stops.length ? 'This one could be yours' : i >= 0 ? `See ${$('h2', stops[i]).textContent}` : ''; }
+    const i = under(e); if (i !== over) { over = i; street!.hover(i === 9 ? -1 : i); stage.style.cursor = i >= 0 ? 'pointer' : ''; hint.hidden = i < 0; hint.textContent = i === 9 ? 'Get on and ride' : i === stops.length ? (lot.name ? `Go inside ${lot.name}` : 'This one could be yours') : i >= 0 ? `See ${$('h2', stops[i]).textContent}` : ''; }
     hint.style.translate = `${Math.min(e.clientX + 16, innerWidth - 240)}px ${e.clientY + 18}px`;
   });
   stage.addEventListener('pointerleave', () => { over = -1; street?.hover(-1); hint.hidden = true; });
   stage.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY }));
   stage.addEventListener('click', (e) => {
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return; const i = under(e as PointerEvent); if (i < 0) return;
-    if (i === 9) return go(); if (i === stops.length) return nameBox.focus(); if (i === now) enter($<HTMLAnchorElement>('.in', stops[i]).href); else goTo(i);
+    if (i === 9) return go(); if (i === stops.length) return lot.name ? goInside() : nameBox.focus(); if (i === now) enter($<HTMLAnchorElement>('.in', stops[i]).href); else goTo(i);
   });
   $$<HTMLAnchorElement>('.stop .in').forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); enter(a.href); }));
 }

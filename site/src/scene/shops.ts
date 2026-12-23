@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Kit, shape } from './kit';
 import type { SignSpec } from './signs';
+import { LOOK, type Kind } from '../data/trades';
 
 const WARM = '#ffb866', GROUND = 3.5;
 type Gable = 'step' | 'curve' | 'tri' | 'flat' | 'dutch';
@@ -228,13 +229,6 @@ export const SHOPS: ShopDef[] = [
 ];
 
 /** The empty lot. It is freshly painted and waiting; `kind` decides what gets moved in. */
-export const KINDS = { shop: 'KEDAI', cafe: 'KEDAI KOPI', clinic: 'KLINIK', salon: 'SALON', workshop: 'BENGKEL', office: 'PEJABAT' } as const;
-export type Kind = keyof typeof KINDS;
-export const LOOK: Record<Kind, { wall: string; trim: string; accent: string; ink: string }> = {
-  shop: { wall: '#ffd166', trim: '#fffaf0', accent: '#1668c7', ink: '#fff' }, cafe: { wall: '#e9b384', trim: '#fff6e6', accent: '#4a2c1a', ink: '#ffe9c9' },
-  clinic: { wall: '#d6f0ea', trim: '#ffffff', accent: '#0e9f6e', ink: '#fff' }, salon: { wall: '#f7b6d2', trim: '#fff5fa', accent: '#3d1b4d', ink: '#ffd7ec' },
-  workshop: { wall: '#9fb6c4', trim: '#f5f7f8', accent: '#e5480d', ink: '#fff' }, office: { wall: '#c9c5f1', trim: '#ffffff', accent: '#2b2a63', ink: '#fff' },
-};
 export function buildLot(k: Kit, kind: Kind | null) {
   const L = kind ? LOOK[kind] : { wall: '#f1ece1', trim: '#ffffff', accent: '#c9c2b4', ink: '#8b8474' };
   house(k, { w: W, wall: L.wall, trim: L.trim, shutter: L.accent, tile: ['#ffffff', L.accent], inside: '#fff0d2', gable: 'curve', win: 'arch', bays: 3, ...(kind ? { awning: [L.accent, L.trim] as [string, string] } : {}) });
@@ -243,12 +237,14 @@ export function buildLot(k: Kit, kind: Kind | null) {
     return;
   }
   counter(k, 2.6, L.accent, L.trim);
+  // Shelves behind the counter, stocked in the shop's own colours.
+  for (const y of [1.55, 2.15]) for (const d of [-1, 1]) { k.box(1.5, 0.06, 0.34, d * 1.5, y, -5.36, L.trim, { glow: L.trim, gi: 0.5 }); for (let i = 0; i < 6; i++) { const c = [L.accent, L.wall, '#ffffff', '#ffd23f'][(i * 3 + (d > 0 ? 1 : 0) + (y > 2 ? 2 : 0)) % 4], x = d * 1.5 - 0.6 + i * 0.24, h = 0.2 + ((i * 7 + (y > 2 ? 3 : 0)) % 4) * 0.045; i % 3 ? k.box(0.17, h, 0.17, x, y + 0.06, -5.34, c, { glow: c, gi: 0.55 }) : k.cyl(0.08, 0.08, h, x, y + 0.06, -5.34, c, { glow: c, gi: 0.55 }); } }
   if (kind === 'cafe') { table(k, -1.3, -1.1); k.at(1.5, 0, 0.9, () => table(k, 0, 0), 0.4); }
   if (kind === 'clinic') { k.box(1.5, 0.46, 0.4, 0, 8.5, -0.2, '#0e9f6e', { glow: '#19d694', gi: 1 }); k.box(0.46, 1.5, 0.4, 0, 7.98, -0.2, '#0e9f6e', { glow: '#19d694', gi: 1 }); for (let i = 0; i < 4; i++) chair(k, -1.7 + i * 0.55, -1.7, 0, '#0e9f6e'); }
   if (kind === 'salon') for (const x of [-1.9, 1.9]) k.at(x, 1.1, 0.2, () => { for (let i = 0; i < 10; i++) k.cyl(0.13, 0.13, 0.12, 0, i * 0.12, 0, ['#e5386d', '#ffffff', '#3aa0ff'][i % 3], { glow: ['#e5386d', '#ffffff', '#3aa0ff'][i % 3], gi: 0.8 }); k.ball(0.17, 0, 1.3, 0, '#e9edf0'); });
   if (kind === 'workshop') { for (let i = 0; i < 4; i++) k.torus(0.32, 0.13, -1.7, 0.15 + i * 0.25, 0.9, '#23272b', { rx: Math.PI / 2 }); k.torus(0.32, 0.13, -0.95, 0.44, 0.75, '#23272b', { rx: -0.2 }); k.box(1, 0.9, 0.5, 1.7, 0.02, 0.7, '#e3262e'); for (let i = 0; i < 4; i++) k.box(0.86, 0.03, 0.02, 1.7, 0.2 + i * 0.2, 0.96, '#f5f7f8'); }
   if (kind === 'shop') for (let i = 0; i < 4; i++) { const c = ['#f48c06', '#e5383b', '#7bb12d', '#ffd23f'][i], x = -1.9 + i * 0.8 + (i > 1 ? 0.7 : 0); k.box(0.7, 0.4, 0.5, x, 0.03, 0.85, '#b88a52'); for (let j = 0; j < 8; j++) k.ball(0.11, x - 0.22 + (j % 4) * 0.15, 0.47 + (j % 3) * 0.03, 0.74 + Math.floor(j / 4) * 0.2, c, { d: 1 }); }
-  if (kind === 'office') { plant(k, -1.9, 0.7, 1.35, '#2b2a63'); plant(k, 1.9, 0.7, 1.35, '#2b2a63'); for (let i = 0; i < 3; i++) k.box(0.6, 0.4, 0.05, -1 + i, 1.28, -3.4, '#16324a', { glow: '#7fe0ff', gi: 1 }); }
+  if (kind === 'office') { plant(k, -1.9, 0.7, 1.35, '#2b2a63'); plant(k, 1.9, 0.7, 1.35, '#2b2a63'); for (const x of [-0.95, 0.95]) k.box(0.6, 0.4, 0.05, x, 1.28, -3.4, '#16324a', { glow: '#7fe0ff', gi: 1 }); }
   // Opening day: two flower stands, the kind friends send with "Tahniah".
   for (const d of [-1, 1]) k.at(d * 2.45, 0, 1.75, () => {
     for (const x of [-0.25, 0.25]) k.cyl(0.03, 0.03, 1.5, x, 0, 0, '#c98d4b', { rz: -x * 0.2, seg: 6 }); k.cyl(0.56, 0.56, 0.08, 0, 1.75, 0, '#fff', { rx: Math.PI / 2, seg: 24, glow: '#fff', gi: 0.3 });

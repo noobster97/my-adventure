@@ -1,6 +1,6 @@
 // Shop signs, painted on canvases with lettering picked for each trade. The fonts load only with the 3D street.
 import * as THREE from 'three';
-import { night } from './kit';
+import { Kit, night, paint } from './kit';
 import shrikhand from '@fontsource/shrikhand/files/shrikhand-latin-400-normal.woff2?url';
 import bungee from '@fontsource/bungee/files/bungee-latin-400-normal.woff2?url';
 import berkshire from '@fontsource/berkshire-swash/files/berkshire-swash-latin-400-normal.woff2?url';
@@ -40,13 +40,26 @@ function signMaterial(cv: HTMLCanvasElement) {
   mat.onBeforeCompile = (s) => { s.uniforms.uNight = night; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = texture2D(emissiveMap, vEmissiveMapUv).rgb * (0.12 + 0.8 * uNight);'); };
   return mat;
 }
-export interface Sign { mesh: THREE.Mesh; set(s: SignSpec): void }
+export interface Sign { mesh: THREE.Mesh; /** Repaint it: at once, or by hand from left to right while tick() runs. */ set(s: SignSpec, byHand?: boolean): void; tick(dt: number): boolean; finish(): void }
 export function makeSign(w: number, h: number, spec: SignSpec, d = 0.16): Sign {
   const cv = document.createElement('canvas'); drawSign(cv, w, h, spec);
   const face = signMaterial(cv), side = new THREE.MeshLambertMaterial({ color: spec.edge ?? spec.bg });
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, side, side, face, face]);
   mesh.castShadow = true;
-  return { mesh, set(s) { drawSign(cv, w, h, s); face.map!.dispose(); face.map!.needsUpdate = true; side.color.set(s.edge ?? s.bg); } };
+  // The sign painter: a brush on the board, uncovering the new lettering behind it.
+  const kit = new Kit(); kit.cyl(0.035, 0.05, 0.85, 0, 0.2, 0, '#c98d4b', { seg: 8 }); kit.cyl(0.062, 0.062, 0.1, 0, 0.12, 0, '#c9d2d6', { seg: 10 }); kit.cone(0.075, 0.2, 0, -0.06, 0, '#ffffff', { rx: Math.PI, seg: 10 });
+  const brush = kit.mesh(paint()); brush.visible = false; brush.rotation.set(0.5, 0, -0.5); mesh.add(brush);
+  const was = document.createElement('canvas'), to = document.createElement('canvas'); let p = 1, next = spec;
+  const show = () => { face.map!.needsUpdate = true; };
+  const finish = () => { if (p >= 1) return; p = 1; brush.visible = false; drawSign(cv, w, h, next); show(); };
+  return { mesh, finish,
+    set(s, byHand) { side.color.set(s.edge ?? s.bg); next = s; if (!byHand) { p = 1; brush.visible = false; drawSign(cv, w, h, s); return show(); } was.width = cv.width; was.height = cv.height; was.getContext('2d')!.drawImage(cv, 0, 0); drawSign(to, w, h, s); p = 0; },
+    tick(dt) {
+      if (p >= 1) return false; p += dt / 1.5; if (p >= 1) { p = 0.999; finish(); return false; }
+      const c = cv.getContext('2d')!, W = cv.width, H = cv.height, x = p * 1.12 * W, sweep = Math.sin(p * 46); c.drawImage(was, 0, 0); c.save(); c.beginPath(); c.moveTo(0, 0);
+      for (let i = 0; i <= 12; i++) { const y = (i / 12) * H; c.lineTo(x - H * 0.3 * (i / 12) - (i % 2) * H * 0.05 + sweep * H * 0.05, y); } c.lineTo(0, H); c.closePath(); c.clip(); c.drawImage(to, 0, 0); c.restore(); show();
+      brush.visible = true; brush.position.set(-w / 2 + p * 1.12 * w - h * 0.12, sweep * h * 0.36, d / 2 + 0.12); return true;
+    } };
 }
 /** A tall sign that sticks out from the wall, letters stacked, readable from both ends of the street. */
 export function makeBlade(text: string, bg: string, fg: string, font = 'Overpass Variable', weight = 900) {

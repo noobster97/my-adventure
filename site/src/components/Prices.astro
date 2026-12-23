@@ -37,19 +37,22 @@ const until = new Date(card.meta.validUntil).toLocaleDateString('en-GB', { day: 
 <script>
   import { waLink } from '../scripts/contact';
   import { $, $$, RM } from '../scripts/env';
+  import { roll, play } from '../scripts/motion';
   const form = $<HTMLFormElement>('#order'), send = $<HTMLAnchorElement>('#send'), qty: Record<string, number> = {};
   const boxes = $$<HTMLInputElement>('input', form);
+  let printed = new Set<string>();
   function bill() {
+    const now = new Set<string>();
     const ul = $('#lines'), said: string[] = []; ul.textContent = ''; let once = 0, month = 0, from = false;
     for (const b of boxes.filter((x) => x.checked)) {
       const suf = b.dataset.suffix || '', monthly = /month/.test(suf), many = /page|hour/.test(suf), min = /hour/.test(suf) ? 2 : 1, n = many ? (qty[b.value] ??= min) : 1, sum = Number(b.dataset.price) * n;
       monthly ? (month += sum) : (once += sum); from ||= !!b.dataset.from;
       const li = document.createElement('li'), name = document.createElement('span'), price = document.createElement('span'); name.textContent = b.dataset.name!; price.textContent = RM(sum) + (monthly ? '/mo' : '');
       if (many) { const s = document.createElement('span'); s.className = 'qty'; for (const d of [-1, 1]) { const k = document.createElement('button'); k.type = 'button'; k.textContent = d < 0 ? '−' : '+'; k.ariaLabel = `${d < 0 ? 'Fewer' : 'More'}: ${b.dataset.name}`; k.disabled = d < 0 && n <= min; k.onclick = () => { qty[b.value] = Math.max(min, n + d); bill(); }; s.append(k); if (d < 0) s.append(String(n)); } name.append(' ', s); }
-      li.append(name, price); ul.append(li); said.push(`• ${b.dataset.name}${n > 1 ? ` x ${n}` : ''}: ${b.dataset.from ? 'from ' : ''}${RM(sum)}${monthly ? '/month' : ''}`);
+      li.append(name, price); ul.append(li); now.add(b.value); if (printed.size && !printed.has(b.value)) { const h = li.offsetHeight; play(li, [{ height: '0px', opacity: 0, transform: 'translateY(-8px)' }, { height: `${h}px`, opacity: 1, transform: 'none' }], { duration: 360, easing: 'steps(7)' }); } said.push(`• ${b.dataset.name}${n > 1 ? ` x ${n}` : ''}: ${b.dataset.from ? 'from ' : ''}${RM(sum)}${monthly ? '/month' : ''}`);
     }
     if (!said.length) { const li = document.createElement('li'); li.textContent = 'Nothing ticked yet.'; ul.append(li); }
-    $('#total').textContent = (from ? 'from ' : '') + RM(once); $('#half').textContent = RM(once / 2); $('#mon-row').hidden = !month; $('#mon').textContent = RM(month) + '/mo';
+    printed = now; roll($('#total'), (from ? 'from ' : '') + RM(once)); roll($('#half'), RM(once / 2)); $('#mon-row').hidden = !month; $('#mon').textContent = RM(month) + '/mo';
     $('#bill-note').textContent = from ? '“From” is a starting price. You get a fixed quote after a free chat.' : 'You get a fixed quote after a free chat.';
     const shop = $<HTMLInputElement>('#cf-shop').value;
     send.dataset.wa = said.length ? ['Hi Syafiq, I made this order on your site:', ...said, `Total: ${from ? 'from ' : ''}${RM(once)}`, month ? `Monthly: ${RM(month)}` : '', shop ? `For: ${shop}` : ''].filter(Boolean).join('\n') : 'Hi Syafiq, I have a question about your prices.';

@@ -5,7 +5,7 @@ import { site } from '../data/site';
   <div class="panel">
     <h2 id="contact-h">The first lot is still empty.</h2>
     <p>Tell me what you need, or what role you’re hiring for. I reply within a day, in Malay or English.</p>
-    <p class="row"><a class="btn sun" href="#contact-form" data-wa="Hi Syafiq, I would like to talk about a project.">WhatsApp me</a><a class="btn line" href="#contact-form" data-mail="Hello Syafiq">Email me</a></p>
+    <p class="row"><a class="btn sun" href="#contact-form" data-wa="Hi Syafiq, I would like to talk about a project.">WhatsApp me</a><a class="btn line" href="#contact-form" data-mail="Hello Syafiq">Email me</a><button type="button" class="btn line" data-inside hidden>Go inside your shop</button></p>
     <form id="contact-form">
       <fieldset><legend class="sr">What is this about?</legend>{['A project', 'A job', 'Your résumé'].map((k, i) => <label><input type="radio" name="kind" value={k} checked={!i} /><span>{k}</span></label>)}</fieldset>
       <div class="two"><label>Your name<input id="cf-name" name="name" autocomplete="name" required /></label><label>Your email<input id="cf-email" name="email" type="email" autocomplete="email" required /></label></div>

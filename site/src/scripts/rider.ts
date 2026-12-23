@@ -4,7 +4,7 @@ import * as sound from './sound';
 import type { Street } from '../scene/street';
 import type { RideEvent } from '../scene/ride';
 
-interface Hooks { named(): string; name(n: string): void; left(): void }
+interface Hooks { named(): string; name(n: string): void; left(): void; inside(): void }
 const root = document.documentElement, box = $('#ride'), card = $('#ride-card'), say = $('#ride-say'), way = $('#ride-way');
 const shops: { name: string; trade: string; text: string; c: string }[] = JSON.parse($('#ride-shops').textContent!);
 let street: Street | null = null, hooks: Hooks, timer = 0, bye = 0, jobs: typeof import('../scene/ride').JOBS;
@@ -29,7 +29,7 @@ function shopCard(i: number, verb: string) {
 function end() {
   clearTimeout(bye); const t = street!.ride.st.time, best = Number(localStorage.getItem('ride-best') || 0), record = !best || t <= best; if (record) try { localStorage.setItem('ride-best', String(t)); } catch { /* private window */ }
   card.className = 'card end'; card.style.removeProperty('--c'); const name = hooks.named(), row = el('div', '', 'row'), hire = el('a', 'Talk to Syafiq', 'btn ink') as HTMLAnchorElement, again = el('button', 'Ride again', 'btn line') as HTMLButtonElement;
-  hire.href = '#contact'; hire.onclick = (e) => { e.preventDefault(); stopRide(); $('#contact').scrollIntoView({ behavior: 'instant' }); }; again.onclick = () => { street!.startRide(); begin(); }; row.append(hire, again);
+  hire.href = '#contact'; hire.onclick = (e) => { e.preventDefault(); stopRide(); $('#contact').scrollIntoView({ behavior: 'instant' }); }; again.onclick = () => { street!.startRide(); begin(); }; if (name) { const b = el('button', 'Go inside', 'btn ink') as HTMLButtonElement; b.onclick = () => { stopRide(); hooks.inside(); }; hire.className = 'btn line'; row.append(b); } row.append(hire, again);
   const bits: Node[] = [el('h3', name ? `The key is yours, ${name}.` : 'The last parcel is for you.'), el('p', `Five orders in ${clock(t)}${best && !record ? `. Your best is ${clock(best)}` : ''}. ${name ? 'Your customers are already queueing.' : 'It’s the key to the empty lot. What will you call it?'}`)];
   if (!name) { const f = document.createElement('form'), i = document.createElement('input'), b = el('button', 'Open shop', 'btn red'); i.maxLength = 26; i.placeholder = 'Kopi Pak Man'; i.setAttribute('aria-label', 'Your business name'); f.append(i, b); f.onsubmit = (e) => { e.preventDefault(); const v = i.value.trim(); if (!v) return i.focus(); hooks.name(v); sound.play.drop(); end(); }; bits.push(f); }
   card.replaceChildren(...bits, row); card.hidden = false; say.textContent = 'All five orders delivered.';

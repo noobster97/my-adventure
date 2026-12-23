@@ -4,6 +4,7 @@
 import { getCollection } from 'astro:content';
 import { Image, getImage } from 'astro:assets';
 import Base from '../layouts/Base.astro';
+import Counter from '../components/Counter.astro';
 import Prices from '../components/Prices.astro';
 import About from '../components/About.astro';
 import Contact from '../components/Contact.astro';
@@ -38,7 +39,7 @@ const kinds = [['shop', 'Shop'], ['cafe', 'Café'], ['clinic', 'Clinic'], ['salo
             <select id="lot-kind" name="type" aria-label="Kind of business">{kinds.map(([v, t]) => <option value={v}>{t}</option>)}</select>
             <button class="btn sun">Open shop</button>
           </div>
-          <p class="after"><span id="lot-said" role="status"></span> <button type="button" class="link" id="lot-share" hidden>Copy a link to it</button></p>
+          <p class="after"><button type="button" class="btn sun" data-inside hidden>Go inside</button><span id="lot-said" role="status"></span> <button type="button" class="link" id="lot-share" hidden>Copy a link to it</button></p>
         </form>
       </div>
       <div class="stops">
@@ -84,6 +85,7 @@ const kinds = [['shop', 'Shop'], ['cafe', 'Café'], ['clinic', 'Clinic'], ['salo
   </section>
   <script type="application/json" id="ride-shops" set:html={JSON.stringify(projects.map(({ data }) => ({ name: data.title, trade: data.trade, text: data.summary, c: data.colour })))}></script>
 
+  <Counter />
   <Prices />
   <About />
   <Contact />

@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, night, paint, rng, shape } from './kit';
 import { makeSign, makeBlade, loadFonts, type Sign, type SignSpec } from './signs';
-import { SHOPS, LOT_W, buildLot, KINDS, LOOK, type Kind } from './shops';
+import { SHOPS, LOT_W, buildLot } from './shops';
+import { KINDS, LOOK, type Kind } from '../data/trades';
 import { createPeople, type Heard } from './people';
 import { createRain, createRoad, createPops, shadowOf, sunU, wx } from './weather';
 import { createRide, kapcai, type RideEvent } from './ride';
 
-export type View = { mode: 'hero' } | { mode: 'walk'; at: number } | { mode: 'lot' } | { mode: 'still'; at: number } | { mode: 'ride' };
+export type View = { mode: 'hero' } | { mode: 'walk'; at: number } | { mode: 'lot' } | { mode: 'still'; at: number } | { mode: 'ride' } | { mode: 'inside'; x: number; top: number; bottom: number };
 const LANE = 4.4; // the side lane after the fourth shop
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const damp = (a: number, b: number, l: number, dt: number) => lerp(a, b, 1 - Math.exp(-l * dt)), near = (a: number, b: number, by: number) => (Math.abs(b - a) < by ? b : a + Math.sign(b - a) * by);
@@ -67,11 +68,12 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
   const lotSign: Sign = makeSign(4.9, 0.98, blank); lotSign.mesh.position.set(0, 4.05, 0.24); lot.add(lotSign.mesh);
   let lotMesh: THREE.Mesh | null = null, lotKind: Kind | null | undefined, pop = 1;
   const shutter = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.5, 0.08).translate(0, -1.25, 0), new THREE.MeshLambertMaterial({ map: stripes() })); shutter.position.set(0, 2.75, -2.42); shutter.receiveShadow = true; lot.add(shutter);
-  let shutterTo = 1;
+  let shutterTo = 1, lotText = '', seen = false;
   function setLot(name: string, kind: Kind) {
     const text = name.trim().slice(0, 26), k: Kind | null = text ? kind : null;
     if (k !== lotKind) { if (lotMesh) { lot.remove(lotMesh); lotMesh.geometry.dispose(); } const kit = new Kit(); buildLot(kit, k); lotMesh = kit.mesh(mat); lot.add(lotMesh); if (lotKind !== undefined) pop = 0; lotKind = k; }
-    lotSign.set(k ? { text, sub: KINDS[k], font: 'Overpass Variable', weight: 900, bg: LOOK[k].accent, fg: LOOK[k].ink, subFg: LOOK[k].wall } : blank);
+    const painted = !!k && text !== lotText && !opts.still && seen; lotText = text;
+    lotSign.set(k ? { text, sub: KINDS[k], font: 'Overpass Variable', weight: 900, bg: LOOK[k].accent, fg: LOOK[k].ink, subFg: LOOK[k].wall } : blank, painted);
     shutterTo = k ? 0.03 : 1; renderer.shadowMap.needsUpdate = true;
   }
   setLot('', 'shop');
@@ -92,11 +94,15 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
   const unseen = [rain.g, pops.mesh, pools.mesh, ...shades]; let soaked = false, rainTo = 0, gloom = 0, gloomed = -1;
 
   // ---- view
-  let W = 1, H = 1, view: View = { mode: 'hero' }, hover = -1, timeTo = 0, time = -1, seen = false, looks = { x: 0, y: 0 };
+  let W = 1, H = 1, view: View = { mode: 'hero' }, hover = -1, timeTo = 0, time = -1, looks = { x: 0, y: 0 };
   const cur = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 30, sx: 0, sy: 0 }, goal = { ...cur }; let push = 0, pushTo = 0, room = { top: 0.32, bottom: 0.9, road: 0.3 };
   function aim() {
     const a = W / H, tall = a < 0.85;
     if (view.mode === 'ride') { Object.assign(goal, ride.camera(tall)); return; }
+    if (view.mode === 'inside') { // at the counter; the page's phone and screen stand either side of the shopkeeper
+      const v = view, D = 3.1, t = clamp(0.82 / (2 * D * Math.max(0.05, v.bottom - v.top)), 0.3, 0.8); // head to counter top is 0.82 m
+      Object.assign(goal, { x: 0, y: 1.72, z: -0.95, tx: 0, ty: 1.5, tz: -4.05, fov: (Math.atan(t) * 360) / Math.PI, sx: 0.5 - v.x, sy: 0.5 - 0.56 / (2 * D * t) - v.top }); return;
+    }
     goal.tz = 0;
     if (view.mode === 'hero') {
       // Three-quarter view down the street, the empty lot nearest. The page says how much height the headline and the
@@ -118,9 +124,9 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
   const at = (p: number) => { const i = clamp(Math.floor(p), 0, PLACES.length - 1), f = p - i, e = f * f * f * (f * (f * 6 - 15) + 10); return i >= PLACES.length - 1 ? PLACES[i].x : lerp(PLACES[i].x, PLACES[i + 1].x, e); };
   const widthAt = (p: number) => { const i = clamp(Math.floor(p), 0, PLACES.length - 1); return lerp(PLACES[i].w, PLACES[Math.min(i + 1, PLACES.length - 1)].w, clamp(p - i, 0, 1)); };
   function place(dt: number) {
-    const l = dt < 0 ? 1e9 : view.mode === 'walk' ? 6 : view.mode === 'ride' ? (ride.st.time < 1.2 ? 2.6 : 7) : 3.4; for (const k of Object.keys(cur) as (keyof typeof cur)[]) cur[k] = dt < 0 ? goal[k] : damp(cur[k], goal[k], l, dt);
+    const l = dt < 0 ? 1e9 : view.mode === 'walk' ? 6 : view.mode === 'ride' ? (ride.st.time < 1.2 ? 2.6 : 7) : view.mode === 'inside' ? 2.7 : 3.4; for (const k of Object.keys(cur) as (keyof typeof cur)[]) cur[k] = dt < 0 ? goal[k] : damp(cur[k], goal[k], l, dt);
     push = damp(push, pushTo, 5, Math.max(dt, 0));
-    const sway = opts.still || view.mode === 'ride' ? 0 : view.mode === 'hero' ? 0.5 : 0.25;
+    const sway = opts.still || view.mode === 'ride' ? 0 : view.mode === 'hero' ? 0.5 : view.mode === 'inside' ? 0.07 : 0.25;
     cam.position.set(cur.x + looks.x * sway, cur.y - looks.y * sway * 0.4, lerp(cur.z, 4, push)); cam.fov = cur.fov; cam.lookAt(cur.tx, lerp(cur.ty, 2, push), cur.tz);
     cam.setViewOffset(W, H, cur.sx * W, cur.sy * H * (1 - push) , W, H); cam.updateProjectionMatrix();
     lineMat.opacity = damp(lineMat.opacity, view.mode === 'walk' ? 0 : 1, 6, Math.abs(dt) * (dt < 0 ? 100 : 1));
@@ -128,13 +134,14 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
     // Captions are painted on the road during the walk, so reflections stay close to the kerb there.
     road.near.value = damp(road.near.value, view.mode === 'walk' ? 3.7 : 60, dt < 0 ? 1e9 : 5, Math.abs(dt)); road.far.value = 0.1;
   }
+  let indoors = 0;
   function light(t: number) {
     const i = Math.max(0, DAY.findIndex((d) => d.t >= t) - 1), A = DAY[i], B = DAY[Math.min(i + 1, DAY.length - 1)], f = clamp((t - A.t) / (B.t - A.t || 1), 0, 1), m = (k: 'si' | 'hi' | 'n' | 'el' | 'az') => lerp(A[k], B[k], f);
     skyU.zen.value.lerpColors(A.zen, B.zen, f); skyU.hor.value.lerpColors(A.hor, B.hor, f); fog.color.copy(skyU.hor.value); hillMat.color.lerpColors(A.hill, B.hill, f);
     sun.color.lerpColors(A.sun, B.sun, f); sun.intensity = m('si'); hemi.color.lerpColors(A.sky, B.sky, f); hemi.groundColor.lerpColors(A.gnd, B.gnd, f); hemi.intensity = m('hi'); night.value = m('n');
     const el = (m('el') * Math.PI) / 180, az = (m('az') * Math.PI) / 180, c = clamp(cur.x + (view.mode === 'hero' ? 14 : view.mode === 'ride' ? Math.cos(ride.p.cam) * 12 : 0), 0, END);
     // Rain clouds take the colour out of the sky and make the shops switch their lights on early.
-    const g = gloom * (1 - 0.45 * night.value), gz = GREY.clone().multiplyScalar(1 - night.value * 0.82), gh = PALE.clone().multiplyScalar(1 - night.value * 0.72); skyU.zen.value.lerp(gz, g * 0.82); skyU.hor.value.lerp(gh, g * 0.6); fog.color.copy(skyU.hor.value); hillMat.color.lerp(gh, g * 0.45); sun.intensity *= 1 - 0.78 * g; hemi.intensity *= 1 - 0.1 * g; hemi.color.lerp(PALE, g * 0.4); night.value = Math.max(night.value, gloom * 0.6);
+    const g = gloom * (1 - 0.45 * night.value), gz = GREY.clone().multiplyScalar(1 - night.value * 0.82), gh = PALE.clone().multiplyScalar(1 - night.value * 0.72); skyU.zen.value.lerp(gz, g * 0.82); skyU.hor.value.lerp(gh, g * 0.6); fog.color.copy(skyU.hor.value); hillMat.color.lerp(gh, g * 0.45); sun.intensity *= 1 - 0.78 * g; hemi.intensity *= 1 - 0.1 * g; hemi.color.lerp(PALE, g * 0.4); night.value = Math.max(night.value, gloom * 0.6); hemi.intensity *= 1 + indoors * 0.75;
     sun.target.position.set(c, 2, 0); sun.position.set(c + Math.sin(az) * Math.cos(el) * 55, 2 + Math.sin(el) * 55, Math.cos(az) * Math.cos(el) * 55);
     (pools.mesh.material as THREE.MeshBasicMaterial).opacity = night.value * 0.85; clouds?.tint(skyU.hor.value, sun.color, Math.max(night.value, gloom)); renderer.shadowMap.needsUpdate = true; opts.onNight?.(night.value);
     sunU.dir.value.copy(sun.position).sub(sun.target.position).normalize(); sunU.dark.value = 0.34 * (1 - night.value * 0.6) * (1 - gloom * 0.8);
@@ -156,9 +163,11 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
   function tick(dt: number, s: number) {
     flock.mesh.visible = !opts.still && gloom < 0.4 && time < 0.9;
     if (dt > 0) world(dt, s); if (view.mode === 'ride') { timeTo = ride.day; aim(); }
+    const was = indoors; indoors = damp(indoors, view.mode === 'inside' ? 1 : 0, 3, Math.max(dt, 0)); if (Math.abs(was - indoors) > 0.002) shadowX = 1e9;
     place(dt); rain.uAt.value.set(cam.position.x + (view.mode === 'hero' ? 9 : view.mode === 'ride' ? Math.cos(ride.p.cam) * 10 : 0), 0, view.mode === 'ride' ? cam.position.z : Math.max(8, cam.position.z - 13)); rain.g.visible = wx.rain.value > 0.01;
     const t = time < 0 ? timeTo : damp(time, timeTo, view.mode === 'ride' ? 0.5 : 5, dt); if (Math.abs(t - time) > 0.0004 || Math.abs(cur.x - shadowX) > 1.5 || Math.abs(gloom - gloomed) > 0.004) { time = t; shadowX = cur.x; gloomed = gloom; light(t); }
     shops.forEach((o, i) => { const to = i === hover ? 1 : 0; if (Math.abs(o.up - to) > 0.002) { o.up = damp(o.up, to, 10, dt); o.g.position.y = o.up * 0.22; renderer.shadowMap.needsUpdate = true; } });
+    lotSign.tick(dt);
     if (Math.abs(shutter.scale.y - shutterTo) > 0.004) { shutter.scale.y = damp(shutter.scale.y, shutterTo, 4.5, dt); renderer.shadowMap.needsUpdate = true; }
     if (pop < 1 && lotMesh) { pop = Math.min(1, pop + dt * 1.7); const e = 1 + Math.sin(pop * Math.PI * 2.5) * 0.045 * (1 - pop); lotMesh.scale.set(1 / Math.sqrt(e), e, 1 / Math.sqrt(e)); renderer.shadowMap.needsUpdate = true; }
     car.visible = !opts.still && view.mode !== 'walk'; // captions are on its side of the road
@@ -180,7 +189,7 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
     /** How the page's text divides the screen, as fractions of its height (road is measured from the bottom). */
     setFrame(f: typeof room) { room = f; aim(); },
     setView(v: View, t: number) { if (view.mode === 'ride' && v.mode !== 'ride') { ride.on = false; bike.visible = parked.visible = true; } view = v; timeTo = t; soaked &&= v.mode === 'lot'; aim(); },
-    setLot(name: string, kind: Kind) { setLot(name, kind); people.open(!!name.trim()); },
+    setLot(name: string, kind: Kind) { setLot(name, kind); people.open(!!name.trim()); people.dress(LOOK[kind].accent); }, greet: people.greet,
     /** 0 dry, 1 pouring. */
     setRain(v: number) { rainTo = v; }, get raining() { return rainTo > 0; }, get falling() { return wx.rain.value; }, /** The road is already wet when evening comes. */ soak() { wx.wet.value = Math.max(wx.wet.value, 0.9); soaked = true; },
     /** Get on the kapcai. Read `ride` for where it is and what it carries. */
@@ -189,7 +198,7 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
     start() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }, stop() { cancelAnimationFrame(raf); raf = 0; },
     /** For stills and tests: jump straight to the end state and draw once. */
     run(seconds: number, from = 0) { for (let t = 0; t < seconds; t += 1 / 30) world(1 / 30, from + t); },
-    snap(s = 6.4) { if (view.mode === 'ride') { timeTo = ride.day; aim(); } place(-1); time = -1; shutter.scale.y = shutterTo; pop = 1; tick(0, s); if (view.mode === 'still') shops.forEach((o, i) => (o.g.visible = i === Math.round((view as any).at))); tick(0, s); return renderer.info.render; },
+    snap(s = 6.4) { indoors = view.mode === 'inside' ? 1 : 0; if (view.mode === 'ride') { timeTo = ride.day; aim(); } place(-1); time = -1; shutter.scale.y = shutterTo; pop = 1; lotSign.finish(); tick(0, s); if (view.mode === 'still') shops.forEach((o, i) => (o.g.visible = i === Math.round((view as any).at))); tick(0, s); return renderer.info.render; },
     /** Where the pavement edge lands on screen, in pixels from the top (used by the layout test). */
     screenY(z: number) { return (1 - new THREE.Vector3(cam.position.x, 0, z).project(cam).y) * 0.5 * H; },
     dispose() { cancelAnimationFrame(raf); road.dispose(); renderer.dispose(); },

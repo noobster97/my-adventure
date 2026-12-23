@@ -32,7 +32,7 @@ export const SKIN = /* glsl */ `attribute vec3 tag; uniform sampler2D uCrowd;
   }`;
 
 const SKINS = ['#a86c46', '#c4875a', '#dba273', '#efc398', '#8a5838'];
-interface Look { skin?: number; top?: string; bottom?: string; hair?: string; wear?: 'shirt' | 'kurung' | 'melayu' | 'sari' | 'samfu' | 'apron' | 'dress'; head?: 'hair' | 'long' | 'bun' | 'tudung' | 'songkok' | 'cap' | 'tanjak' | 'crown' | 'grey' | 'sunhat'; cloth?: string; bag?: string; hold?: 'phone' | 'camera' | 'tray' | 'gift' | 'drum' | 'shopping'; brolly?: string; dye?: boolean }
+interface Look { skin?: number; top?: string; bottom?: string; hair?: string; wear?: 'shirt' | 'kurung' | 'melayu' | 'sari' | 'samfu' | 'apron' | 'keeper' | 'dress'; head?: 'hair' | 'long' | 'bun' | 'tudung' | 'songkok' | 'cap' | 'tanjak' | 'crown' | 'grey' | 'sunhat'; cloth?: string; bag?: string; hold?: 'phone' | 'camera' | 'tray' | 'gift' | 'drum' | 'shopping'; brolly?: string; dye?: boolean }
 
 function model(k: Kit, who: number, o: Look) {
   const skin = SKINS[o.skin ?? 1], top = o.top ?? '#3aa0ff', low = o.bottom ?? '#2a3658', hair = o.hair ?? '#1b1716', wear = o.wear ?? 'shirt', long = wear === 'kurung' || wear === 'sari' || wear === 'dress';
@@ -52,12 +52,14 @@ function model(k: Kit, who: number, o: Look) {
     if (wear === 'samfu') for (let i = 0; i < 4; i++) k.ball(0.018, 0.02, 0.95 + i * 0.12, 0.185, '#ffd86b', { d: 0 });
     if (wear === 'apron') { k.box(0.27, 0.62, 0.03, 0, 0.62, 0.175, o.cloth ?? '#fff'); k.box(0.36, 0.05, 0.36, 0, 0.93, 0, o.cloth ?? '#fff'); }
     if (wear === 'dress') k.cyl(0.21, 0.19, 0.08, 0, 0.82, 0, '#ffd86b', { seg: 14 });
+    if (wear === 'keeper') k.box(0.12, 0.05, 0.1, 0, 1.4, 0.1, top);
     if (o.bag) { k.box(0.3, 0.4, 0.17, 0, 0.92, -0.25, o.bag); k.box(0.22, 0.17, 0.06, 0, 0.95, -0.35, o.bag); }
     k.cyl(0.06, 0.07, 0.12, 0, 1.44, 0, o.head === 'tudung' ? o.cloth ?? top : skin, { seg: 8 });
-  }, dye);
+  }, wear === 'keeper' ? 0 : dye);
+  if (wear === 'keeper') on('body', () => { k.box(0.3, 0.36, 0.03, 0, 0.98, 0.178, '#fff'); k.box(0.36, 0.44, 0.38, 0, 0.58, 0, '#fff'); for (const d of [-1, 1]) k.box(0.035, 0.2, 0.03, d * 0.11, 1.3, 0.165, '#fff', { rx: -0.25 }); }, 1);
   for (const [d, a, b] of [[1, 'armL', 'foreL'], [-1, 'armR', 'foreR']] as [number, Limb, Limb][]) {
-    const full = wear !== 'shirt' && wear !== 'apron' && wear !== 'sari';
-    on(a, () => { k.ball(0.075, d * 0.225, SH, 0, top, { d: 1 }); k.cyl(0.068, 0.056, 0.3, d * 0.235, EL - 0.01, 0, top, { seg: 8 }); }, dye);
+    const full = wear !== 'shirt' && wear !== 'keeper' && wear !== 'apron' && wear !== 'sari';
+    on(a, () => { k.ball(0.075, d * 0.225, SH, 0, top, { d: 1 }); k.cyl(0.068, 0.056, 0.3, d * 0.235, EL - 0.01, 0, top, { seg: 8 }); }, wear === 'keeper' ? 0 : dye);
     on(b, () => { k.cyl(0.052, 0.045, 0.26, d * 0.24, EL - 0.26, 0, full ? top : skin, { seg: 8 }); }, full ? dye : 0);
     on(b, () => k.ball(0.055, d * 0.24, EL - 0.29, 0, skin, { d: 1 }));
   }
@@ -167,7 +169,10 @@ export function createPeople(places: Shop[], from: number, to: number, small: bo
 
   // ---- the empty lot: two cats own it until somebody moves in, then the customers come.
   { const c = add('#e8903a', -1.55, 1.15, 0.5), d = add('#3a3a40', 0.1, 0.8, -0.3, { s: 0.85 }); let t = 0; minds.push((dt, s) => { c.ph = s * 3; d.ph = s * 2.4 + 2; const shy = rain.on > 0.3; c.z = near(c.z, shy ? -0.7 : 1.15, dt * 2.4); c.y = c.z < 0.35 ? 0.27 : 0; d.z = near(d.z, shy ? -0.9 : 0.8, dt * 2.4); d.y = d.z < 0.35 ? 0.27 : 0; t += dt; }); }
-  let opened = false, cheer = 0;
+  let opened = false, cheer = 0, wave = 0;
+  // Whoever runs the new shop, in its colours. Waves when somebody walks in.
+  const keeper = add({ top: '#ffffff', bottom: '#2b3037', wear: 'keeper', head: 'hair', skin: 2, dye: true }, 0, -4.05, 0, { dye: 1, s: 0, y: 0.29 });
+  minds.push((dt, s) => { keeper.s = ease(keeper.s, opened ? 1.02 : 0, 7, dt); wave = Math.max(0, wave - dt); hold(keeper, wave > 0 ? 2.75 : 0.35, wave > 0 ? 0.45 + Math.sin(s * 11) * 0.4 : 0.9, dt, 0.35, 0.9); keeper.lean = 0.03 + Math.sin(s * 1.3) * 0.015; keeper.head = Math.sin(s * 0.55) * 0.14; });
   const queue: Look[] = [{ top: '#ff7a59', bottom: '#2b3037', head: 'long', skin: 3, hold: 'phone', brolly: '#ffd23f' }, { wear: 'melayu', top: '#2f9e8f', bottom: '#2f9e8f', head: 'songkok', skin: 1, brolly: '#1481ba' }, { wear: 'kurung', top: '#8b5fd0', bottom: '#7a4fc0', head: 'tudung', cloth: '#efe4ff', skin: 2, brolly: '#e5386d' }, { top: '#ffd23f', bottom: '#3a5fa0', skin: 0, brolly: '#2a9d5c' }, { wear: 'sari', top: '#0e9f6e', bottom: '#12b981', head: 'bun', cloth: '#ff9f1c', skin: 0, brolly: '#5b3fd6' }];
   const line: Body[] = [];
   queue.slice(0, small ? 4 : 5).forEach((o, i) => { const z = 1.9 + (i % 3) * 0.28, b = add(o, -9 + i * 4.6, z, i % 2 ? 1.57 : -1.57); line.push(b); let dir = i % 2 ? 1 : -1; const v = 0.95 + r() * 0.35;
@@ -195,5 +200,7 @@ export function createPeople(places: Shop[], from: number, to: number, small: bo
   write();
   return { mesh, uCrowd,
     step(dt: number, s: number, wet: number) { rain.on = wet; cheer = Math.max(0, cheer - dt); for (const m of minds) m(dt, s); write(); },
+    /** The shopkeeper waves; `glad` makes the queue outside jump as well. */
+    greet(glad = false) { wave = glad ? 1.5 : 2.4; if (glad) cheer = 3; }, dress(c: string) { keeper.tint.set(c); },
     open(on: boolean) { if (on && !opened) { cheer = 9; line.forEach((b, i) => { if (Math.abs(b.x) > 10) { b.x = -9 - i * 0.9; b.y = 0; } }); } opened = on; } };
 }

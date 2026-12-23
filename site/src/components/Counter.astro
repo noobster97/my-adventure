@@ -1,0 +1,27 @@
+---
+// Inside the visitor's own shop: a customer's phone, the owner's counter screen, and the shopkeeper between them.
+import { rateCard } from '../data/rates';
+import { rm } from '../lib';
+import '../styles/counter.css';
+const starter = rateCard.categories.flatMap((c) => c.packages).find((p) => p.id === 'sys-starter')!;
+---
+<dialog class="counter" id="counter">
+  <button type="button" class="btn white leave" id="counter-out">Leave the shop</button>
+  <p class="bubble" id="counter-say" role="status"></p>
+  <div class="tabs" role="group" aria-label="Which side of the counter"><button type="button" data-side="phone" aria-pressed="true">Customer’s phone</button><button type="button" data-side="till" aria-pressed="false">Your counter<b hidden></b></button></div>
+  <section class="dev phone" id="phone" aria-label="The customer’s phone">
+    <header><b data-shop></b></header>
+    <div class="push" hidden><b data-shop></b><span></span></div>
+    <div class="screen"></div>
+  </section>
+  <section class="dev till" id="till" aria-label="Your counter screen">
+    <header><b data-shop></b><span class="tot"><small>Done today</small><b id="till-count"></b></span><span class="tot" id="till-money"><small>Sales</small><b id="till-sum"></b></span></header>
+    <h3 id="till-title"></h3>
+    <ul class="rail"></ul>
+    <p class="none" hidden></p>
+  </section>
+  <div class="deal">
+    <p>Sample data, nothing is saved. <span>A system like this starts from {rm(starter.price)}.</span></p>
+    <div class="row"><button type="button" class="btn line" id="counter-price" data-pick={starter.id}>See the price</button><a class="btn sun" id="counter-want" href="#contact" data-wa="">I want this</a></div>
+  </div>
+</dialog>
