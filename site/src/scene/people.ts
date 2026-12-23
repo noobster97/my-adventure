@@ -32,7 +32,7 @@ export const SKIN = /* glsl */ `attribute vec3 tag; uniform sampler2D uCrowd;
   }`;
 
 const SKINS = ['#a86c46', '#c4875a', '#dba273', '#efc398', '#8a5838'];
-interface Look { skin?: number; top?: string; bottom?: string; hair?: string; wear?: 'shirt' | 'kurung' | 'melayu' | 'sari' | 'samfu' | 'apron' | 'keeper' | 'dress'; head?: 'hair' | 'long' | 'bun' | 'tudung' | 'songkok' | 'cap' | 'tanjak' | 'crown' | 'grey' | 'sunhat'; cloth?: string; bag?: string; hold?: 'phone' | 'camera' | 'tray' | 'gift' | 'drum' | 'shopping'; brolly?: string; dye?: boolean }
+interface Look { skin?: number; top?: string; bottom?: string; hair?: string; wear?: 'shirt' | 'kurung' | 'melayu' | 'sari' | 'samfu' | 'apron' | 'dress'; head?: 'hair' | 'long' | 'bun' | 'tudung' | 'songkok' | 'cap' | 'tanjak' | 'crown' | 'grey' | 'sunhat'; cloth?: string; bag?: string; hold?: 'phone' | 'camera' | 'tray' | 'gift' | 'drum' | 'shopping'; brolly?: string; dye?: boolean }
 
 function model(k: Kit, who: number, o: Look) {
   const skin = SKINS[o.skin ?? 1], top = o.top ?? '#3aa0ff', low = o.bottom ?? '#2a3658', hair = o.hair ?? '#1b1716', wear = o.wear ?? 'shirt', long = wear === 'kurung' || wear === 'sari' || wear === 'dress';
@@ -52,14 +52,12 @@ function model(k: Kit, who: number, o: Look) {
     if (wear === 'samfu') for (let i = 0; i < 4; i++) k.ball(0.018, 0.02, 0.95 + i * 0.12, 0.185, '#ffd86b', { d: 0 });
     if (wear === 'apron') { k.box(0.27, 0.62, 0.03, 0, 0.62, 0.175, o.cloth ?? '#fff'); k.box(0.36, 0.05, 0.36, 0, 0.93, 0, o.cloth ?? '#fff'); }
     if (wear === 'dress') k.cyl(0.21, 0.19, 0.08, 0, 0.82, 0, '#ffd86b', { seg: 14 });
-    if (wear === 'keeper') k.box(0.12, 0.05, 0.1, 0, 1.4, 0.1, top);
     if (o.bag) { k.box(0.3, 0.4, 0.17, 0, 0.92, -0.25, o.bag); k.box(0.22, 0.17, 0.06, 0, 0.95, -0.35, o.bag); }
     k.cyl(0.06, 0.07, 0.12, 0, 1.44, 0, o.head === 'tudung' ? o.cloth ?? top : skin, { seg: 8 });
-  }, wear === 'keeper' ? 0 : dye);
-  if (wear === 'keeper') on('body', () => { k.box(0.3, 0.36, 0.03, 0, 0.98, 0.178, '#fff'); k.box(0.36, 0.44, 0.38, 0, 0.58, 0, '#fff'); for (const d of [-1, 1]) k.box(0.035, 0.2, 0.03, d * 0.11, 1.3, 0.165, '#fff', { rx: -0.25 }); }, 1);
+  }, dye);
   for (const [d, a, b] of [[1, 'armL', 'foreL'], [-1, 'armR', 'foreR']] as [number, Limb, Limb][]) {
-    const full = wear !== 'shirt' && wear !== 'keeper' && wear !== 'apron' && wear !== 'sari';
-    on(a, () => { k.ball(0.075, d * 0.225, SH, 0, top, { d: 1 }); k.cyl(0.068, 0.056, 0.3, d * 0.235, EL - 0.01, 0, top, { seg: 8 }); }, wear === 'keeper' ? 0 : dye);
+    const full = wear !== 'shirt' && wear !== 'apron' && wear !== 'sari';
+    on(a, () => { k.ball(0.075, d * 0.225, SH, 0, top, { d: 1 }); k.cyl(0.068, 0.056, 0.3, d * 0.235, EL - 0.01, 0, top, { seg: 8 }); }, dye);
     on(b, () => { k.cyl(0.052, 0.045, 0.26, d * 0.24, EL - 0.26, 0, full ? top : skin, { seg: 8 }); }, full ? dye : 0);
     on(b, () => k.ball(0.055, d * 0.24, EL - 0.29, 0, skin, { d: 1 }));
   }
@@ -92,6 +90,32 @@ function model(k: Kit, who: number, o: Look) {
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, c = i % 2 ? o.brolly! : '#fff8ea', P = (t: number, r: number, y: number) => [0.17 + Math.cos(t) * r, y, 0.2 + Math.sin(t) * r]; const A = P(a, R * 0.62, 2.05), B = P(b, R * 0.62, 2.05), C2 = P(a, R, 1.84), D = P(b, R, 1.84), M = P((a + b) / 2, R * 0.9, 1.89); k.tris([0.17, 2.17, 0.2, ...B, ...A, ...A, ...B, ...M, ...A, ...M, ...C2, ...B, ...D, ...M], o.brolly === '#111' ? '#22262c' : c); }
   });
 }
+/** The shopkeeper is the one person seen from across a counter, so this one is modelled for close-ups. */
+function shopkeeper(k: Kit, who: number) {
+  const skin = '#b87a4b', hair = '#1b1716', shirt = '#f4f1ea', on = (l: Limb, fn: () => void, dye = 0) => { k.tag = [who, LIMB.indexOf(l), dye]; fn(); };
+  const side: [number, number][] = [[0.15, 0.5], [0.165, 0.62], [0.162, 0.86], [0.17, 1.06], [0.182, 1.22], [0.178, 1.32], [0.15, 1.385], [0.1, 1.42], [0.062, 1.44]];
+  const wrap = (from: number, to: number, out: number, a = Math.PI) => { const g = new THREE.LatheGeometry(new THREE.SplineCurve(side.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(240).filter((_, i) => i % 3 === 0).filter((v) => v.y >= from && v.y <= to).map((v) => new THREE.Vector2(v.x + out, v.y)), 48, -a, a * 2); return g.scale(1.16, 1, 0.84); };
+  on('body', () => {
+    k.add(wrap(0.5, 1.5, 0), 0, 0, 0, shirt); k.cyl(0.056, 0.062, 0.12, 0, 1.4, 0, skin, { seg: 28 });
+    for (const d of [-1, 1]) k.add(new THREE.CapsuleGeometry(0.017, 0.075, 6, 14), d * 0.038, 1.415, 0.058, '#ffffff', { rz: d * -0.95, rx: -0.5 }); // collar
+    for (let i = 0; i < 2; i++) k.ball(0.0075, 0, 1.36 - i * 0.055, 0.148 + i * 0.006, '#c9c2b4', { d: 2 });
+  });
+  on('body', () => { // apron, in whatever colour the shop is
+    k.add(wrap(0.5, 1.21, 0.012, 1.02), 0, 0, 0, '#fff'); k.add(wrap(0.9, 0.935, 0.017), 0, 0, 0, '#fff');
+    for (const d of [-1, 1]) k.tube([[d * 0.105, 1.2, 0.147], [d * 0.115, 1.3, 0.135], [d * 0.1, 1.385, 0.07], [d * 0.085, 1.41, 0]], 0.013, '#fff', { seg: 24, sides: 10 });
+  }, 1);
+  on('body', () => { k.tube([[-0.07, 1.06, 0.16], [-0.068, 0.985, 0.158], [0.068, 0.985, 0.158], [0.07, 1.06, 0.16]], 0.0032, '#fff8ea', { seg: 40, sides: 6 }); });
+  for (const [d, a, b] of [[1, 'armL', 'foreL'], [-1, 'armR', 'foreR']] as [number, Limb, Limb][]) {
+    on(a, () => k.add(new THREE.CapsuleGeometry(0.06, 0.24, 10, 26), d * 0.228, 1.2, 0, shirt));
+    on(b, () => { k.add(new THREE.CapsuleGeometry(0.044, 0.2, 8, 22), d * 0.235, 0.955, 0, skin); k.cyl(0.058, 0.056, 0.055, d * 0.235, EL - 0.075, 0, '#ffffff', { seg: 26 }); k.add(new THREE.SphereGeometry(0.053, 22, 16).scale(0.85, 1.15, 0.7), d * 0.235, EL - 0.31, 0, skin); k.add(new THREE.CapsuleGeometry(0.015, 0.035, 6, 12), d * 0.192, EL - 0.29, 0.012, skin, { rz: d * -0.5 }); });
+  }
+  on('head', () => {
+    k.add(new THREE.SphereGeometry(0.152, 40, 30).scale(0.98, 1.06, 1), 0, 1.615, 0, skin); for (const d of [-1, 1]) k.add(new THREE.SphereGeometry(0.032, 16, 12).scale(0.55, 1, 0.8), d * 0.15, 1.61, 0, skin);
+    k.add(new THREE.SphereGeometry(0.166, 44, 24, 0, Math.PI * 2, 0, Math.PI * 0.5), 0, 1.632, -0.014, hair, { rx: -0.4 }); k.add(new THREE.SphereGeometry(0.075, 26, 18).scale(1.45, 0.62, 0.8), 0.035, 1.765, 0.075, hair, { rz: -0.16 });
+    for (const d of [-1, 1]) { k.add(new THREE.SphereGeometry(0.0165, 18, 14).scale(1, 1.2, 0.6), d * 0.052, 1.628, 0.143, '#17130f'); k.ball(0.005, d * 0.052 + 0.005, 1.636, 0.1535, '#ffffff', { d: 2, glow: '#ffffff', gi: 0.6 }); k.add(new THREE.CapsuleGeometry(0.0055, 0.034, 5, 10), d * 0.053, 1.672, 0.139, hair, { rz: Math.PI / 2 + d * -0.14 }); }
+    k.add(new THREE.SphereGeometry(0.017, 16, 12), 0, 1.598, 0.153, '#ab6d40'); k.add(new THREE.TorusGeometry(0.042, 0.0062, 10, 28, 2.1), 0, 1.583, 0.137, '#5a2b1e', { rz: Math.PI + 0.52, rx: 0.16 });
+  });
+}
 function cat(k: Kit, who: number, c: string, belly = '#fff8ec') {
   const on = (l: Limb, fn: () => void) => { k.tag = [who, LIMB.indexOf(l), 0]; fn(); };
   on('body', () => { k.add(new THREE.SphereGeometry(0.16, 12, 9).scale(0.85, 1.12, 1), 0, 0.17, -0.04, c); k.add(new THREE.SphereGeometry(0.11, 10, 8).scale(0.8, 1.3, 0.8), 0, 0.17, 0.07, belly); for (const d of [-1, 1]) k.cyl(0.026, 0.03, 0.17, d * 0.055, 0, 0.13, belly, { seg: 6 }); k.ball(0.105, 0, 0.42, 0.06, c, { d: 2 }); for (const d of [-1, 1]) { k.cone(0.042, 0.09, d * 0.062, 0.485, 0.05, c, { seg: 4 }); k.ball(0.014, d * 0.04, 0.435, 0.155, '#17130f', { d: 1 }); } k.ball(0.045, 0, 0.395, 0.14, belly, { d: 1 }); });
@@ -105,9 +129,9 @@ export type Heard = (what: 'shutter' | 'beep' | 'kompang', x: number) => void;
 export function createPeople(places: Shop[], from: number, to: number, small: boolean, pop: Pop, heard: Heard) {
   const kit = new Kit(), all: Body[] = [], minds: ((dt: number, s: number) => void)[] = [], r = rng(41);
   const S = places.map((p) => p.x), rain = { on: 0, open: 0 };
-  const add = (o: Look | string, x: number, z: number, ry = 0, more: Partial<Body> = {}) => {
+  const add = (o: Look | string | null, x: number, z: number, ry = 0, more: Partial<Body> = {}) => {
     const b: Body = { x, y: z < 0.3 ? 0.27 : 0, z, ry, ph: r() * 6, st: 0, sit: 0, lean: 0, aL: 0, aR: 0, eL: 0.1, eR: 0.1, umb: 0, head: 0, s: 1, tint: new THREE.Color(), dye: 0, ...more };
-    typeof o === 'string' ? cat(kit, all.length, o) : model(kit, all.length, o); all.push(b); return b;
+    o === null ? shopkeeper(kit, all.length) : typeof o === 'string' ? cat(kit, all.length, o) : model(kit, all.length, o); all.push(b); return b;
   };
   const near = (v: number, t: number, by: number) => (Math.abs(t - v) <= by ? t : v + Math.sign(t - v) * by);
   const spin = (b: Body, a: number, dt: number) => { let d = (a - b.ry) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; b.ry += d * Math.min(1, dt * 9); };
@@ -171,7 +195,7 @@ export function createPeople(places: Shop[], from: number, to: number, small: bo
   { const c = add('#e8903a', -1.55, 1.15, 0.5), d = add('#3a3a40', 0.1, 0.8, -0.3, { s: 0.85 }); let t = 0; minds.push((dt, s) => { c.ph = s * 3; d.ph = s * 2.4 + 2; const shy = rain.on > 0.3; c.z = near(c.z, shy ? -0.7 : 1.15, dt * 2.4); c.y = c.z < 0.35 ? 0.27 : 0; d.z = near(d.z, shy ? -0.9 : 0.8, dt * 2.4); d.y = d.z < 0.35 ? 0.27 : 0; t += dt; }); }
   let opened = false, cheer = 0, wave = 0;
   // Whoever runs the new shop, in its colours. Waves when somebody walks in.
-  const keeper = add({ top: '#ffffff', bottom: '#2b3037', wear: 'keeper', head: 'hair', skin: 2, dye: true }, 0, -4.05, 0, { dye: 1, s: 0, y: 0.29 });
+  const keeper = add(null, 0, -4.05, 0, { dye: 1, s: 0, y: 0.29 });
   minds.push((dt, s) => { keeper.s = ease(keeper.s, opened ? 1.02 : 0, 7, dt); wave = Math.max(0, wave - dt); hold(keeper, wave > 0 ? 2.75 : 0.35, wave > 0 ? 0.45 + Math.sin(s * 11) * 0.4 : 0.9, dt, 0.35, 0.9); keeper.lean = 0.03 + Math.sin(s * 1.3) * 0.015; keeper.head = Math.sin(s * 0.55) * 0.14; });
   const queue: Look[] = [{ top: '#ff7a59', bottom: '#2b3037', head: 'long', skin: 3, hold: 'phone', brolly: '#ffd23f' }, { wear: 'melayu', top: '#2f9e8f', bottom: '#2f9e8f', head: 'songkok', skin: 1, brolly: '#1481ba' }, { wear: 'kurung', top: '#8b5fd0', bottom: '#7a4fc0', head: 'tudung', cloth: '#efe4ff', skin: 2, brolly: '#e5386d' }, { top: '#ffd23f', bottom: '#3a5fa0', skin: 0, brolly: '#2a9d5c' }, { wear: 'sari', top: '#0e9f6e', bottom: '#12b981', head: 'bun', cloth: '#ff9f1c', skin: 0, brolly: '#5b3fd6' }];
   const line: Body[] = [];

@@ -101,7 +101,7 @@ export async function createStreet(canvas: HTMLCanvasElement, opts: { small?: bo
     if (view.mode === 'ride') { Object.assign(goal, ride.camera(tall)); return; }
     if (view.mode === 'inside') { // at the counter; the page's phone and screen stand either side of the shopkeeper
       const v = view, D = 3.1, t = clamp(0.82 / (2 * D * Math.max(0.05, v.bottom - v.top)), 0.3, 0.8); // head to counter top is 0.82 m
-      Object.assign(goal, { x: 0, y: 1.72, z: -0.95, tx: 0, ty: 1.5, tz: -4.05, fov: (Math.atan(t) * 360) / Math.PI, sx: 0.5 - v.x, sy: 0.5 - 0.56 / (2 * D * t) - v.top }); return;
+      Object.assign(goal, { x: 0, y: 1.72, z: -0.95, tx: 0, ty: 1.5, tz: -4.05, fov: (Math.atan(t) * 360) / Math.PI, sx: 0.5 - v.x, sy: 0.5 - 0.6 / (2 * D * t) - v.top }); return;
     }
     goal.tz = 0;
     if (view.mode === 'hero') {
